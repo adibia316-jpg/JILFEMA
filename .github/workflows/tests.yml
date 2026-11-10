@@ -1,0 +1,56 @@
+# Runs all of JILFEMA's tests: on Linux for every pull request; on the systems you choose (Linux, Windows, Mac) when
+# started by hand from the Actions tab ("Run workflow"). Pushes to a branch do not start it, which saves Actions
+# minutes (on private repositories Windows minutes count ×2 and macOS ×10).
+# Nothing is built or published here; installers are built by desktop.yml.
+name: Tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      systems:
+        description: "Systems to test on"
+        type: choice
+        default: "Linux, Windows and Mac"
+        options: ["Linux, Windows and Mac", "Linux and Windows", "Linux only"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        # pull requests: Linux only; by hand: the systems chosen when starting the run
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && (inputs.systems == 'Linux only' && '["ubuntu-latest"]' || inputs.systems == 'Linux and Windows' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","windows-latest","macos-15"]') || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install packages
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade pip
+          python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Run the tests
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          failed=0
+          for t in tests/test_*.py; do
+            echo "::group::$t"
+            if python "$t"; then echo "::endgroup::"; else echo "::endgroup::"; echo "::error title=Test failed::$t"; failed=1; fi
+          done
+          exit $failed
+      - name: The tablet copy is up to date
+        if: runner.os == 'Linux'
+        run: python tablet/build.py --no-download && git diff --exit-code -- tablet/app tablet/app.json

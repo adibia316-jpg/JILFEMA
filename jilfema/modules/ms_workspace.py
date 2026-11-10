@@ -1,0 +1,316 @@
+"""🧬 MS identification → 🖥️ Chromatogram workspace: an interactive chromatogram in the spirit of MZmine's
+chromatogram and spectra windows. Hovering shows the retention time, intensity and the m/z behind every point
+(base peak, or the measured m/z of an extracted ion); clicking a point opens that scan's spectrum and its fragments
+(MS/MS, MSᴱ high energy, DIA) next to the chromatogram. Views: side by side, with fragments, a 2D map
+(retention time × m/z) and an overlay of several files; every acquisition function can be chosen."""
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+from jilfema.common import download_df, show_fig
+from jilfema.ms import acquisition as acq
+from jilfema.ms import chem
+
+S = st.session_state
+VIEWS = ["Chromatogram | spectrum", "Chromatogram | spectrum | fragments", "2D map (RT × m/z)", "Overlay of files"]
+COLORS = ["#1f6f8b", "#d1495b", "#2a9d8f", "#e9a03b", "#6d597a", "#3d5a80", "#ef476f", "#118ab2", "#8d6a9f",
+          "#06d6a0"]
+
+
+def _runs():
+    return S.get("ms_runs", {})
+
+
+def _scans(run, function, level):
+    return [s for s in run.spectra if s.ms_level == level and (function is None or s.function == function)
+            and np.isfinite(s.rt)]
+
+
+def trace(scans, kind, mz=None, tol_da=None):
+    """(rt, intensity, m/z behind each point): TIC with the base-peak m/z, BPC, or an XIC with the intensity-
+    weighted measured m/z inside the window."""
+    rt = np.array([s.rt for s in scans], float)
+    if kind == "XIC":
+        y, m = np.zeros(len(scans)), np.full(len(scans), np.nan)
+        for i, s in enumerate(scans):
+            lo, hi = np.searchsorted(s.mz, [mz - tol_da, mz + tol_da])
+            if hi > lo:
+                w = s.intensity[lo:hi]
+                y[i] = w.sum()
+                m[i] = float(np.sum(s.mz[lo:hi] * w) / w.sum()) if w.sum() > 0 else np.nan
+        return rt, y, m
+    bp = [s.base_peak for s in scans]
+    m = np.array([b[0] for b in bp], float)
+    y = np.array([s.tic for s in scans], float) if kind == "TIC" else np.array([b[1] for b in bp], float)
+    return rt, y, m
+
+
+def map_data(scans, top=150, rt_bins=300, mz_bins=300, mz_range=None):
+    """2D histogram (log intensity) of the most intense peaks of every scan: rows = m/z bins, columns = RT bins."""
+    rts, mzs, its = [], [], []
+    for s in scans:
+        if not len(s.mz):
+            continue
+        k = np.argsort(s.intensity)[-top:]
+        rts.append(np.full(len(k), s.rt))
+        mzs.append(s.mz[k])
+        its.append(s.intensity[k])
+    if not rts:
+        return None
+    rt, mz, it = np.concatenate(rts), np.concatenate(mzs), np.concatenate(its)
+    lo, hi = mz_range or (float(mz.min()), float(mz.max()))
+    keep = (mz >= lo) & (mz <= hi)
+    H, xe, ye = np.histogram2d(rt[keep], mz[keep], bins=[rt_bins, mz_bins], weights=it[keep])
+    return np.log10(H.T + 1), (xe[:-1] + xe[1:]) / 2, (ye[:-1] + ye[1:]) / 2
+
+
+def _click(key, target_rt, target_mz=None):
+    def cb():
+        try:
+            pts = S[key]["selection"]["points"]
+        except (KeyError, TypeError):
+            return
+        if pts:
+            p = pts[0]
+            S[target_rt] = float(p["x"])
+            if target_mz and p.get("y") is not None:
+                S[target_mz] = float(p["y"])
+            cd = p.get("customdata")
+            if target_mz is None and cd is not None:
+                v = cd[0] if isinstance(cd, (list, tuple)) else cd
+                try:
+                    S["ws_click_mz"] = float(v)
+                except (TypeError, ValueError):
+                    pass
+    return cb
+
+
+def spectrum_figure(s, title, top=8, colour="#1f6f8b", mark=None, height=360):
+    fig = go.Figure()
+    if s is None or not len(s.mz):
+        fig.update_layout(title=f"{title}: no peaks", height=height)
+        return fig
+    rel = 100 * s.intensity / s.intensity.max()
+    fig.add_bar(x=s.mz, y=rel, width=max((s.mz.max() - s.mz.min()) / 600, 0.02), marker_color=colour,
+                customdata=s.intensity, hovertemplate="m/z %{x:.4f}<br>%{y:.1f} % (%{customdata:.3g})<extra></extra>")
+    for i in np.argsort(rel)[::-1][:top]:
+        fig.add_annotation(x=s.mz[i], y=rel[i], text=f"{s.mz[i]:.4f}", showarrow=False, yshift=9, font_size=10)
+    if mark is not None:
+        fig.add_vline(x=mark, line_dash="dot", line_color="#d1495b")
+    fig.update_layout(title=title, height=height, bargap=0, xaxis_title="m/z", yaxis_title="Relative intensity (%)",
+                      showlegend=False, margin=dict(t=60))
+    return fig
+
+
+def render():
+    runs = _runs()
+    st.caption("Hover over the chromatogram to see the retention time, intensity and m/z of each point; **click** a "
+               "point to open that scan's spectrum and its fragments next to it. Choose any acquisition function "
+               "(full-scan MS functions, MSᴱ high energy, MS/MS, lock mass). Switch views below.")
+    if not runs:
+        st.info("Load files under *📂 Import & convert files* first.")
+        return
+    c = st.columns([2, 2, 2])
+    name = c[0].selectbox("File", list(runs), key="ws_file")
+    run = runs[name]
+    funcs = acq.describe(run)
+    view = c[1].radio("View", VIEWS, key="ws_view")
+    with c[2]:
+        kind = st.radio("Trace", ["BPC", "TIC", "XIC"], horizontal=True, key="ws_kind")
+        tol = st.number_input("XIC tolerance (ppm)", 0.5, 500.0, 10.0, key="ws_tol") if kind == "XIC" else 10.0
+    with st.expander(f"Acquisition functions in this file ({len(funcs)})", expanded=False):
+        st.dataframe(funcs, hide_index=True)
+        st.caption("Every function the file contains: full-scan MS functions, MSᴱ/All-ions high energy, MS/MS "
+                   "(DDA, PRM, DIA), SIM, lock mass — with polarity, m/z range, scan time and collision energy.")
+    levels = sorted({s.ms_level for s in run.spectra})
+    c = st.columns(3)
+    level = c[0].selectbox("MS level", levels, key=f"ws_level_{name}")
+    fl = sorted({s.function for s in run.spectra if s.function and s.ms_level == level})
+    func = c[1].selectbox("Function", ["all"] + fl, index=1 if len(fl) > 1 else 0, key=f"ws_func_{name}_{level}",
+                          help="With several functions (e.g. MSᴱ low and high energy, or two full-scan functions) "
+                               "the first is shown; 'all' mixes them.") if fl else "all"
+    func = None if func == "all" else func
+    scans = _scans(run, func, level)
+    if not scans:
+        st.warning("No scans with retention times for this MS level / function.")
+        return
+    mz_key = f"ws_mz_{name}"
+    if kind == "XIC":
+        mz = c[2].number_input("m/z to extract", 0.0, 1e5, float(S.get(mz_key, scans[len(scans) // 2].base_peak[0])),
+                               format="%.4f", key=mz_key)
+    else:
+        mz = None
+    print_box(runs, func, level, tol)
+    if view == VIEWS[2]:
+        map_view(run, scans, name)
+        return
+    if view == VIEWS[3]:
+        overlay_view(runs, func, level, kind, mz, tol)
+        return
+    rt, y, mzs = trace(scans, kind, mz, chem.tol_da(mz, tol, "ppm") if mz else None)
+    rt_key = f"ws_rt_{name}"
+    if rt_key not in S:
+        S[rt_key] = float(rt[int(np.argmax(y))])
+    fig = go.Figure()
+    fig.add_scatter(x=rt, y=y, mode="lines+markers", marker=dict(size=3, color="#555"), line=dict(color="#555",
+                                                                                              width=1),
+                    customdata=np.c_[mzs, np.arange(len(rt))], name=kind,
+                    hovertemplate="RT %{x:.3f} min<br>intensity %{y:.4g}<br>m/z %{customdata[0]:.4f}"
+                                  "<extra></extra>")
+    fig.add_vline(x=S[rt_key], line_color="#d1495b", line_dash="dot")
+    title = f"{kind}{f' {mz:.4f} ± {tol:g} ppm' if mz else ''} — {name}" + (f" (function {func})" if func else "")
+    fig.update_layout(title=title, xaxis_title="Retention time (min)", yaxis_title="Intensity", height=430,
+                      showlegend=False, hovermode="closest")
+    i = int(np.argmin(np.abs(rt - S[rt_key])))
+    spec = scans[i]
+    if view == VIEWS[0]:
+        left, right = st.columns([3, 2])
+    else:
+        left, mid, right = st.columns([5, 4, 4])
+    with left:
+        show_fig(fig, key=f"ws_chrom_{name}", on_select=_click(f"ws_chrom_{name}", rt_key))
+        st.caption(f"Selected scan: RT {spec.rt:.3f} min · {spec.scan_id or i + 1} · base peak "
+                   f"{spec.base_peak[0]:.4f}")
+    with (right if view == VIEWS[0] else mid):
+        show_fig(spectrum_figure(spec, f"MS{level} spectrum at {spec.rt:.3f} min", mark=mz),
+                 key=f"ws_spec_{name}", on_select=_pick_mz(f"ws_spec_{name}", mz_key))
+        st.caption("Click a peak of the spectrum to extract its ion (switches the trace to XIC).")
+    if view == VIEWS[1]:
+        with right:
+            fragments_panel(run, spec, mz if mz else spec.base_peak[0], tol)
+    with st.expander("Peak list of the selected scan"):
+        pk = pd.DataFrame({"m/z": spec.mz, "Intensity": spec.intensity})
+        st.dataframe(pk.sort_values("Intensity", ascending=False), hide_index=True, height=240)
+        download_df(pk, "scan_peaks", key="ws_pk_dl")
+
+
+def _pick_mz(key, mz_key):
+    def cb():
+        try:
+            pts = S[key]["selection"]["points"]
+        except (KeyError, TypeError):
+            return
+        if pts:
+            S[mz_key] = round(float(pts[0]["x"]), 4)
+            S["ws_kind"] = "XIC"
+    return cb
+
+
+def fragments_panel(run, spec, precursor, tol):
+    srcs = acq.fragment_sources(run, precursor, spec.rt - 0.1, spec.rt + 0.1)
+    if not srcs:
+        st.info(f"No fragment scans of m/z {precursor:.4f} near {spec.rt:.2f} min (no MS/MS, MSᴱ high-energy or "
+                "DIA scans cover it).")
+        return
+    labels = [lab for lab, _ in srcs]
+    k = st.selectbox("Fragments from", range(len(srcs)), format_func=lambda j: labels[j], key="ws_frag_src")
+    scans = srcs[k][1]
+    best = min(scans, key=lambda s: abs(s.rt - spec.rt))
+    show_fig(spectrum_figure(best, f"Fragments of {precursor:.4f} at {best.rt:.3f} min", colour="#d1495b",
+                             mark=precursor), key="ws_frag_fig")
+    st.caption(f"{labels[k]} · {len(scans)} scan(s) in ±0.1 min · CE "
+               f"{best.collision_energy:g} eV" if np.isfinite(best.collision_energy) else labels[k])
+
+
+def map_view(run, scans, name):
+    c = st.columns(3)
+    top = c[0].slider("Peaks per scan", 20, 500, 150, 10, key="ws_map_top")
+    lo = c[1].number_input("m/z from", 0.0, 1e5, 0.0, key="ws_map_lo")
+    hi = c[2].number_input("m/z to (0 = all)", 0.0, 1e5, 0.0, key="ws_map_hi")
+    md = map_data(scans, top, mz_range=(lo, hi) if hi > lo else None)
+    if md is None:
+        st.info("No peaks.")
+        return
+    Z, x, y = md
+    fig = go.Figure(go.Heatmap(z=Z, x=x, y=y, colorscale="Viridis", colorbar=dict(title="log₁₀ I"),
+                               hovertemplate="RT %{x:.2f} min<br>m/z %{y:.3f}<br>log I %{z:.2f}<extra></extra>"))
+    fig.update_layout(title=f"2D map — {name}", xaxis_title="Retention time (min)", yaxis_title="m/z", height=560)
+    show_fig(fig, key=f"ws_map_{name}", on_select=_map_click(f"ws_map_{name}", name))
+    st.caption("Click a spot to extract that m/z (XIC) and open its scan in *Chromatogram | spectrum*.")
+
+
+def _map_click(key, name):
+    def cb():
+        try:
+            pts = S[key]["selection"]["points"]
+        except (KeyError, TypeError):
+            return
+        if pts:
+            S[f"ws_rt_{name}"] = float(pts[0]["x"])
+            S[f"ws_mz_{name}"] = round(float(pts[0]["y"]), 4)
+            S["ws_kind"] = "XIC"
+            S["ws_view"] = VIEWS[1]
+    return cb
+
+
+def overlay_view(runs, func, level, kind, mz, tol):
+    names = st.multiselect("Files", list(runs), list(runs)[:6], key="ws_ov_files")
+    norm = st.checkbox("Normalise each trace to its maximum", False, key="ws_ov_norm")
+    offset = st.slider("Vertical offset (stacked)", 0.0, 1.0, 0.0, 0.05, key="ws_ov_off")
+    fig = go.Figure()
+    for i, n in enumerate(names):
+        sc = _scans(runs[n], func, level)
+        if not sc:
+            continue
+        rt, y, mzs = trace(sc, kind, mz, chem.tol_da(mz, tol, "ppm") if mz else None)
+        if norm and y.max() > 0:
+            y = y / y.max()
+        y = y + i * offset * (1 if norm else (y.max() or 1))
+        fig.add_scatter(x=rt, y=y, mode="lines", name=n, line=dict(color=COLORS[i % len(COLORS)], width=1.2),
+                        customdata=mzs, hovertemplate=n + "<br>RT %{x:.3f}<br>%{y:.4g}<br>m/z %{customdata:.4f}"
+                                                      "<extra></extra>")
+    fig.update_layout(title=f"{kind}{f' {mz:.4f}' if mz else ''} in {len(names)} files", height=520,
+                      xaxis_title="Retention time (min)", yaxis_title="Intensity" + (" (normalised)" if norm else ""),
+                      legend=dict(orientation="h", y=-0.2), hovermode="x unified")
+    show_fig(fig, key="ws_overlay")
+
+
+def print_box(runs, func, level, tol):
+    """Several EICs (m/z list × files) printed together: one per page, a grid, or overlays."""
+    from jilfema.ms import eicprint as EP
+    with st.expander("🖨️ Print EICs (several m/z and files at once)"):
+        c = st.columns([3, 3])
+        txt = c[0].text_area("m/z values (one per line, optionally with a name: 216.1010 Atrazine)",
+                             key="ws_pr_mz", height=110, placeholder="195.0877 Caffeine\n237.1022 Carbamazepine")
+        files = c[1].multiselect("Files", list(runs), list(runs)[:1], key="ws_pr_files")
+        c = st.columns(4)
+        layout = c[0].selectbox("Layout", EP.LAYOUTS, key="ws_pr_layout")
+        group = c[1].selectbox("Overlay groups", ["One chart per m/z", "One chart per file"], key="ws_pr_group",
+                               disabled=layout != EP.LAYOUTS[2])
+        per = c[2].selectbox("Per page (grid)", [4, 6, 8, 12, 15], index=1, key="ws_pr_per")
+        fmt = c[3].selectbox("Format", ["PDF (A4)", "PNG images (zip)"], key="ws_pr_fmt")
+        targets = []
+        for line in txt.splitlines():
+            parts = line.replace(",", " ").split(None, 1)
+            if not parts:
+                continue
+            try:
+                targets.append((float(parts[0]), parts[1].strip() if len(parts) > 1 else f"m/z {float(parts[0]):.4f}"))
+            except ValueError:
+                st.error(f"Not a number: {parts[0]}")
+                return
+        st.caption(f"{len(targets) * len(files)} EIC(s), ± {tol:g} ppm" + (f", function {func}" if func else ""))
+        if not targets or not files or not st.button("Prepare the file", key="ws_pr_go"):
+            return
+        groups, traces = {}, []
+        for f in files:
+            sc = _scans(runs[f], func, level)
+            for mz, nm in targets:
+                rt, y, _ = trace(sc, "XIC", mz, chem.tol_da(mz, tol, "ppm"))
+                tr = {"label": f"{nm} — {f}", "title": f"{nm} ({mz:.4f} ± {tol:g} ppm) in {f}", "rt": rt, "y": y,
+                      "note": f"max {y.max():.3g} at {rt[int(np.argmax(y))]:.2f} min" if len(y) and y.max() > 0
+                      else "no signal"}
+                traces.append(tr)
+                key = nm if group == "One chart per m/z" else f
+                groups.setdefault(key, []).append({**tr, "label": f if group == "One chart per m/z" else nm})
+        if layout == EP.LAYOUTS[2]:
+            from jilfema.modules.quant_page import _overlay_files
+            data = _overlay_files(EP, groups, fmt)
+        else:
+            kw = dict(layout=layout, per_page=per, ncol=2 if per <= 8 else 3, title="EICs")
+            data = EP.to_pdf(traces, **kw) if fmt.startswith("PDF") else EP.to_png_zip(traces, **kw)
+        ext = "pdf" if fmt.startswith("PDF") else "zip"
+        st.download_button(f"⬇️ Download ({ext.upper()})", data, f"EICs.{ext}",
+                           "application/pdf" if ext == "pdf" else "application/zip", key="ws_pr_dl")

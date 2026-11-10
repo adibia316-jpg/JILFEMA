@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+  <title>JILFEMA</title>
+  <meta name="theme-color" content="#1f6f8b">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <!-- stlite: Streamlit running on Pyodide (Python in WebAssembly), Apache-2.0 -->
+  <link rel="stylesheet" href="vendor/stlite/stlite.css">
+  <style>
+    #loading { font-family: system-ui, sans-serif; color: #1f6f8b; text-align: center; margin-top: 30vh; }
+    #loading small { color: #666; display: block; margin-top: .6em; }
+  </style>
+</head>
+<body>
+  <div id="loading">⚗️ <b>JILFEMA</b> is starting…
+    <small>The first start downloads Python and the scientific packages (about 60 MB) and can take a minute.<br>
+    After that it also works offline. All calculations run on this device; your data is not uploaded.</small>
+  </div>
+  <div id="root"></div>
+  <script type="module">
+    import { mount } from "./vendor/stlite/stlite.js";
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch((e) => console.warn("Offline cache not available:", e));
+    }
+    // ask the browser to keep the offline copy (about 60-100 MB) even when storage runs low
+    navigator.storage?.persist?.().catch(() => {});
+    const app = await (await fetch("app.json", { cache: "no-cache" })).json();
+    const files = Object.fromEntries(app.files.map((f) => [f, { url: `app/${f}?v=${app.version}` }]));
+    // Optional packages (RDKit for structures): added only if this Pyodide release ships them, so a missing
+    // package can never stop JILFEMA from starting. The list is cached by sw.js, so this also works offline.
+    const requirements = [...app.requirements];
+    if (app.optionalRequirements?.length && app.pyodideIndex) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 15000);
+        const lock = await (await fetch(app.pyodideIndex + "pyodide-lock.json", { signal: ctrl.signal })).json();
+        clearTimeout(timer);
+        for (const p of app.optionalRequirements) {
+          if (lock.packages?.[p.toLowerCase()]) requirements.push(p);
+          else console.info(`JILFEMA: ${p} is not available in this Pyodide release; its features are switched off.`);
+        }
+      } catch (e) {
+        console.info("JILFEMA: optional packages skipped:", e);
+      }
+    }
+    document.getElementById("loading").remove();
+    mount(
+      {
+        entrypoint: app.entrypoint,
+        requirements,
+        files,
+        streamlitConfig: {
+          "theme.base": "light",
+          "theme.primaryColor": "#1f6f8b",
+          "client.toolbarMode": "minimal",
+        },
+      },
+      document.getElementById("root"),
+    );
+  </script>
+</body>
+</html>

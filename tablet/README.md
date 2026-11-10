@@ -1,0 +1,83 @@
+# JILFEMA for tablets and phones (Android, iPad, Chromebook, any browser)
+
+This folder is a complete copy of JILFEMA that runs **inside a web browser**. It needs no Python
+installation and no computer. **Pyodide** (Python compiled to WebAssembly) and **stlite** (Streamlit for
+the browser) run Python and the scientific packages on the tablet itself.
+
+- **Calculations stay on the device.** Nothing you load is uploaded.
+- **Works offline after the first start.** The first start downloads Python and the packages (about
+  60–100 MB) and keeps them. After that, JILFEMA starts without internet, even in flight mode.
+- **Installs like an app** with its own icon on the home screen.
+
+## What is different from the computer version
+
+| Works on the tablet | Limited or missing |
+|---|---|
+| All statistics, calibration, DoE, multivariate, kinetics, water quality, ecotoxicology, chart builder | Calculations are slower (about 2–5×). The first start takes 20–60 s. |
+| Excel, CSV, HTML, Word and PDF downloads | Charts in Word/PDF are redrawn in a simpler style (matplotlib). Use the camera icon on a chart for an exact PNG. |
+| Opening mzML/MGF/MSP files that fit in the tablet's memory | No Waters/Thermo/Agilent converters and no opening by file path. Convert raw files on a computer first. |
+| Structure drawings, compound candidates with in-silico fragmentation, transformation-product prediction (RDKit) | RDKit is loaded only if the tablet's Python (Pyodide) ships it. JILFEMA checks this at start-up; if it is missing, these features are switched off and everything else works. |
+| Bootstrap and Williams-test simulations | These use fewer resamples (200 bootstrap, 50 000 Williams), so their results vary a little more. |
+
+The code is the same as the computer version. The differences above are switched by
+`jilfema/platform.py` (`IS_BROWSER`).
+
+## Folder contents
+
+| File | Purpose |
+|---|---|
+| `app/` | Copy of `app.py` and the `jilfema` package. **Do not edit here**: change the main code and rebuild. |
+| `app.json` | List of app files, packages (and optional ones such as RDKit, with the Pyodide address to check them), and the version tag |
+| `index.html` | The start page that loads stlite and JILFEMA |
+| `sw.js` | Offline cache (service worker) |
+| `manifest.webmanifest`, `icons/` | App name and icon for "Add to Home screen" |
+| `vendor/stlite/` | stlite itself, 33 MB, downloaded by `build.py`. It is not stored in git. |
+| `build.py` | Copies the code into `app/` and downloads stlite (checksum-verified) |
+
+## Building
+
+After changing JILFEMA, update this folder with:
+
+```
+python tablet/build.py
+```
+
+`tests/test_tablet.py` fails if `app/` is out of date.
+
+## Trying it on a computer
+
+```
+cd tablet
+python -m http.server 8000
+```
+
+Then open <http://localhost:8000> in Chrome or Edge.
+
+## Putting it on a tablet
+
+A browser installs web apps only from an **https** address (or from `localhost`). The `tablet` folder,
+including `vendor/`, must therefore be published once on a web host. Options:
+
+1. **A static web host** such as Netlify, Cloudflare Pages, a university web space, or GitHub Pages
+   (GitHub Pages needs a public repository or a paid plan). Upload the `tablet` folder. The app code
+   becomes downloadable, but **no data ever is**: data only exists on each device.
+2. **An Android app file (APK)** that contains everything, so nothing is hosted (a later option). It needs
+   Android build tools, and iPad is not covered.
+
+Then, on the tablet:
+
+- **Android (Chrome):** open the address, wait for JILFEMA to start once, then use the menu (⋮) →
+  **Install app** or **Add to Home screen**.
+- **iPad / iPhone (Safari):** open the address, then **Share** → **Add to Home Screen**.
+
+Open it once with internet. Afterwards it works offline. Updates arrive automatically the next time the
+tablet is online.
+
+## Status
+
+- Tested: every page runs in browser mode (`JILFEMA_BROWSER=1`), including Word/PDF reports with redrawn
+  charts.
+- Tested in Chromium: the page loads, stlite starts, the offline cache is registered, and files downloaded
+  by Python's worker are stored for offline use.
+- Not yet tested: a full start with Pyodide's packages, because the build environment could not reach the
+  Pyodide CDN (`cdn.jsdelivr.net`). Test on the tablet before relying on it.
