@@ -61,7 +61,7 @@ def test_page_in_the_app():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=600)
     at.run()
-    at.radio(key="nav_page").set_value("🐟 Ecotoxicology").run()
+    at.selectbox(key="nav_workflow").select("Chemical & biological analysis").run(); at.radio(key="nav_page").set_value("🐟 Ecotoxicology").run()
     at.selectbox(key="et_function").set_value("🔮 Fate & toxicity prediction (EPI Suite-style)").run()
     at.text_area(key="pp_text").input("EE2\ndiclofenac\npermethrin\nc1ccccc1").run()
     at.button(key="ep_go").click().run()

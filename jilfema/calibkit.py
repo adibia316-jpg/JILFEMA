@@ -41,7 +41,19 @@ def tidy(table):
         t[c] = pd.to_numeric(t[c], errors="coerce")
     t["Dilution factor"] = t["Dilution factor"].fillna(1.0)
     for c in ("Use", "Subtract blank"):
-        t[c] = t[c].fillna(True).astype(bool)
+        def boolean(v):
+            if pd.isna(v):
+                return True
+            if isinstance(v, str):
+                v = v.strip().lower()
+                if v in ("true", "yes", "1"):
+                    return True
+                if v in ("false", "no", "0"):
+                    return False
+            elif v in (True, False):
+                return bool(v)
+            raise ValueError(f"{c}: use True/False, Yes/No or 1/0.")
+        t[c] = t[c].map(boolean).astype(bool)
     t["Name"] = t["Name"].fillna("").astype(str)
     return t
 
@@ -77,8 +89,10 @@ def calibrate(table, model="Linear", weight="None", origin="Include intercept", 
     sig = t["Signal"].astype(float).copy()
     blank_signal = np.nan
     blanks = t["Type"] == "Blank"
+    if blank_on and not np.isfinite(sig[blanks]).any():
+        raise ValueError("Blank correction requires at least one blank with a finite signal.")
     if blank_on and blank_mode == BLANK_MODES[1]:
-        bs = sig[blanks]
+        bs = sig[blanks & np.isfinite(sig)]
         blank_signal = float(bs.mean()) if bs.notna().any() else 0.0
         m = ~blanks & t["Subtract blank"]
         t["Signal blank-corrected"] = np.where(m, sig - blank_signal, sig)
@@ -95,7 +109,10 @@ def calibrate(table, model="Linear", weight="None", origin="Include intercept", 
     t["Blank subtracted"] = np.nan
     if blank_on and blank_mode == BLANK_MODES[0] and fit:
         b = t.loc[blanks, "Calculated"]
-        bmean = float(b.fillna(0).clip(lower=0).mean()) if len(b) else 0.0
+        b = b[np.isfinite(b)]
+        if b.empty:
+            raise ValueError("Blank correction requires a blank that can be calculated with this curve and internal standard.")
+        bmean = float(b.clip(lower=0).mean())
         kinds = ("Sample", "QC") if blank_qc else ("Sample",)
         m = t["Type"].isin(kinds) & t["Subtract blank"] & t["Calculated"].notna()
         t["Before blank"] = t["Calculated"]

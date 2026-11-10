@@ -131,7 +131,11 @@ def panel(key, df=None, amount="Concentration", signal="Signal", unit="", add_to
     else:
         tab = ed
     S[f"{key}_cur"] = tab
-    fit, res = CK.calibrate(tab, model, weight, origin, use_is, bl_on, bl_mode, bl_qc)
+    try:
+        fit, res = CK.calibrate(tab, model, weight, origin, use_is, bl_on, bl_mode, bl_qc)
+    except ValueError as exc:
+        st.error(str(exc))
+        return None
     if fit is None:
         st.info("Enter or choose at least one standard with a known amount and a signal (two or more for a curve).")
         return None

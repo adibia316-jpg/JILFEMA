@@ -169,14 +169,14 @@ def test_pages_in_the_app():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=600)
     at.run()
-    at.radio(key="nav_page").set_value("💧 Water quality").run()
+    at.selectbox(key="nav_workflow").select("Chemical & biological analysis").run(); at.radio(key="nav_page").set_value("💧 Water quality").run()
     at.selectbox(key="wq_function").set_value(
         "💊 Wastewater-based epidemiology (loads, consumption, metabolite/parent)").run()
     assert not at.exception, at.exception
     assert any("acute" not in m.value for m in at.caption)
-    at.radio(key="nav_page").set_value(next(o for o in at.radio(key="nav_page").options if "MS" in o)).run()
+    at.selectbox(key="nav_workflow").select("MS · targets & screening").run()
     at.radio(key="ms_step").set_value("3 · Identify unknowns & suspects").run()
-    at.radio(key="ms_function").set_value("🧬 Transformation products & metabolites").run()
+    at.selectbox(key="ms_function").set_value("🧬 Transformation products & metabolites").run()
     at.radio(key="tp_how").set_value("Many parents → one suspect list").run()
     at.text_area(key="tp_many").input("carbamazepine\nvenlafaxine").run()
     at.button(key="tp_many_go").click().run()

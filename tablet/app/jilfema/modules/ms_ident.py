@@ -84,7 +84,7 @@ def _choose_tool():
         S["ms_step"] = _step_of(cur)  # a tool chosen elsewhere (e.g. a button on another page)
     step = st.radio("Step", list(STEPS), horizontal=True, key="ms_step", on_change=_first_tool,
                     label_visibility="collapsed")
-    fn = st.radio("Tool", STEPS[step], horizontal=True, key="ms_function", label_visibility="collapsed")
+    fn = st.selectbox("Tool", STEPS[step], key="ms_function")
     st.caption(TOOL_HELP.get(fn, ""))
     return fn
 

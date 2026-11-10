@@ -1,5 +1,5 @@
 {
- "version": "cd3cb01e3395",
+ "version": "a6d97e5cee79",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -9,6 +9,7 @@
   "jilfema/assistant.py",
   "jilfema/batch.py",
   "jilfema/calibkit.py",
+  "jilfema/chemometrics.py",
   "jilfema/common.py",
   "jilfema/diversity.py",
   "jilfema/doe_model.py",

@@ -367,11 +367,11 @@ def test_pages_run():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=240)
     at.run()
-    at.radio(key="nav_page").set_value(next(o for o in at.radio(key="nav_page").options if "MS" in o)).run()
+    at.selectbox(key="nav_workflow").select("MS · targets & screening").run()
     assert not at.exception, at.exception
     at.radio(key="ms_step").set_value("3 · Identify unknowns & suspects").run()
-    assert not at.exception and at.radio(key="ms_function").value == "🧪 Non-target screening (many samples)"
-    at.radio(key="ms_function").set_value("⏱️ Retention-time prediction").run()
+    assert not at.exception and at.selectbox(key="ms_function").value == "🧪 Non-target screening (many samples)"
+    at.selectbox(key="ms_function").set_value("⏱️ Retention-time prediction").run()
     assert not at.exception, at.exception
     at.radio(key="rt_src").set_value("Example (30 micropollutants, simulated RTs)").run()
     at.button(key="rt_go").click().run()
@@ -380,7 +380,7 @@ def test_pages_run():
     assert not at.exception and "rt_model" in at.session_state
     # quantitation batch: mass accuracy and peak quality views
     at.radio(key="ms_step").set_value("2 · Quantify target compounds").run()
-    assert at.radio(key="ms_function").value.startswith("📊")
+    assert at.selectbox(key="ms_function").value.startswith("📊")
     src = at.radio(key="qb_src")
     src.set_value(next(o for o in src.options if "imulated" in o and "MRM" not in o)).run()
     at.button(key="qb_example").click().run()
@@ -467,7 +467,7 @@ def test_nontarget_new_tabs_run():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=600)
     at.run()
-    at.radio(key="nav_page").set_value(next(o for o in at.radio(key="nav_page").options if "MS" in o)).run()
+    at.selectbox(key="nav_workflow").select("MS · targets & screening").run()
     at.radio(key="ms_step").set_value("3 · Identify unknowns & suspects").run()
     at.button(key="nt_example").click().run()
     at.button(key="nt_go").click().run()
@@ -796,16 +796,16 @@ def test_new_tools_run_in_the_app():
     at.run()
     runs, _, _ = F.simulate_study()
     at.session_state["ms_runs"] = {k: runs[k] for k in list(runs)[:2]}
-    at.radio(key="nav_page").set_value(next(o for o in at.radio(key="nav_page").options if "MS" in o)).run()
+    at.selectbox(key="nav_workflow").select("MS · targets & screening").run()
     at.radio(key="ms_step").set_value("3 · Identify unknowns & suspects").run()
     for tool in ("🔍 Fragment & neutral-loss search (MassQL)", "🧬 Structure similarity & clustering",
                  "📏 GC-MS retention index & SIM ions"):
-        at.radio(key="ms_function").set_value(tool).run()
+        at.selectbox(key="ms_function").set_value(tool).run()
         assert not at.exception, (tool, at.exception)
-    at.radio(key="ms_function").set_value("🔍 Fragment & neutral-loss search (MassQL)").run()
+    at.selectbox(key="ms_function").set_value("🔍 Fragment & neutral-loss search (MassQL)").run()
     at.button(key="mq_go").click().run()
     assert not at.exception, at.exception
-    at.radio(key="ms_function").set_value("🧪 Non-target screening (many samples)").run()
+    at.selectbox(key="ms_function").set_value("🧪 Non-target screening (many samples)").run()
     at.button(key="nt_example").click().run()
     at.button(key="nt_go").click().run()
     at.checkbox(key="nt_notame").check().run()
@@ -823,7 +823,7 @@ def test_data_review_view_and_integration():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=600)
     at.run()
-    at.radio(key="nav_page").set_value(next(o for o in at.radio(key="nav_page").options if "MS" in o)).run()
+    at.selectbox(key="nav_workflow").select("MS · targets & screening").run()
     at.radio(key="ms_step").set_value("2 · Quantify target compounds").run()
     src = at.radio(key="qb_src")
     src.set_value(next(o for o in src.options if "imulated" in o and "MRM" not in o)).run()
@@ -944,7 +944,7 @@ def test_qaqc_and_comparative_views_run():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=600)
     at.run()
-    at.radio(key="nav_page").set_value(next(o for o in at.radio(key="nav_page").options if "MS" in o)).run()
+    at.selectbox(key="nav_workflow").select("MS · targets & screening").run()
     at.radio(key="ms_step").set_value("2 · Quantify target compounds").run()
     src = at.radio(key="qb_src")
     src.set_value(next(o for o in src.options if "imulated" in o and "MRM" not in o)).run()
@@ -979,7 +979,7 @@ def test_focused_display_and_sample_types_in_review():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=600)
     at.run()
-    at.radio(key="nav_page").set_value(next(o for o in at.radio(key="nav_page").options if "MS" in o)).run()
+    at.selectbox(key="nav_workflow").select("MS · targets & screening").run()
     at.radio(key="ms_step").set_value("2 · Quantify target compounds").run()
     src = at.radio(key="qb_src")
     src.set_value(next(o for o in src.options if "imulated" in o and "MRM" not in o)).run()
@@ -1063,7 +1063,7 @@ def test_import_folder_box():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=600)
     at.run()
-    at.radio(key="nav_page").set_value(next(o for o in at.radio(key="nav_page").options if "MS" in o)).run()
+    at.selectbox(key="nav_workflow").select("MS · targets & screening").run()
     at.text_input(key="ms_folder").input(str(d)).run()
     at.button(key="ms_folder_go").click().run()
     assert not at.exception, at.exception
@@ -1075,7 +1075,7 @@ def test_internal_standard_choice_and_levels_in_review():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=600)
     at.run()
-    at.radio(key="nav_page").set_value(next(o for o in at.radio(key="nav_page").options if "MS" in o)).run()
+    at.selectbox(key="nav_workflow").select("MS · targets & screening").run()
     at.radio(key="ms_step").set_value("2 · Quantify target compounds").run()
     src = at.radio(key="qb_src")
     src.set_value(next(o for o in src.options if "imulated" in o and "MRM" not in o)).run()
@@ -1192,7 +1192,7 @@ def test_integration_audit_and_optional_logging():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=600)
     at.run()
-    at.radio(key="nav_page").set_value(next(o for o in at.radio(key="nav_page").options if "MS" in o)).run()
+    at.selectbox(key="nav_workflow").select("MS · targets & screening").run()
     at.radio(key="ms_step").set_value("2 · Quantify target compounds").run()
     src = at.radio(key="qb_src")
     src.set_value(next(o for o in src.options if "imulated" in o and "MRM" not in o)).run()
@@ -1236,7 +1236,7 @@ def test_blank_subtraction_and_calibrate_with_in_the_app():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=600)
     at.run()
-    at.radio(key="nav_page").set_value(next(o for o in at.radio(key="nav_page").options if "MS" in o)).run()
+    at.selectbox(key="nav_workflow").select("MS · targets & screening").run()
     at.radio(key="ms_step").set_value("2 · Quantify target compounds").run()
     src = at.radio(key="qb_src")
     src.set_value(next(o for o in src.options if "imulated" in o and "MRM" not in o)).run()
@@ -1303,8 +1303,12 @@ def test_calibration_kit_and_panels():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=600)
     at.run()
-    at.session_state["df"] = cal
-    at.radio(key="nav_page").set_value("🐟 Ecotoxicology").run()
+    # Explicit medium blank: correction must not silently proceed without a blank.
+    ui_cal = cal.assign(Type="Standard")
+    ui_cal = pd.concat([ui_cal, pd.DataFrame([{"Cells_per_mL": np.nan, "OD750": 0.002,
+                                             "Fluorescence_RFU": 15.0, "Type": "Blank"}])], ignore_index=True)
+    at.session_state["df"] = ui_cal
+    at.selectbox(key="nav_workflow").select("Chemical & biological analysis").run(); at.radio(key="nav_page").set_value("🐟 Ecotoxicology").run()
     at.selectbox(key="et_function").set_value("🦠 Algae & cyanobacteria growth (OECD 201)").run()
     at.radio(key="gc_kind").set_value(at.radio(key="gc_kind").options[1]).run()
     assert not at.exception, at.exception
@@ -1317,10 +1321,10 @@ def test_calibration_kit_and_panels():
     at.selectbox(key="et_function").set_value("📏 Calibration (signal → amount)").run()
     at.radio(key="etcal_src").set_value("Enter or paste here").run()
     assert not at.exception, at.exception
-    at.radio(key="nav_page").set_value("💧 Water quality").run()
+    at.selectbox(key="nav_workflow").select("Chemical & biological analysis").run(); at.radio(key="nav_page").set_value("💧 Water quality").run()
     at.selectbox(key="wq_function").set_value("📏 Calibration (instrument signal → concentration)").run()
     assert not at.exception, at.exception
-    at.radio(key="nav_page").set_value("📏 Calibration & validation").run()
+    at.selectbox(key="nav_workflow").select("Method development & QC").run(); at.radio(key="nav_page").set_value("📏 Calibration & validation").run()
     assert not at.exception, at.exception
 
 
@@ -1339,9 +1343,9 @@ def test_tp_parent_from_any_list_pubchem_or_own_compounds():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=600)
     at.run()
-    at.radio(key="nav_page").set_value(next(o for o in at.radio(key="nav_page").options if "MS" in o)).run()
+    at.selectbox(key="nav_workflow").select("MS · targets & screening").run()
     at.radio(key="ms_step").set_value("3 · Identify unknowns & suspects").run()
-    at.radio(key="ms_function").set_value("🧬 Transformation products & metabolites").run()
+    at.selectbox(key="ms_function").set_value("🧬 Transformation products & metabolites").run()
     at.text_input(key="tp_q").input("Propranolol").run()
     assert not at.exception, at.exception
     assert any("predicted TP" in x.value for x in at.success)
@@ -1384,9 +1388,9 @@ def test_chart_gallery_collects_opens_downloads_merges():
     at.run()
     d = EXAMPLES["Cyanobacteria cell calibration (counts vs OD/fluorescence)"]
     at.session_state["df"] = d() if callable(d) else d
-    at.radio(key="nav_page").set_value("📊 Descriptive statistics").run()
-    at.radio(key="nav_page").set_value("📏 Calibration & validation").run()
-    at.radio(key="nav_page").set_value("🖼️ Chart gallery").run()
+    at.selectbox(key="nav_workflow").select("Statistics & modelling").run(); at.radio(key="nav_page").set_value("📊 Descriptive statistics").run()
+    at.selectbox(key="nav_workflow").select("Method development & QC").run(); at.radio(key="nav_page").set_value("📏 Calibration & validation").run()
+    at.selectbox(key="nav_workflow").select("Charts & reporting").run(); at.radio(key="nav_page").set_value("🖼️ Chart gallery").run()
     assert not at.exception, at.exception
     gal = at.session_state["_gallery"]
     pages = {v["page"] for v in gal.values()}
@@ -1413,9 +1417,9 @@ def test_compound_property_table_page():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=600)
     at.run()
-    at.radio(key="nav_page").set_value(next(o for o in at.radio(key="nav_page").options if "MS" in o)).run()
+    at.selectbox(key="nav_workflow").select("MS · targets & screening").run()
     at.radio(key="ms_step").set_value("3 · Identify unknowns & suspects").run()
-    at.radio(key="ms_function").set_value("📋 Compound property table").run()
+    at.selectbox(key="ms_function").set_value("📋 Compound property table").run()
     at.text_area(key="pp_text").input("EE2\nE2\namoxicilen\nvenlafaxine\nnot a compound").run()
     at.button(key="pp_go").click().run()
     assert not at.exception, at.exception

@@ -12,13 +12,17 @@ JILFEMA opens in your web browser at `http://localhost:8501`. It runs only on yo
 uploaded anywhere, and after the first start no internet is needed.
 
 ### The screen
-- **Left sidebar:** the list of modules, the data loader and *Plot settings* (chart style, export format and
-  resolution).
+- **Left sidebar:** choose a **Workflow**, then its **Analysis**. Related analyses are grouped under Start & data,
+  MS · targets & screening, Statistics & modelling, Method development & QC, Chemical & biological analysis, Charts & reporting, and
+  Help & guidance. Switching workflows keeps the current data loaded. Existing help shortcuts still open the
+  matching analysis directly. The data loader and Plot settings are below the navigation.
 - **Main area:** the module you chose. Most modules have a **Function** list or **tabs** at the top.
 - **❓ How to use this page** (top of every page) opens the help for that module.
 
 ### Loading data
 1. In the sidebar, **Upload** a CSV or Excel file, or choose **…or load an example** → **Load example**.
+   For an Excel workbook choose **Sheet**; changing the sheet loads that worksheet and replaces the current table.
+   Save or download manual edits before changing the source worksheet.
 2. Open **🏠 Data** to see the table. You can edit cells, paste values and add rows; click **Apply edits**.
 3. Use one row per sample (or measurement) and one column per variable; put names/groups in text columns and
    numbers in numeric columns. Use a dot as the decimal separator.
@@ -69,6 +73,20 @@ TOPICS = {
     "🚀 Getting started": GETTING_STARTED,
 
     "🏠 Data": """
+- **Instrument and matrix flexibility:** Waters Xevo G3 QTof is a main use case; Agilent LC-HRMS and other
+  acquisitions can use the same downstream workflows via supported importers/converters or centroided mzML.
+  Check import warnings, polarity, MS level, retention-time units and whether MS/MS is available. Direct vendor
+  support varies; an instrument name alone does not guarantee that every acquisition can be read directly.
+  Workflows also apply to matrices beyond wastewater.
+- **Your chemical analysis workflow:** Target analysis opens the quantitation batch; Suspect screening and
+  Non-target analysis open the shared feature-processing workflow under MS identification. Import & inspect
+  MS files opens the importer. These buttons preserve the current data.
+- **Target:** standards → calibration and internal standards → sample concentrations → QC and reporting.
+- **Suspect:** process features → Suspects or annotation view → candidate list matching → review MS/MS,
+  retention time and reference-standard evidence. A mass-only match is a candidate, not a confirmed identity.
+- **Non-target:** detect and align centroided MS1 features → blanks/QCs → compare samples → annotate and
+  investigate unknown features. Use the same feature table for suspect matching to avoid duplicate processing.
+
 - Shows the current data set; edit cells, paste from Excel, add or delete rows, then **Apply edits**.
 - **Download data (CSV)** saves the edited table.
 - **Column types** shows which columns are numbers and which are text. A numeric column read as text usually
@@ -141,6 +159,11 @@ Check the residual plots: a curved pattern means the model is wrong, a funnel me
 """,
 
     "📏 Calibration & validation": """
+- **Calibration input checks:** Use and Subtract blank accept True/False, Yes/No and 1/0 (including text).
+  False excludes a standard or disables that row's blank correction. Ambiguous values are rejected.
+  Blank correction requires a finite blank signal; amount-based correction also needs a calculable blank
+  response (and a valid internal-standard signal when using a ratio). Invalid blanks are not replaced by zero.
+
 Tabs:
 - **🧪 Standards → samples (the calibration panel):** one table with every reading — Type (Standard, Blank, QC,
   Sample), known amount, signal and optionally the internal-standard signal and dilution factor (from the data
@@ -205,10 +228,20 @@ Example data: *2³ factorial DoE*, *HPLC method CCD*, *Plackett-Burman robustnes
 - **PCA:** choose the numeric variables (autoscaling recommended). Scores plot (samples), loadings plot
   (variables), biplot, explained variance. Samples close together are similar; loadings show which variables
   drive the separation.
-- **Hierarchical clustering:** dendrogram of samples (Ward, average…).
-- **Heatmap:** samples × variables, scaled.
-- **PLS regression:** predict a property (y) from many variables (e.g. spectra); choose the number of
-  components by cross-validation (RMSECV).
+- **Analysis view:** choose PCA, **Clustering & heatmap** (dendrogram and heatmap together), or PLS regression.
+  Only the selected view runs, keeping the page focused and avoiding unrelated calculations.
+- **Clustering & heatmap:** dendrogram of samples (Ward, average…) and samples × variables heatmap, scaled.
+- **Log10:** requires strictly positive values; zeros and negative values are not silently substituted.
+- **PLS regression:** predict a measured response from two or more predictor variables. Uses complete original
+  rows, even if missing values were filled for exploratory PCA; responses are never imputed here.
+  Scaling and log transforms are fitted within each training fold. Autoscale uses unit sample standard deviation;
+  Pareto divides by its square root. PLS always centres X and Y, including when pre-processing is None.
+  Choose a subject, batch or replicate-group column under **Keep related samples together during validation**
+  to hold out whole groups; otherwise reproducibly shuffled sample folds are used. At least four complete
+  samples are required. Components are limited by the smallest training fold.
+  R²/RMSEC describe the fitted data; Q²/RMSECV describe held-out predictions. Download measured, fitted and
+  cross-validated predictions. Tuning component count on these scores requires independent external validation
+  (or nested validation) for a final performance claim.
 """,
 
     "⏱️ Kinetics & degradation": """
@@ -238,6 +271,16 @@ expected metabolite / parent ratios with a chart (Meyer, Stravs & Hollender 2024
 """,
 
     "🐟 Ecotoxicology": """
+### Cyanobacteria and wastewater projects
+The home-screen **Cyanobacteria ecotoxicity · OECD 201** shortcut opens cell calibration and growth analysis.
+Use one row per concentration × replicate × time point, with concentration, replicate, time and biomass columns.
+Include a zero-concentration untreated control; the lowest exposed concentration must not replace a control.
+Calibrate OD/fluorescence against biomass where needed and assess wastewater colour or fluorescence interference
+with appropriate matrix blanks and controls. Choose the species group and time units explicitly.
+Growth-rate endpoints are ErC10/ErC50; yield endpoints are EyC10/EyC50. Report them separately. The displayed
+control-growth checks do not establish full OECD compliance: document species/strain, exposure duration,
+replication, pH, temperature, light, measured/nominal concentrations and matrix effects against your protocol.
+
 Functions:
 1. **📉 Dose-response (EC10, EC50):** columns concentration and response (or number affected / total for
    quantal data). Choose models (log-logistic, Weibull, log-normal); best model by AIC; ECx with confidence

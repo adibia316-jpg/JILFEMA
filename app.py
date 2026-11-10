@@ -58,18 +58,68 @@ PAGES = {
 }
 
 
+# Keep canonical page names so saved projects and help shortcuts keep working.
+WORKFLOWS = {
+    "MS · targets & screening": ["🧬 MS identification"],
+    "Start & data": ["🏠 Data", "🧰 Templates & batch"],
+    "Statistics & modelling": ["📊 Descriptive statistics", "🧪 Hypothesis tests", "📈 Correlation & regression",
+                              "🔬 Multivariate (PCA, HCA, PLS)", "🧮 Mixed models & GLMs", "📐 Power & sample size"],
+    "Method development & QC": ["📏 Calibration & validation", "🧭 Design of experiments", "✅ QC control charts"],
+    "Chemical & biological analysis": ["⏱️ Kinetics & degradation", "💧 Water quality", "🐟 Ecotoxicology",
+                                       "🌳 Sequences & phylogeny", "🗺️ Spatial analysis"],
+    "Charts & reporting": ["🎨 Chart builder", "🖼️ Chart gallery", "📄 Report"],
+    "Help & guidance": ["❓ Help"],
+}
+
+
+def _change_workflow():
+    st.session_state["nav_page"] = WORKFLOWS[st.session_state["nav_workflow"]][0]
+
+
+def _open_chemistry(tool):
+    st.session_state["nav_page"] = "🧬 MS identification"
+    st.session_state["ms_function"] = tool
+
+
+def _open_ecotoxicity():
+    st.session_state["nav_page"] = "🐟 Ecotoxicology"
+    st.session_state["et_function"] = "🦠 Algae & cyanobacteria growth (OECD 201)"
+
+
 def data_page():
     st.title("⚗️ JILFEMA")
-    st.markdown("Offline statistics for **chemical analysis**: calibration, method validation, design of "
-                "experiments, chemometrics, kinetics and QC, plus general statistics and charts. "
-                "Your data never leaves this computer.")
+    st.markdown("Your workspace for **chemical analysis**: target quantification, suspect screening, non-target "
+                "analysis and ecotoxicity, supported by calibration, statistics, QC and reporting. "
+                "Core analysis runs locally on your computer.")
+    st.subheader("Your chemical analysis workflow")
+    st.caption("Import and review your measurements, quantify known targets, then investigate suspects and unknown features.")
+    tracks = [
+        ("Target analysis", "Quantify known compounds using standards, internal standards, blanks and QCs.",
+         "📊 Quantitation batch (many samples & compounds)"),
+        ("Suspect screening", "Match features to a candidate list, then review MS/MS, retention time and other evidence.",
+         "🧪 Non-target screening (many samples)"),
+        ("Non-target analysis", "Detect and align features, check blanks and QCs, compare samples and investigate unknowns.",
+         "🧪 Non-target screening (many samples)"),
+    ]
+    for column, (title, description, tool) in zip(st.columns(3), tracks):
+        with column.container(border=True):
+            st.markdown(f"**{title}**")
+            st.caption(description)
+            st.button(f"Open {title.lower()}", key=f"start_{title}", on_click=_open_chemistry, args=(tool,))
+    st.button("Import & inspect MS files", on_click=_open_chemistry, args=("📂 Import & convert files",))
+    st.button("Cyanobacteria ecotoxicity · OECD 201", on_click=_open_ecotoxicity)
+    st.caption("Waters Xevo G3 QTof and Agilent LC-HRMS: start with Import & inspect MS files. "
+               "Vendor support depends on the acquisition and available converter; mzML is the common interchange format. "
+               "The same workflows accept wastewater and other sample matrices.")
+    st.caption("Suspect and non-target workflows share the same feature table. Suspect matching is in the Suspects "
+               "and annotation views after processing; a mass match alone does not confirm identity.")
     from jilfema.modules import instrument_page
     instrument_page.tool()
     df = st.session_state.get("df")
     if df is None:
         st.info("**Start here:** load a CSV or Excel file in the sidebar, choose an example dataset, "
                 "or create an experimental design under *Design of experiments*. New to JILFEMA? Open "
-                "**❓ Help** (last item in the sidebar) for how to use every module, workflows and demo charts.")
+                "**❓ Help** in the *Help & guidance* workflow for how to use every module, workflows and demo charts.")
         return
     st.subheader(f"Current data: {st.session_state.get('data_name', '')}")
     st.caption(f"{df.shape[0]} rows × {df.shape[1]} columns. You can edit cells, paste values, or add rows below.")
@@ -143,16 +193,35 @@ def sidebar():
                  help="Language of the menus, buttons and help texts that have been translated (others stay in "
                       "English) and of the AI assistant's answers. Translations can be improved in ❓ Help → "
                       "🌐 Translations.")
-    page = sb.radio("Module", list(PAGES), label_visibility="collapsed", key="nav_page", format_func=i18n.t)
+    current = st.session_state.get("nav_page", "🏠 Data")
+    if current not in PAGES:
+        current = "🏠 Data"
+        st.session_state["nav_page"] = current
+    workflow = next(name for name, pages in WORKFLOWS.items() if current in pages)
+    st.session_state["nav_workflow"] = workflow
+    sb.selectbox("Workflow", list(WORKFLOWS), key="nav_workflow", on_change=_change_workflow)
+    page = sb.radio("Analysis", WORKFLOWS[workflow], key="nav_page", format_func=i18n.t)
+    sb.caption("Choose a workflow to see its related analyses. Your data stay loaded when you switch.")
     basket = sb.empty()  # filled in after the page has run, so the count includes items just added
     sb.divider()
     sb.subheader("Data")
     up = sb.file_uploader("Load CSV / Excel", type=["csv", "txt", "tsv", "xlsx", "xls"])
-    if up is not None and st.session_state.get("upload_id") != up.file_id:
+    sheet = None
+    if up is not None and up.name.lower().endswith((".xlsx", ".xls")):
+        import pandas as pd
         try:
-            st.session_state["df"] = read_table_clean(up)
+            sheets = pd.ExcelFile(up).sheet_names
+            sheet = sb.selectbox("Sheet", sheets, key=f"sheet_{up.file_id}")
+            up.seek(0)
+        except Exception as exc:
+            sb.error(f"Could not read workbook: {exc}")
+            up = None
+    upload_key = (up.file_id, sheet) if up is not None else None
+    if up is not None and st.session_state.get("upload_id") != upload_key:
+        try:
+            st.session_state["df"] = read_table_clean(up, sheet_name=sheet)
             st.session_state["data_name"] = up.name
-            st.session_state["upload_id"] = up.file_id
+            st.session_state["upload_id"] = upload_key
             st.session_state["data_version"] = st.session_state.get("data_version", 0) + 1
         except Exception as e:  # noqa: BLE001 - show any parse error to the user
             sb.error(f"Could not read file: {e}")

@@ -5,6 +5,17 @@ Everything runs on your own computer. Your data never leaves it.
 
 ![Calibration](docs/calibration.png)
 
+## Workflow navigation and validation update
+
+Choose a **Workflow** in the sidebar, then an **Analysis** within it. The home screen provides shortcuts for target, suspect/non-target, and cyanobacteria ecotoxicity work. Related statistics, method-development,
+chemical/biological analysis, and reporting tools are grouped together; page names and help shortcuts remain
+compatible. Multivariate analysis now runs only the selected view, with clustering and its heatmap together.
+Excel worksheet selection remains available after loading. Save edits before switching worksheets.
+
+Calibration explicitly parses exclusion flags and refuses blank correction without a usable blank. PLS uses
+training-fold preprocessing, optional group-held-out validation, original complete rows, and component limits
+based on training size. See **Help → Multivariate** and **Calibration & validation** for details and limitations.
+
 ## Getting started
 
 1. Install **Python 3.10 or newer** from <https://www.python.org/downloads/>
@@ -55,7 +66,7 @@ If a package is merely damaged (an interrupted first install), the launcher now 
   files are never run as programs.
 - Details: `jilfema/security.py` and `launch.py`; `tests/test_security.py` checks the rules.
 
-**Help inside JILFEMA:** open **❓ Help** (last item in the sidebar) and choose what you want in the drop-down:
+**Help inside JILFEMA:** open **❓ Help** (in the Help & guidance workflow) and choose what you want in the drop-down:
 - **💬 Chat & suggestions**, an offline assistant. It runs on your computer from JILFEMA's own help; it is not an
   AI service and sends nothing. It:
   - answers *how do I…* questions, with buttons to the right page;

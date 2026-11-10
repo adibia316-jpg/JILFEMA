@@ -5,9 +5,8 @@ import plotly.figure_factory as ff
 import plotly.graph_objects as go
 import streamlit as st
 from scipy.cluster.hierarchy import fcluster, leaves_list, linkage
-from sklearn.cross_decomposition import PLSRegression
 from sklearn.decomposition import PCA
-from sklearn.model_selection import cross_val_predict
+from jilfema.chemometrics import fit_pls, validation_splits
 
 from jilfema.common import download_df, need, numeric_cols, show_fig
 
@@ -25,6 +24,7 @@ def render(df):
     st.header("Multivariate analysis (chemometrics)")
     if not need(df, 2):
         return
+    raw_df = df.copy()  # PLS must never use globally imputed values or imputed responses.
     num = numeric_cols(df)
     other = [c for c in df.columns if c not in num]
     cols = st.multiselect("Variables", num, default=num)
@@ -68,16 +68,27 @@ def render(df):
         cols = [c for c in cols if c not in const]
         if len(cols) < 2:
             return
+    if len(d) < 3:
+        st.info("Choose variables with at least three complete samples for multivariate analysis.")
+        return
     X = d[cols].astype(float)
+    if not np.isfinite(X.to_numpy()).all():
+        st.error("Selected variables contain infinite values. Correct them on the Data page.")
+        return
     if log:
-        X = np.log10(X.clip(lower=X[X > 0].min().min() / 2))
+        if (X <= 0).any().any():
+            st.error("Log10 requires strictly positive values. Resolve zeros, negative and below-limit values explicitly on the Data page.")
+            return
+        X = np.log10(X)
     Xs = scale(X, how)
     labels = d.index.astype(str) if label == "(row number)" else d[label].astype(str)
     grp = None if color == "(none)" else d[color].astype(str).to_numpy()
 
-    tab1, tab2, tab3, tab4 = st.tabs(["PCA", "Hierarchical clustering", "Heatmap", "PLS regression"])
+    st.caption("Explore patterns with PCA, clustering and the heatmap; use PLS to predict a measured response.")
+    analysis = st.segmented_control("Analysis view", ["PCA", "Clustering & heatmap", "PLS regression"],
+                                    default="PCA", key="mv_view")
 
-    with tab1:
+    if analysis == "PCA":
         k = min(len(cols), len(d), 10)
         pca = PCA(n_components=k).fit(Xs)
         scores = pca.transform(Xs)
@@ -133,7 +144,7 @@ def render(df):
             sct = pd.DataFrame(scores, index=labels, columns=load.columns)
             download_df(sct, "pca_scores", "Download scores", key="dl_scores")
 
-    with tab2:
+    if analysis == "Clustering & heatmap":
         c1, c2, c3 = st.columns(3)
         method = c1.selectbox("Linkage", ["ward", "average", "complete", "single"])
         metric = c2.selectbox("Distance", ["euclidean", "correlation", "cityblock"], disabled=method == "ward")
@@ -151,7 +162,7 @@ def render(df):
             st.dataframe(pd.crosstab(res.Cluster, res.Group))
         download_df(res, "clusters")
 
-    with tab3:
+    if analysis == "Clustering & heatmap":
         order = leaves_list(linkage(Xs.to_numpy(), "ward"))
         vorder = leaves_list(linkage(Xs.T.to_numpy(), "average", metric="correlation")) if len(cols) > 2 else range(len(cols))
         hm = Xs.iloc[order, list(vorder)]
@@ -161,19 +172,34 @@ def render(df):
         fig.update_layout(height=max(400, 14 * len(hm)))
         show_fig(fig)
 
-    with tab4:
+    if analysis == "PLS regression":
         y = st.selectbox("Response to predict (Y)", num, key="pls_y")
         xcols = [c for c in cols if c != y]
         if len(xcols) < 2:
             st.info("Needs at least two predictor variables besides Y.")
         else:
-            nc = st.slider("Latent variables", 1, min(10, len(xcols)), min(2, len(xcols)))
-            Xp = scale(d[xcols].astype(float), how)
-            yv = d[y].to_numpy(float)
-            pls = PLSRegression(n_components=nc).fit(Xp, yv)
-            fit = pls.predict(Xp).ravel()
-            cv = cross_val_predict(PLSRegression(n_components=nc), Xp, yv, cv=min(10, len(yv)))
-            cv = np.ravel(cv)
+            st.caption("Validation uses complete original rows, never values filled for exploratory PCA. "
+                       "Preprocessing is learned separately inside each training fold. PLS always centres X and Y; "
+                       "the preprocessing choice controls predictor scaling.")
+            group_col = st.selectbox("Keep related samples together during validation", ["(independent samples)"] + other,
+                                     key="pls_groups", help="Choose a subject, batch or replicate-group column to hold out whole groups.")
+            needed = list(dict.fromkeys(xcols + [y] + ([] if group_col.startswith("(independent") else [group_col])))
+            pd_ = raw_df.dropna(subset=needed)
+            Xp = pd_[xcols].to_numpy(float)
+            yv = pd_[y].to_numpy(float)
+            groups = None if group_col.startswith("(independent") else pd_[group_col].astype(str).to_numpy()
+            st.caption(f"{len(pd_)} original complete samples used; {len(raw_df) - len(pd_)} omitted. "
+                       "Q² and RMSECV describe held-out predictions; R² and RMSEC describe the fitted data. "
+                       "Choosing components using these results requires separate external validation for a final performance claim.")
+            try:
+                splits = validation_splits(Xp, groups)
+                max_nc = min(10, len(xcols), min(len(train) - 1 for train, _ in splits))
+                nc = st.number_input("Latent variables", 1, max_nc, min(2, max_nc), step=1)
+                pipeline, fit, cv = fit_pls(Xp, yv, int(nc), how, log, groups)
+                pls = pipeline.named_steps["pls"]
+            except ValueError as exc:
+                st.error(str(exc))
+                return
             r2 = 1 - np.sum((yv - fit) ** 2) / np.sum((yv - yv.mean()) ** 2)
             q2 = 1 - np.sum((yv - cv) ** 2) / np.sum((yv - yv.mean()) ** 2)
             m = st.columns(4)
@@ -188,6 +214,9 @@ def render(df):
                             line=dict(dash="dash"), showlegend=False)
             fig.update_layout(title="Predicted vs measured", xaxis_title=f"Measured {y}", yaxis_title="Predicted")
             show_fig(fig)
+            predictions = pd.DataFrame({"Sample": pd_.index.astype(str), "Measured": yv,
+                                        "Fitted": fit, "Cross-validated": cv})
+            download_df(predictions, "pls_predictions", "Download measured and predicted values")
             # Variable importance in projection
             t, w, q = pls.x_scores_, pls.x_weights_, pls.y_loadings_
             ss = np.sum(t ** 2, axis=0) * q.ravel() ** 2

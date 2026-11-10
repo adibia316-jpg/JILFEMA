@@ -1,5 +1,16 @@
 # Changelog
 
+## Workflow and analysis reliability update
+- Added chemistry home shortcuts and cyanobacteria OECD 201 guidance, requiring an untreated control and
+  clarifying control-check scope. Updated both Word guides and the searchable validation guide.
+- Grouped workflow navigation preserves existing page names, help links and project settings.
+- Combined clustering and heatmap view; only the selected multivariate analysis runs.
+- Fixed textual False calibration flags and refused missing/unusable blank correction.
+- PLS now uses fold-local preprocessing, original complete rows, optional grouped validation, training-fold
+  component limits, and downloadable held-out predictions. Log transforms require positive values.
+- Excel worksheets can be changed after upload. In-app help and README updated together.
+
+
 ## Waters TOF MS/MS functions read directly
 - Waters .raw runs with **TOF MSMS functions** (targeted MS/MS / ToF-MS/MS of fixed precursors, e.g. Xevo G3
   methods without a survey function) open without msconvert: every function becomes MS/MS scans with its set mass

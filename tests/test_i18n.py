@@ -76,7 +76,7 @@ def test_app_in_other_languages():
         assert not at.exception, at.exception
         assert any(word in str(o) for o in at.radio(key="nav_page").options) or \
             any(word in str(s.value) for s in at.sidebar.markdown) or word in str(at.sidebar)
-        at.radio(key="nav_page").set_value("📐 Power & sample size").run()
+        at.selectbox(key="nav_workflow").select("Statistics & modelling").run(); at.radio(key="nav_page").set_value("📐 Power & sample size").run()
         assert not at.exception
         assert any("**17 per group**" in m.value for m in at.success)  # same result as in English
     i18n.set_language("en")

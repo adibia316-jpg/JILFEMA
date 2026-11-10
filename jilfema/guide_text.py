@@ -873,4 +873,25 @@ SECTIONS = [('',
   '- To reproduce an environment exactly on another computer: install the same Python version, then pip install -r '
   'environment.txt from your record.\n'
   '- Large LC-MS files create an index under C:\\Users\\<you>\\.jilfema\\cache; it can be deleted at any time and is '
-  'rebuilt automatically.')]
+  'rebuilt automatically.'),
+ ('Workflow and reliability update — 10 November 2026',
+  'Workflow and reliability update — 10 November 2026',
+  'This addendum supersedes older navigation and validation descriptions where they differ.\n'
+  'Choose Workflow then Analysis in the sidebar. Home shortcuts open target quantification, the shared '
+  'suspect/non-target feature workflow, and cyanobacteria growth analysis. Existing page names remain compatible. '
+  'Suspect candidates are reviewed under Suspects and annotation after feature processing; mass-only matches do not '
+  'confirm identity.\n'
+  'Waters Xevo G3 QTof and wastewater are main use cases. Agilent LC-HRMS and other instruments/matrices use '
+  'supported import/conversion or centroided mzML. Check acquisition, polarity, MS levels and conversion warnings; '
+  'direct support varies.\n'
+  'OECD 201 growth analysis requires a zero-concentration untreated control. Report growth-rate ErCx and yield EyCx '
+  'endpoints separately. Select species group and time units. Review matrix blanks and optical interference for '
+  'wastewater. Computed control-growth checks do not establish full guideline compliance; document species/strain, '
+  'duration, replication, pH, temperature, light and concentrations.\n'
+  'Calibration flags explicitly accept True/False, Yes/No or 1/0, including text. Invalid flags and missing/unusable '
+  'blanks are rejected. PLS uses complete original rows, fold-local preprocessing, optional group-held-out '
+  'validation and training-fold component limits. PLS always centres X/Y; the preprocessing choice controls scaling. '
+  'Log10 requires positive values. Component tuning on Q2/RMSECV requires external or nested validation for final '
+  'performance claims.\n'
+  'Excel Sheet changes replace the current table; save manual edits first. Run tests/test_workflow_reliability.py '
+  'for the new numerical regressions.')]

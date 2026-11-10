@@ -873,6 +873,9 @@ def growth_page(df):
                "surrogate biomass signal (OD, chlorophyll fluorescence, particle counter) against counted cells; "
                "step 2 turns the time course into growth rates, yield and inhibition and checks the validity "
                "criteria. The calibration is kept while you load the growth data.")
+    st.info("Report growth-rate endpoints as ErC10/ErC50 and yield endpoints as EyC10/EyC50. "
+            "These are different responses. For cyanobacteria select the appropriate species group below. "
+            "Record species/strain, concentration units, exposure duration and any wastewater matrix or colour interference.")
     tab1, tab2 = st.tabs(["1 · Cell calibration", "2 · Growth, inhibition & validity"])
     with tab1:
         growth_calibration(df)
@@ -1023,6 +1026,10 @@ def growth_endpoints(df):
                 d.loc[t0, biomass] = inoc
     else:
         biomass = bio
+    if not (pd.to_numeric(d[conc], errors="coerce") == 0).any():
+        st.error("Include a zero-concentration control (0) before calculating growth inhibition and control validity. "
+                 "The lowest exposed concentration cannot stand in for an untreated control.")
+        return
     table, sections = gr.growth_table(d, conc, rep, time, biomass)
     if table.empty:
         st.warning("No replicate with at least two positive biomass values.")
@@ -1033,9 +1040,11 @@ def growth_endpoints(df):
     vrows = gr.validity(table, species.startswith("Raphidocelis"), 24.0 if tunit == "days" else 1.0)
     vt = pd.DataFrame(vrows, columns=["Criterion", "Observed", "Required", "Met"])
     all_ok = bool(vt["Met"].all())
-    (st.success if all_ok else st.error)("All OECD 201 validity criteria are met." if all_ok else
-                                         "The test does not meet every OECD 201 validity criterion — check the "
-                                         "controls before using the results.")
+    (st.success if all_ok else st.error)("The calculated control-growth checks pass." if all_ok else
+                                         "One or more calculated control-growth checks fail. Review the controls before interpreting endpoints.")
+    st.caption("These checks assess the supplied growth data, not full OECD 201 compliance. Review the full protocol, "
+               "including species/strain, exposure duration, replication, pH, temperature, light, test concentrations "
+               "and surrogate-biomass interference. For wastewater include appropriate matrix and colour controls.")
     st.dataframe(vt, hide_index=True)
     st.subheader("Growth curves")
     fig = go.Figure()

@@ -30,14 +30,10 @@ def group_cols(df, max_levels=50):
     return out
 
 
-def read_table(uploaded):
+def read_table(uploaded, sheet_name=None):
     name = uploaded.name.lower()
     if name.endswith((".xlsx", ".xls")):
-        sheets = pd.read_excel(uploaded, sheet_name=None)
-        if len(sheets) > 1:
-            sheet = st.sidebar.selectbox("Sheet", list(sheets))
-            return sheets[sheet]
-        return next(iter(sheets.values()))
+        return pd.read_excel(uploaded, sheet_name=0 if sheet_name is None else sheet_name)
     raw = uploaded.getvalue().decode("utf-8", errors="replace")
     # sep=None lets pandas sniff comma, semicolon or tab separators
     df = pd.read_csv(io.StringIO(raw), sep=None, engine="python")
@@ -46,11 +42,11 @@ def read_table(uploaded):
     return df
 
 
-def read_table_clean(uploaded):
+def read_table_clean(uploaded, sheet_name=None):
     """read_table, then — only if the file contains them — no-measurement codes (NA, n.a., -, missing …) become
     empty cells; below-limit entries such as <0.5 or n.d. are kept as written (see jilfema/missing.py)."""
     from jilfema import missing
-    df = read_table(uploaded)
+    df = read_table(uploaded, sheet_name=sheet_name)
     df, report = missing.clean_codes(df)
     st.session_state["load_report"] = report
     return df
