@@ -141,15 +141,25 @@ def _sample_box(names):
         inst = st.file_uploader("📥 Instrument sample list — MassLynx (exported as text/CSV), Xcalibur / TraceFinder "
                                 "sequence (CSV) or MassHunter worklist: fills Type, Level, sample name and dilution "
                                 "for every file", type=["csv", "txt", "tsv", "xlsx"], key="qb_inst_up")
-        if inst is not None and st.button("Use this instrument sample list", key="qb_inst_use"):
+        if inst is not None:
             from jilfema.ms import seqimport as SI
             try:
-                new, n, miss = SI.apply_sample_list(cur, SI.parse_sample_list(inst.getvalue(), inst.name))
-                S["qb_samples"], S["qb_samples_ver"] = new, S.get("qb_samples_ver", 0) + 1
-                S["qb_inst_msg"] = f"Matched {n} of {len(cur)} files." + (
-                    f" Not in this batch: {', '.join(miss[:8])}{' …' if len(miss) > 8 else ''}." if miss else "")
-                st.rerun()
-            except ValueError as e:
+                parsed = SI.parse_sample_list(inst.getvalue(), inst.name)
+                new, n, miss = SI.apply_sample_list(cur, parsed)
+                st.markdown("**Instrument sequence preview — review before applying**")
+                st.caption(f"Matched {n} of {len(cur)} batch files. Raw-data paths are matched by file stem, "
+                           "independently of the exporting computer's path style.")
+                st.dataframe(new, hide_index=True, height=220)
+                if miss:
+                    st.warning("Sequence entries absent from this batch: " + ", ".join(miss[:12]))
+                if n < len(cur):
+                    st.warning(f"{len(cur)-n} batch file(s) have no sequence entry; their existing settings will remain.")
+                if st.button("Use this instrument sample list", key="qb_inst_use", disabled=n == 0):
+                    S["qb_samples"], S["qb_samples_ver"] = new, S.get("qb_samples_ver", 0) + 1
+                    S["qb_inst_msg"] = f"Matched {n} of {len(cur)} files." + (
+                        f" Not in this batch: {', '.join(miss[:8])}{' …' if len(miss) > 8 else ''}." if miss else "")
+                    st.rerun()
+            except (ValueError, KeyError) as e:
                 st.error(str(e))
         if S.get("qb_inst_msg"):
             st.caption(S["qb_inst_msg"])
@@ -292,12 +302,21 @@ def _mapping_import(up):
     if "Compound" not in mapping:
         st.warning("Map at least the compound name.")
         return
+    rt_unit = st.radio("Imported retention-time units", ["Minutes", "Seconds"], horizontal=True, key="qb_map_rt_unit")
     if st.button("✅ Use this list", type="primary", key="qb_map_use"):
         out = pd.DataFrame({f: t[col] for f, col in mapping.items()}).reindex(columns=Q.METHOD_COLUMNS)
         if "Is internal standard" in mapping:
             v = t[mapping["Is internal standard"]].astype(str).str.lower()
             out["Is internal standard"] = v.str.contains("internal|istd|^is$|true|yes|1", regex=True)
         out = out.dropna(subset=["Compound"])
+        if rt_unit == "Seconds":
+            for col in ("RT (min)", "RT window (min)"):
+                out[col] = pd.to_numeric(out[col], errors="coerce") / 60
+        try:
+            Q.prepare_method(out)
+        except (ValueError, KeyError) as exc:
+            st.error(f"Compound list not imported: {exc}")
+            return
         S["qb_method"] = out
         S["qb_method_ver"] = S.get("qb_method_ver", 0) + 1
         st.rerun()
@@ -1769,7 +1788,7 @@ def data_review(meth, cal, res, fits, analytes):
                                      for x in meth["Compound"]]})
         st.markdown("**Compounds**")
         ev = st.dataframe(comps.style.format({"RT": "{:.2f}", "R²": "{:.4f}"}, na_rep=""), hide_index=True,
-                          on_select="rerun", selection_mode="single-row", key="qb_dr_cmps", height=520)
+                          on_select="rerun", selection_mode="single-row", key="qb_dr_cmps", height=280)
         rows = ev.selection.rows if ev and ev.selection else []
         if rows:
             S["qb_dr_cmp"] = comps.iloc[rows[0]]["Compound"]
@@ -1777,7 +1796,8 @@ def data_review(meth, cal, res, fits, analytes):
     if c not in set(meth["Compound"]):
         c = analytes[0] if analytes else meth["Compound"].iloc[0]
     with left:
-        _role_box(c, meth)
+        with st.expander("Compound settings"):
+            _role_box(c, meth)
     is_is = bool(mi.at[c, "Is internal standard"])
     d = res[(res["Compound"] == c) & res["Type"].isin(types)].reset_index(drop=True)
     if d.empty:
@@ -1898,10 +1918,14 @@ def _win_state():
     """Window layout kept in the session: order, open / minimised / closed, width (1–4) and height."""
     st_ = S.get("qb_dr_wins")
     if not st_ or set(w["name"] for w in st_) != set(WINDOWS):
-        st_ = [{"name": n, "state": "open" if n in WIN_PRESETS[next(iter(WIN_PRESETS))] else "closed", "width": 2 if
-                n == "Calibration curve" else 1, "height": "Medium"} for n in WINDOWS]
+        st_ = [{"name": n, "state": "open" if n in WIN_PRESETS[next(iter(WIN_PRESETS))] else "closed", "width": 1, "height": "Medium"} for n in WINDOWS]
         S["qb_dr_wins"] = st_
     return st_
+
+
+def _quick_layout(name):
+    S["qb_dr_preset"] = name
+    _apply_preset()
 
 
 def _apply_preset():
@@ -1909,7 +1933,13 @@ def _apply_preset():
     wins = _win_state()
     order = names + [w["name"] for w in wins if w["name"] not in names]
     by = {w["name"]: w for w in wins}
-    S["qb_dr_wins"] = [{**by[n], "state": "open" if n in names else "closed"} for n in order]
+    two_panel = len(names) == 2
+    S["qb_dr_wins"] = [{**by[n], "state": "open" if n in names else "closed",
+                          "width": 2 if two_panel else 1, "height": "Large" if two_panel else "Medium"} for n in order]
+    S[f"qb_dr_show_is_{S['qb_dr_preset']}"] = "Internal standard" in names
+    for n in order:
+        S[f"qb_dr_wd_{n}"] = 2 if two_panel else 1
+        S[f"qb_dr_h_{n}"] = "Large" if two_panel else "Medium"
 
 
 def _win_action(name, action):
@@ -1946,6 +1976,11 @@ def _windows_area(ctx):
     """The compound-detail windows: each can be moved, resized, minimised to the dock (top right, as a small live
     view) or closed; presets give the usual layouts."""
     wins = _win_state()
+    quick = st.columns([1, 1, 3])
+    presets = list(WIN_PRESETS)
+    quick[0].button("Four review panels", key="qb_dr_four", on_click=_quick_layout, args=(presets[0],))
+    quick[1].button("Peak + calibration", key="qb_dr_two", on_click=_quick_layout, args=(presets[1],))
+    quick[2].caption("TraceFinder-style review: the table stays above; the panels follow the selected compound and injection.")
     bar = st.columns([3, 2, 2, 2])
     bar[0].selectbox("Window layout", list(WIN_PRESETS), key="qb_dr_preset", on_change=_apply_preset)
     show_is = bar[1].toggle("Internal standard window", next(w for w in wins if w["name"] == "Internal standard")
@@ -1997,20 +2032,19 @@ def _windows_area(ctx):
 
 def _win_toolbar(w):
     n = w["name"]
-    c = st.columns([4, 1, 1, 1, 1, 1, 1])
-    c[0].markdown(f"**{n}**")
-    c[1].button("◀", key=f"qb_dr_l_{n}", on_click=_win_action(n, "left"), help="Move left", type="tertiary")
-    c[2].button("▶", key=f"qb_dr_r_{n}", on_click=_win_action(n, "right"), help="Move right", type="tertiary")
-    c[3].button("⇔", key=f"qb_dr_w_{n}", on_click=_win_action(n, "wider" if w["width"] < 4 else "narrower"),
-                help="Wider (narrower when already full width)", type="tertiary")
-    with c[4].popover("↕", help="Height and width"):
+    title, options = st.columns([4, 1])
+    title.markdown(f"**{n}**")
+    with options.popover("⋮", help="Move, resize, minimise or close this panel"):
         h = st.radio("Height", list(HEIGHTS), index=list(HEIGHTS).index(w["height"]), key=f"qb_dr_h_{n}")
         w["height"] = h
-        wd = st.slider("Width (of 4)", 1, 4, w["width"], key=f"qb_dr_wd_{n}")
-        w["width"] = wd
-        st.button("⛶ Only this window (others minimised)", key=f"qb_dr_only_{n}", on_click=_win_action(n, "only"))
-    c[5].button("➖", key=f"qb_dr_m_{n}", on_click=_win_action(n, "min"), help="Minimise to the dock", type="tertiary")
-    c[6].button("✕", key=f"qb_dr_x_{n}", on_click=_win_action(n, "close"), help="Close", type="tertiary")
+        w["width"] = st.slider("Width (of 4)", 1, 4, w["width"], key=f"qb_dr_wd_{n}")
+        c = st.columns(2)
+        c[0].button("Move left", key=f"qb_dr_l_{n}", on_click=_win_action(n, "left"))
+        c[1].button("Move right", key=f"qb_dr_r_{n}", on_click=_win_action(n, "right"))
+        st.button("Resize width", key=f"qb_dr_w_{n}", on_click=_win_action(n, "wider" if w["width"] < 4 else "narrower"))
+        st.button("Minimise", key=f"qb_dr_m_{n}", on_click=_win_action(n, "min"))
+        st.button("Close panel", key=f"qb_dr_x_{n}", on_click=_win_action(n, "close"))
+        st.button("Only this panel", key=f"qb_dr_only_{n}", on_click=_win_action(n, "only"))
 
 
 def _draw_window(name, ctx, h, key, mini=False):
@@ -2090,9 +2124,10 @@ def _draw_window(name, ctx, h, key, mini=False):
             small(f)
             show_fig(f, key=f"qb_dr_{key}_{c}", compact=True)
             return
-        _curve_settings(c, res, iu)
-        _levels_box(c, res)
         show_fig(f, key=f"qb_dr_{key}_{c}", compact=True)
+        with st.expander("Calibration settings & levels"):
+            _curve_settings(c, res, iu)
+            _levels_box(c, res)
         if fit is not None and fit.get("RF RSD %") is not None and np.isfinite(fit.get("RF RSD %", np.nan)):
             st.caption(f"RSD of the response factors {fit['RF RSD %']:.1f} % (US EPA 8000D: ≤ 20 %).")
         with st.expander("Compare weightings and models"):

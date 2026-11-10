@@ -73,7 +73,7 @@ def copy_app():
     os.makedirs(APP)
     shutil.copy2(os.path.join(ROOT, "app.py"), APP)
     shutil.copytree(os.path.join(ROOT, "jilfema"), os.path.join(APP, "jilfema"),
-                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "peak_picker"))
     files = sorted(os.path.relpath(os.path.join(d, f), APP).replace(os.sep, "/")
                    for d, _, fs in os.walk(APP) for f in fs if f.endswith((".py", ".json")))
     digest = hashlib.sha1()

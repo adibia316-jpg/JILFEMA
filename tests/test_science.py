@@ -830,6 +830,13 @@ def test_data_review_view_and_integration():
     at.button(key="qb_example").click().run()
     at.button(key="qb_go").click().run()
     assert at.radio(key="qb_view").value.startswith("📋") and not at.exception, at.exception
+    at.button(key="qb_dr_two").click().run()
+    assert [(w["name"],w["width"]) for w in at.session_state["qb_dr_wins"] if w["state"]=="open"] == [
+        ("Quan peak",2),("Calibration curve",2)]
+    at.button(key="qb_dr_four").click().run()
+    assert len([w for w in at.session_state["qb_dr_wins"] if w["state"]=="open"]) == 4
+    assert all(w["width"]==1 for w in at.session_state["qb_dr_wins"] if w["state"]=="open")
+    assert not at.exception, at.exception
     S = at.session_state
     c = S["qb_meth_used"]["Compound"].iloc[0]
     f = next(x for x, t in zip(S["qb_samples"]["File"], S["qb_samples"]["Type"]) if t == "Standard")

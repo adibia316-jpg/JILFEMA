@@ -1,5 +1,5 @@
 {
- "version": "a6d97e5cee79",
+ "version": "78b2740b6f16",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -92,6 +92,7 @@
   "jilfema/ms/chromqc.py",
   "jilfema/ms/combine.py",
   "jilfema/ms/compounds.py",
+  "jilfema/ms/demo.py",
   "jilfema/ms/eicprint.py",
   "jilfema/ms/features.py",
   "jilfema/ms/gcms.py",
@@ -118,6 +119,7 @@
   "jilfema/ms/waters.py",
   "jilfema/ms/waters_run.py",
   "jilfema/online.py",
+  "jilfema/peak_ui.py",
   "jilfema/plate.py",
   "jilfema/platform.py",
   "jilfema/plotkit.py",

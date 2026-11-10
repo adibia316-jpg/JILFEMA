@@ -1,0 +1,2 @@
+# Preserve the upstream Plotly.js bundle without applying source whitespace rules.
+jilfema/assets/peak_picker/plotly.min.js -whitespace

@@ -1,0 +1,58 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><script src="plotly.min.js"></script>
+<style>body{margin:0;font-family:system-ui,sans-serif}#hint{font-size:12px;color:#626b73;padding:0 10px}#chart{width:100%}</style></head>
+<body><div id="chart" aria-label="Interactive chromatogram"></div><div id="hint">Double-click a data point to inspect its spectrum and fragments. Drag to zoom; use the home button to reset.</div>
+<script>
+const chart=document.getElementById('chart');
+let lastPoint=null, ready=false, latestArgs={}, generation=0, lastClick=0, lastSend=0, lastDown=null;
+function send(type, extra={}){window.parent.postMessage({isStreamlitMessage:true,type,...extra},'*');}
+function pick(point){
+ if(!point || !Number.isFinite(Number(point.x)) || Date.now()-lastSend<350) return;
+ lastSend=Date.now();
+ const custom=point.customdata;
+ const mz=Array.isArray(custom)?Number(custom[0]):null;
+ send('streamlit:setComponentValue',{value:{rt:Number(point.x),mz:Number.isFinite(mz)?mz:null,
+   context:latestArgs.context,event_id:Date.now()+':'+Math.random()},dataType:'json'});
+}
+window.addEventListener('message',async event=>{
+ if(event.source!==window.parent || event.data.type!=='streamlit:render') return;
+ latestArgs=event.data.args; lastPoint=null;
+ const n=++generation, fig=latestArgs.figure;
+ await Plotly.react(chart,fig.data,{...fig.layout,height:latestArgs.height,autosize:true},
+  {responsive:true,displaylogo:false,doubleClick:false,scrollZoom:false,
+   modeBarButtonsToRemove:['select2d','lasso2d']});
+ if(n!==generation) return;
+ if(!ready){
+  chart.on('plotly_click',event=>{
+   const now=Date.now(), point=event.points[0];
+   if(lastPoint && now-lastClick<500 && lastPoint.pointNumber===point.pointNumber && lastPoint.curveNumber===point.curveNumber) pick(point);
+   lastPoint=point;lastClick=now;
+  });
+  chart.on('plotly_doubleclick',()=>{if(Date.now()-lastClick<600) pick(lastPoint);});
+  chart.addEventListener('pointerdown',event=>{
+   const now=Date.now();
+   if(event.button!==0 || event.target.closest('.modebar')) return;
+   if(lastDown && now-lastDown.time<500 && Math.hypot(event.clientX-lastDown.x,event.clientY-lastDown.y)<8
+      ) {
+    const rect=chart.getBoundingClientRect(), xa=chart._fullLayout.xaxis, ya=chart._fullLayout.yaxis;
+    let best=null, distance=28;
+    for(const p of chart.calcdata[0]){
+     const d=Math.hypot(rect.left+xa._offset+xa.l2p(p.x)-event.clientX,
+                        rect.top+ya._offset+ya.l2p(p.y)-event.clientY);
+     if(d<distance){distance=d;best={x:p.x};}
+    }
+    pick(best);lastDown=null;
+   } else lastDown={time:now,x:event.clientX,y:event.clientY};
+  },true);
+  chart.addEventListener('dblclick',event=>{
+   // Plotly double-clicks may suppress its second click; retain the first point.
+   if(event.target.closest('.modebar')) return;
+   if(lastPoint){pick(lastPoint);lastPoint=null;}
+  });
+  ready=true;
+ }
+ send('streamlit:setFrameHeight',{height:latestArgs.height+35});
+});
+window.addEventListener('resize',()=>Plotly.Plots.resize(chart));
+send('streamlit:componentReady',{apiVersion:1});
+</script></body></html>

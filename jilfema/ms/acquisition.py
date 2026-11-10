@@ -52,7 +52,11 @@ def describe(run):
             if np.isfinite(ces).any():
                 detail = f"collision energy {np.nanmin(ces):g}–{np.nanmax(ces):g} eV"
         elif not np.isfinite(prec).any():
-            mode = "All-ions fragmentation / MSᴱ high energy"
+            if stype == "MS/MS":
+                mode = "MS/MS — precursor metadata missing"
+                detail = "Cannot link scans to a precursor; convert to mzML preserving per-scan precursor metadata."
+            else:
+                mode = "All-ions fragmentation / MSᴱ high energy"
         elif np.isfinite(widths).any() and np.nanmedian(widths) > NARROW_WINDOW_DA:
             mode = "DIA / SWATH"
             detail = (f"{n_prec} windows, median width {np.nanmedian(widths):.1f} Da, "
@@ -195,7 +199,8 @@ def fragment_scans(run, precursor_mz, rt_lo, rt_hi, prec_tol=0.5):
         iso = ms2[0].meta.get("isolation") if ms2[0].meta else None
         wide = iso and iso[1] - iso[0] > NARROW_WINDOW_DA
         return ms2, "DIA window" if wide else "MS/MS of the precursor (DDA / PRM / ToF-MRM)"
-    allions = [s for s in inwin if s.ms_level == 2 and not np.isfinite(s.precursor_mz)]
+    allions = [s for s in inwin if s.ms_level == 2 and not np.isfinite(s.precursor_mz)
+               and (s.meta or {}).get("scan_type") != "MS/MS"]
     if allions:
         return allions, "All-ions fragmentation (no precursor selection)"
     funcs = sorted({s.function for s in inwin if s.ms_level == 1 and s.function})
@@ -290,6 +295,8 @@ def fragment_sources(run, precursor_mz, rt_lo, rt_hi, prec_tol=0.5):
             iso = s.meta.get("isolation") if s.meta else None
             kind = "DIA window" if iso and iso[1] - iso[0] > NARROW_WINDOW_DA else "MS/MS of the precursor (DDA / PRM / ToF-MRM)"
         else:
+            if (s.meta or {}).get("scan_type") == "MS/MS":
+                continue  # Direct Waters DDA without scan-specific precursor metadata is not all-ions evidence.
             kind = "All-ions fragmentation"
         groups.setdefault((kind, s.function, ce), []).append(s)
     ms1 = [s for s in inwin if s.ms_level == 1]
@@ -301,7 +308,7 @@ def fragment_sources(run, precursor_mz, rt_lo, rt_hi, prec_tol=0.5):
             if counts[f] >= 0.2 * biggest:
                 sc = [s for s in ms1 if s.function == f]
                 ces = [s.collision_energy for s in sc if np.isfinite(s.collision_energy)]
-                groups[("MSᴱ high energy", f, round(float(np.median(ces)), 1) if ces else None)] = sc
+                groups[("MSᴱ high energy (inferred; verify method)", f, round(float(np.median(ces)), 1) if ces else None)] = sc
     out = []
     for (kind, func, ce), sc in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0, kv[0][2] or 0)):
         label = kind + (f", function {func}" if func else "") + (f", CE {ce:g} eV" if ce is not None else "")

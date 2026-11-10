@@ -333,6 +333,50 @@ Surface water monitoring.
 """,
 
     "🧬 MS identification": """
+### Interactive peaks, fragments and acquisition functions
+Open **MS identification → Chromatogram workspace (interactive)**. On computers, choose **Double-click to inspect**
+and double-click a chromatogram data point. The right pane follows the selected peak. Standard single-click
+selection remains available; tablets use this standard mode. Use XIC to keep one precursor fixed while selecting
+the front, apex or tail of a peak. The **Precursor m/z to investigate** field can also be set explicitly.
+
+**Fragment spectrum follows → Selected RT** shows the nearest available fragment scan within the chosen RT window;
+the selected RT, actual scan RT and offset are displayed. This spectrum can change across a peak. No fragment scan
+is invented where none was acquired. **Peak-apex average** instead combines up to three scans around the local apex.
+Select the acquisition function/collision energy; review fragment masses, possible neutral losses and the co-elution
+plot. Neutral-loss names assume singly charged precursor/product ions of the same charge. Co-elution, DIA and MSᴱ
+fragment associations are supporting evidence, not confirmed identities. **Identify this peak** carries the precursor
+and RT to the Peak explorer for formulas, library matches and candidate structures.
+
+All acquisition functions present in a run are listed; there is no ten-function cap. A synthetic 14-function run is
+covered by regression tests. Function labels and the acquisition-function table help distinguish MS, MS/MS, DDA,
+PRM, DIA and candidate MSᴱ/all-ions functions. MSᴱ assignments inferred from function ordering must be checked against
+the acquisition method. In direct Waters .raw reading, some DDA MS/MS functions lack per-scan precursor metadata;
+they remain viewable but are excluded from precursor-specific evidence. Convert to mzML preserving precursor,
+isolation-window and collision-energy metadata to interpret those scans. Direct-reader intensity checks do not
+validate a complete acquisition method. Agilent and other supported exports use the same downstream workflow.
+
+In non-target **Feature viewer** and **Suspects**, choose a raw file and **Inspect feature & fragments beside
+chromatogram**. Feature m/z and RT are carried over. After alignment, use the raw chromatogram to verify the actual
+apex. Suspect matching is a candidate-finding step and does not by itself confirm identity.
+
+### TraceFinder-style target review and import
+Open **Quantitation batch → Data review**. The compound list and injection results stay above linked detail panels.
+**Four review panels** shows the analyte peak, internal standard, confirming ions and calibration curve together.
+**Peak + calibration** gives two equal-width larger panels. Each panel's **⋮** menu controls position, size,
+minimisation and closing. Compound settings and calibration settings are in expandable sections. Select an injection
+with its ▶ checkbox; review QC flags, exclusions, integration boundaries and back-calculated standards.
+
+The instrument sequence importer accepts exported CSV/TXT/TSV/Excel sample lists from TraceFinder/Xcalibur,
+MassLynx and MassHunter. It previews matched metadata before applying it, including unmatched files. Windows and
+POSIX paths match by file stem. Duplicate stems, unknown sample types and non-positive/invalid supplied dilution
+factors are rejected. Correct them in the export before applying. Native proprietary method/batch formats are not
+imported by this sequence tool. Compound/transition lists have column mapping, explicit minute/second RT units and
+method validation before applying. Imported metadata does not replace raw spectra; load or convert the raw data too.
+
+A **Load synthetic peak-inspection example** button is available when no MS runs are loaded. Synthetic examples are
+learning and verification data, not compounds identified in a project sample.
+
+
 Choose the **step** at the top (1 · Open & look at the data, 2 · Quantify target compounds, 3 · Identify unknowns
 & suspects), then the **tool** of that step; one line under it says what the tool does.
 

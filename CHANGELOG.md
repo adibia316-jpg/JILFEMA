@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.2 · Interactive MS review
+- Added offline desktop double-click chromatograms, selected-RT and apex-average fragment modes, co-elution and
+  neutral-loss evidence, and feature-to-inspector handoff for suspect/non-target workflows.
+- Added four-panel and peak-plus-calibration target review presets with compact panel controls.
+- Previewed instrument sequence imports; rejected ambiguous stems/roles/dilutions; supported cross-platform paths
+  and explicit retention-time units for compound-list imports.
+- Confirmed 14-function handling and excluded precursor-unknown direct Waters MS/MS from precursor evidence.
+- Updated in-app help, Word guides, offline assistant text, desktop packaging and tablet fallback.
+
+
 ## Workflow and analysis reliability update
 - Added chemistry home shortcuts and cyanobacteria OECD 201 guidance, requiring an untreated control and
   clarifying control-check scope. Updated both Word guides and the searchable validation guide.

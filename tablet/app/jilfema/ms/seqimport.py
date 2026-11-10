@@ -27,11 +27,12 @@ TYPE_MAP = {"analyte": "Sample", "unknown": "Sample", "sample": "Sample", "unk":
             "qc": "QC", "check standard": "QC", "chk std": "QC", "spiked": "QC", "spike": "QC",
             "blank": "Blank", "solvent": "Blank", "solvent blank": "Blank", "matrix blank": "Blank",
             "doubleblank": "Blank", "double blank": "Blank", "matrixblank": "Blank", "reagent blank": "Blank",
-            "skip": "Skip"}
+            "skip": "Skip", "cal std": "Standard", "calibration standard": "Standard",
+            "quality control": "QC", "qc sample": "QC"}
 
 
 def _stem(name):
-    n = os.path.basename(str(name).strip().rstrip("/\\"))
+    n = str(name).strip().rstrip("/\\").replace("\\", "/").rsplit("/", 1)[-1]
     return re.sub(r"(?i)\.(raw|mzml|mzxml|d|wiff|mzml\.gz)$", "", n).lower()
 
 
@@ -65,7 +66,16 @@ def parse_sample_list(data, name=""):
     ncol = _col(df, "FILE_TEXT", "Sample ID", "Sample Name", "SampleName", "Name", "Comment")
     lcol = _col(df, "CONC_A", "Level", "Level Name", "Cal Level", "Std Conc", "Concentration")
     dcol = _col(df, "DILUTION", "Dil Factor", "Dil. factor", "Dilution Factor", "Dilution")
+    if df[fcol].isna().any() or df[fcol].astype(str).str.strip().eq("").any():
+        raise ValueError("Every sequence row needs a file name; remove empty rows before importing.")
     out = pd.DataFrame({"Stem": df[fcol].map(_stem)})
+    if out["Stem"].duplicated().any():
+        raise ValueError("Duplicate file stems in the sequence are ambiguous: " +
+                         ", ".join(out.loc[out["Stem"].duplicated(), "Stem"].astype(str)))
+    unknown = sorted({str(t).strip() for t in df[tcol] if str(t).strip().lower() not in TYPE_MAP})
+    if unknown:
+        raise ValueError("Unrecognised sample types: " + ", ".join(unknown) +
+                         ". Use Standard, QC, Blank, Sample or Skip (or the supported vendor names).")
     out["Type"] = [TYPE_MAP.get(str(t).strip().lower(), "Sample" if str(t).strip() else "Sample") for t in df[tcol]]
     out["Sample name"] = df[ncol].astype(str).str.strip() if ncol else ""
     lv = df[lcol] if lcol else pd.Series([""] * len(df))
@@ -77,6 +87,10 @@ def parse_sample_list(data, name=""):
                     for v, t in zip(lv, out["Type"])]
     if dcol:
         out["Dilution factor"] = pd.to_numeric(df[dcol], errors="coerce")
+        supplied = df[dcol].notna() & df[dcol].astype(str).str.strip().ne("")
+        invalid = supplied & (~np.isfinite(out["Dilution factor"]) | out["Dilution factor"].le(0))
+        if invalid.any():
+            raise ValueError("Supplied dilution factors must be finite positive numbers.")
     return out[out["Stem"].str.len() > 0].drop_duplicates("Stem").reset_index(drop=True)
 
 
@@ -86,6 +100,8 @@ def apply_sample_list(samples, parsed):
     s = samples.copy()
     p = parsed.set_index("Stem")
     stems = s["File"].map(_stem)
+    if stems.duplicated().any():
+        raise ValueError("The batch has duplicate file stems; rename or separate these injections before sequence matching.")
     hit = stems.isin(p.index)
     for col in ("Type", "Level", "Sample name", "Dilution factor"):
         if col in p:

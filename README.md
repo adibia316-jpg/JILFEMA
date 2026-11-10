@@ -16,6 +16,17 @@ Calibration explicitly parses exclusion flags and refuses blank correction witho
 training-fold preprocessing, optional group-held-out validation, original complete rows, and component limits
 based on training size. See **Help → Multivariate** and **Calibration & validation** for details and limitations.
 
+## Interactive mass-spectrometry review
+
+The chromatogram workspace supports desktop double-click peak selection with an adjacent fragment-evidence pane.
+Follow the selected RT or use a peak-apex average, inspect each function/collision energy, and send the selected peak
+to formula/library/candidate review. Standard single-click selection is also available, including on tablets.
+
+Target data review offers four linked panels or an expanded peak-and-calibration layout. Instrument sequence imports
+now preview matching metadata, validate ambiguous entries and handle Windows paths on other operating systems.
+Compound-list imports have explicit retention-time units. See in-app Help → MS identification for acquisition limits,
+scan-time behaviour, candidate evidence and detailed import instructions.
+
 ## Getting started
 
 1. Install **Python 3.10 or newer** from <https://www.python.org/downloads/>

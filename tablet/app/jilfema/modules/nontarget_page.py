@@ -356,6 +356,7 @@ def results(res, info, runs):
             f = st.selectbox("Feature", list(kept.index), key="nt_feat",
                              format_func=lambda i: f"{i}: m/z {kept.at[i, 'mz']:.4f} @ {kept.at[i, 'rt']:.2f} min")
             mz, rt = kept.at[f, "mz"], kept.at[f, "rt"]
+            _feature_inspector(kept, f, samples, runs, "nt_view_inspect")
             fig = go.Figure()
             for s in samples:
                 x, y = runs[s].xic(mz, 10, function=F.main_function(runs[s]))
@@ -380,10 +381,39 @@ def results(res, info, runs):
         if len(m):
             st.dataframe(m.style.format({"mz": "{:.4f}", "rt": "{:.2f}", "Error (ppm)": "{:.2f}"}), hide_index=True)
             download_df(m, "suspect_matches")
+            candidates = list(kept.index)
+            if candidates:
+                feature = st.selectbox("Feature to inspect for fragment evidence", candidates, key="nt_sus_inspect",
+                                       format_func=lambda f: f"{f}: {kept.at[f, 'mz']:.5f} @ {kept.at[f, 'rt']:.3f} min")
+                _feature_inspector(kept, feature, samples, runs, "nt_sus_open")
             st.caption("A mass match is identification level 4–5 (Schymanski et al. 2014): confirm with the isotope "
                        "pattern, MS/MS (Peak explorer) and a reference standard.")
         else:
             st.info("No suspect matched within the tolerance.")
+
+
+def _open_feature_workspace(runs, sample, mz, rt):
+    run = runs[sample]
+    S.setdefault("ms_runs", {})[sample] = run
+    S["ms_function"] = "🖥️ Chromatogram workspace (interactive)"
+    S["ws_file"] = sample
+    S["ws_kind"] = "XIC"
+    S["ws_view"] = "Chromatogram | spectrum | fragments"
+    S[f"ws_mz_{sample}"] = float(mz)
+    S[f"ws_prec_{sample}"] = float(mz)
+    S[f"ws_rt_{sample}"] = float(rt)
+
+
+def _feature_inspector(table, feature, samples, runs, key):
+    available = [s for s in samples if s in runs]
+    if not available:
+        return
+    best = max(available, key=lambda s: float(table.at[feature, s]) if pd.notna(table.at[feature, s]) else -1)
+    sample = st.selectbox("Raw file for fragment inspection", available, index=available.index(best), key=key+"_file")
+    st.button("Inspect feature & fragments beside chromatogram", key=key+"_open",
+              on_click=_open_feature_workspace,
+              args=(runs, sample, float(table.at[feature, "mz"]), float(table.at[feature, "rt"])))
+    st.caption("The feature m/z and RT open as a starting point in the raw file. Verify the apex, especially after RT alignment.")
 
 
 def quality_extra(res, info, samples, runs):
