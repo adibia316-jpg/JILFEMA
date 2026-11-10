@@ -17,6 +17,7 @@ from jilfema.ms import insilico
 from jilfema.ms import library as mslib
 from jilfema.ms import predict
 from jilfema.modules import ms_ident as ui
+from jilfema.modules.acquisition_controls import function_roles
 
 COLORS = ui.FRAG_COLORS
 
@@ -59,7 +60,11 @@ def page():
         tol, tol_u = ui.tolerance_input(st, "Mass tolerance", "pe_tol", default=10.0)
     k_rt, k_mz = f"pe_rt_{name}", f"pe_mz_{name}"
 
-    ms1 = [s for s in run.spectra if s.ms_level == 1 and np.isfinite(s.rt)]
+    polarity_scope=("positive" if polarity==1 else "negative") if any(s.polarity for s in run.spectra) else None
+    with st.expander("Acquisition roles · precursor survey and MSᴱ"):
+        survey_function,mse_functions=function_roles(run,f"pe_roles_{name}",polarity_scope)
+    ms1 = [s for s in run.spectra if s.ms_level == 1 and np.isfinite(s.rt)
+           and s.function==survey_function and (polarity_scope is None or s.polarity==polarity_scope)]
     transitions = [c for c in run.chromatograms if getattr(c, "is_transition", False)]
     if not ms1 and not transitions:
         st.warning("This file has no MS1 scans with retention times and no MRM chromatograms.")
@@ -106,7 +111,7 @@ def page():
     nfr = c3.number_input("Fragments per function", 1, 15, 5, key="pe_nfr")
 
     # ---- 2. MS1 spectrum at the apex (click = precursor m/z)
-    ap = acq.apex_ms1(run, rt, 0.05) if ms1 else None
+    ap = acq.apex_ms1(run,rt,0.05,survey_function=survey_function,polarity=polarity_scope) if ms1 else None
     if ap is not None:
         mz1, it1, art = ap
         if k_mz not in st.session_state:
@@ -127,20 +132,21 @@ def page():
         return
     lo, hi = rt - win, rt + win
 
-    sources = acq.fragment_sources(run, prec, lo, hi)
+    sources = acq.fragment_sources(run,prec,lo,hi,survey_function=survey_function,
+                                   mse_functions=mse_functions,polarity=polarity_scope)
     results = []
     with st.spinner("Breaking the peak into its fragments…"):
         for label, scans in sources:
-            r = acq.fragment_check(run, prec, rt, win, tol, tol_u, int(nfr), source=(scans, label))
+            r = acq.fragment_check(run, prec, rt, win, tol, tol_u, int(nfr), source=(scans,label),survey_function=survey_function,polarity=polarity_scope)
             results.append((label, r))
     mrm_tab, mrm_traces = acq.mrm_for_precursor(run, prec, rt, win)
-    co = acq.coeluting_ions(run, prec, rt, win, tol, tol_u, polarity=polarity) if ms1 else pd.DataFrame()
+    co = acq.coeluting_ions(run, prec, rt, win, tol, tol_u, polarity=polarity,survey_function=survey_function,polarity_scope=polarity_scope) if ms1 else pd.DataFrame()
     tabs = st.tabs(["🧩 Fragments (all functions)", "🔗 Co-eluting ions (MS1)", "🎯 MRM transitions",
                     "✅ Quantifier & qualifiers", "🧪 Formula prediction", "🏷️ Compound candidates"])
     with tabs[0]:
         fragments_tab(results, prec, rt)
     with tabs[1]:
-        coeluting_tab(run, co, prec, lo, hi, tol, tol_u)
+        coeluting_tab(run,co,prec,lo,hi,tol,tol_u,survey_function,polarity_scope)
     with tabs[2]:
         mrm_tab_view(mrm_tab, mrm_traces, prec)
     with tabs[3]:
@@ -193,16 +199,16 @@ def fragments_tab(results, prec, rt):
                 st.success("Open *📚 Spectral library search* → *Search one spectrum* → *Fragments of a peak*.")
 
 
-def coeluting_tab(run, co, prec, lo, hi, tol, tol_u):
+def coeluting_tab(run, co, prec, lo, hi, tol, tol_u, survey_function=None, polarity_scope=None):
     if co is None or not len(co):
         st.info("No MS1 scans in the window, or nothing else co-elutes.")
         return
     st.caption("Ions in the MS1 scans whose chromatogram follows the precursor's (r ≥ 0.8). In full-scan-only data "
                "(and SIR), in-source fragments and adducts are the only qualifiers available.")
-    survey = acq.survey_scans(run, lo, hi)
+    survey = acq.survey_scans(run,lo,hi,function=survey_function,polarity=polarity_scope)
     fig = go.Figure()
     for i, r in co.iterrows():
-        t, y = acq._trace(sorted(survey, key=lambda s: s.rt), r["m/z"], chem.tol_da(r["m/z"], tol, tol_u))
+        t, y = acq._trace(survey,r["m/z"],chem.tol_da(r["m/z"],tol,tol_u),exact=True)
         fig.add_scatter(x=t, y=y / y.max() * 100 if y.max() > 0 else y, mode="lines",
                         name=f"{r['m/z']:.4f} {r['Likely relation'][:25]}",
                         line=dict(width=3 if r["Likely relation"] == "precursor" else 1.5, color=COLORS[i % 10]))

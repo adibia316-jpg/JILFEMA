@@ -12,8 +12,10 @@ import streamlit as st
 from jilfema.common import download_df, show_fig
 from jilfema.ms import acquisition as acq
 from jilfema.ms import chem
+from jilfema.ms.inspection import inspect_fragments, peak_preserving_indices, precursor_for_scan
 from jilfema.platform import IS_BROWSER
 from jilfema.peak_ui import double_click_chart, valid_pick
+from jilfema.modules.acquisition_controls import function_roles
 
 S = st.session_state
 VIEWS = ["Chromatogram | spectrum", "Chromatogram | spectrum | fragments", "2D map (RT × m/z)", "Overlay of files"]
@@ -26,8 +28,8 @@ def _runs():
 
 
 def _scans(run, function, level):
-    return [s for s in run.spectra if s.ms_level == level and (function is None or s.function == function)
-            and np.isfinite(s.rt)]
+    return sorted([s for s in run.spectra if s.ms_level == level and (function is None or s.function == function)
+                   and np.isfinite(s.rt)],key=lambda s:s.rt)
 
 
 def trace(scans, kind, mz=None, tol_da=None):
@@ -82,8 +84,13 @@ def _click(key, target_rt, target_mz=None):
                 S[target_mz] = float(p["y"])
             cd = p.get("customdata")
             if target_mz is None and cd is not None:
-                v = cd[0] if isinstance(cd, (list, tuple)) else cd
+                v = cd[0] if isinstance(cd, (list, tuple, np.ndarray)) else cd
                 try:
+                    if isinstance(cd,(list,tuple,np.ndarray)) and len(cd)>1:
+                        file=S.get('ws_file','')
+                        S[f"ws_scan_index_{file}"]=int(cd[1])
+                        S[f"ws_scan_context_{file}"]=S.get("_ws_active_context")
+                        S["_ws_coincident_pending"]=(S.get("_ws_active_context"),float(p["x"]))
                     S["ws_click_mz"] = float(v)
                     if np.isfinite(float(v)) and float(v) > 0:
                         S[f"ws_prec_{S.get('ws_file', '')}"] = float(v)
@@ -176,10 +183,15 @@ def render():
     if rt_key not in S:
         S[rt_key] = float(rt[int(np.argmax(y))])
     S[rt_key] = float(np.clip(S[rt_key], rt.min(), rt.max()))
+    display = peak_preserving_indices(y)
+    context=f"{name}|{level}|{func}|{kind}|{mz}|{len(rt)}"
+    S["_ws_active_context"]=context
+    mixed=(len({scan.function for scan in scans})>1 or
+           (level>=2 and len({round(scan.precursor_mz,5) for scan in scans if np.isfinite(scan.precursor_mz)})>1))
     fig = go.Figure()
-    fig.add_scatter(x=rt, y=y, mode="lines+markers", marker=dict(size=3, color="#555"), line=dict(color="#555",
+    fig.add_scatter(x=rt[display], y=y[display], mode="markers" if mixed else "lines+markers", marker=dict(size=3, color="#555"), line=dict(color="#555",
                                                                                               width=1),
-                    customdata=np.c_[mzs, np.arange(len(rt))], name=kind,
+                    customdata=np.c_[mzs[display], display], name=kind,
                     hovertemplate="RT %{x:.3f} min<br>intensity %{y:.4g}<br>m/z %{customdata[0]:.4f}"
                                   "<extra></extra>")
     fig.add_vline(x=S[rt_key], line_color="#d1495b", line_dash="dot")
@@ -189,26 +201,48 @@ def render():
     left, right = st.columns([3, 2])
     with left:
         st.markdown("**Chromatogram · peak selection**")
+        if mixed:
+            st.caption("This overview contains multiple functions or MS/MS precursors. Points are not joined across different acquisition streams.")
+        if len(display)<len(rt):
+            st.caption(f"Overview: {len(display):,} extrema-preserving points from {len(rt):,} scans. Local spectra and evidence use the complete data; type an RT to inspect another scan.")
         if IS_BROWSER:
             S["ws_interaction"] = "Standard single-click"
         interaction = st.radio("Peak interaction", ["Double-click to inspect", "Standard single-click"],
                                index=1 if IS_BROWSER else 0, horizontal=True, key="ws_interaction",
                                disabled=IS_BROWSER)
         if interaction == "Double-click to inspect" and not IS_BROWSER:
-            context = f"{name}|{level}|{func}|{kind}|{mz}|{len(rt)}"
             event = double_click_chart(fig, f"ws_double_{name}", context)
             picked = valid_pick(event, context, float(rt.min()), float(rt.max()))
             if picked and picked["event_id"] != S.get("_ws_last_pick"):
                 S[rt_key] = picked["rt"]
-                selected_scan = scans[int(np.argmin(np.abs(rt - picked["rt"])))]
-                S[f"ws_prec_{name}"] = picked["mz"] or mz or max(selected_scan.base_peak[0], 0.0001)
+                point_index=picked["point_index"]
+                scan_index=int(display[point_index]) if point_index is not None and point_index<len(display) else int(np.argmin(np.abs(rt-picked["rt"])))
+                S[f"ws_scan_index_{name}"]=scan_index
+                S[f"ws_scan_context_{name}"]=context
+                S["_ws_coincident_pending"]=(context,float(rt[scan_index]))
+                selected_scan=scans[scan_index]
+                S[f"ws_prec_{name}"] = precursor_for_scan(selected_scan,mz) or 0.
                 S["_ws_last_pick"] = picked["event_id"]
                 S[f"ws_manual_rt_{name}"] = picked["rt"]
                 st.rerun()
         else:
             show_fig(fig, key=f"ws_chrom_{name}", on_select=_click(f"ws_chrom_{name}", rt_key))
-        i = int(np.argmin(np.abs(rt - S[rt_key])))
-        spec = scans[i]
+        i = int(np.argmin(np.abs(rt-S[rt_key])))
+        selected_index=S.get(f"ws_scan_index_{name}")
+        if S.get(f"ws_scan_context_{name}")==context and isinstance(selected_index,int) and 0<=selected_index<len(rt) and np.isclose(rt[selected_index],S[rt_key],rtol=0,atol=1e-10):
+            i=selected_index
+        same_rt=np.flatnonzero(np.isclose(rt,rt[i],rtol=0,atol=1e-10)).tolist()
+        if len(same_rt)>1:
+            scan_key=f"ws_coincident_{context}_{rt[i]:.10f}"
+            pending=S.get("_ws_coincident_pending")
+            if pending==(context,rt[i]) or S.get(scan_key) not in same_rt:
+                S[scan_key]=i
+                S.pop("_ws_coincident_pending",None)
+            i=st.selectbox("Scans recorded at this RT",same_rt,key=scan_key,
+                           format_func=lambda j:f"{scans[j].scan_id or j+1} · precursor {scans[j].precursor_mz:.5f}")
+            S[f"ws_scan_index_{name}"]=int(i)
+            S[f"ws_scan_context_{name}"]=context
+        spec=scans[i]
         st.caption(f"Selected scan: RT {spec.rt:.3f} min · {spec.scan_id or i + 1} · base peak "
                    f"{spec.base_peak[0]:.4f}")
         rt_value = st.number_input("Inspect RT (min)", min_value=float(rt.min()), max_value=float(rt.max()),
@@ -218,8 +252,12 @@ def render():
             S[rt_key] = rt_value
             S.pop(f"ws_prec_{name}", None)
             st.rerun()
-        precursor = st.number_input("Precursor m/z to investigate", min_value=0.0001, max_value=1e5,
-                                    value=float(mz if mz else max(spec.base_peak[0], 0.0001)),
+        basis=(name,spec.scan_id or i,level,mz)
+        if S.get("_ws_prec_basis")!=basis:
+            S[f"ws_prec_{name}"]=precursor_for_scan(spec,mz) or 0.
+            S["_ws_prec_basis"]=basis
+        precursor = st.number_input("Precursor m/z to investigate", min_value=0., max_value=1e5,
+                                    value=float(precursor_for_scan(spec,mz) or 0.),
                                     key=f"ws_prec_{name}", step=0.0001, format="%.5f")
         st.button("Identify this peak · formulas, library & candidates", key="ws_identify",
                   on_click=_identify_peak, args=(name, float(spec.rt), float(precursor)))
@@ -231,7 +269,10 @@ def render():
         if view == VIEWS[1]:
             fragments, ms1_tab = st.tabs(["Fragments & evidence", "Selected spectrum"])
             with fragments:
-                fragments_panel(run, spec, precursor, tol)
+                if precursor>0:
+                    fragments_panel(run, spec, precursor, tol, preferred_survey=func if level==1 else None)
+                else:
+                    st.info("Select a precursor from MS1 or enter its m/z. This scan has no recorded precursor; a product ion is not automatically used as the precursor.")
             with ms1_tab:
                 show_fig(spectrum_figure(spec, f"MS{level} at {spec.rt:.3f} min", mark=precursor, height=330),
                          key=f"ws_spec_{name}", on_select=_pick_mz(f"ws_spec_{name}", mz_key))
@@ -257,74 +298,58 @@ def _pick_mz(key, mz_key):
         if pts:
             S[mz_key] = round(float(pts[0]["x"]), 4)
             S["ws_kind"] = "XIC"
-            S[f"ws_prec_{S.get('ws_file', '')}"] = float(pts[0]["x"])
+            file=S.get('ws_file','')
+            if S.get(f"ws_level_{file}",1)==1:
+                S[f"ws_prec_{file}"] = float(pts[0]["x"])
     return cb
 
 
-def fragments_panel(run, spec, precursor, tol):
+def fragments_panel(run, spec, precursor, tol, preferred_survey=None):
     window = st.number_input("Fragment RT window (± min)", 0.05, 2.0, 0.25, 0.05, key="ws_frag_win")
-    srcs = acq.fragment_sources(run, precursor, spec.rt - window, spec.rt + window)
+    name = S.get("ws_file",run.name)
+    polarities = sorted({scan.polarity for scan in run.spectra if scan.polarity})
+    with st.expander("Acquisition roles · survey, polarity and MSᴱ"):
+        pol = st.selectbox("Evidence polarity", ["Automatic"]+polarities, key=f"ws_evidence_pol_{name}")
+        polarity = (spec.polarity or (polarities[0] if len(polarities)==1 else None)) if pol=="Automatic" else pol
+        if polarity is None and len(polarities)>1:
+            st.warning("Select an evidence polarity; this scan has no polarity label and the run contains both modes.")
+            return
+        survey,mse=function_roles(run,f"ws_roles_{name}",polarity,preferred_survey)
+    srcs=acq.fragment_sources(run,precursor,spec.rt-window,spec.rt+window,
+                              survey_function=survey,mse_functions=mse,polarity=polarity)
     st.markdown(f"**Precursor {precursor:.5f} · RT {spec.rt:.3f} min**")
     if not srcs:
-        st.info("No matching fragment scans in this RT window. Inspect the acquisition functions or choose another precursor.")
+        st.info("No matching fragment scans in this RT window. Check the precursor, polarity and acquisition roles; select confirmed MSᴱ functions above when needed.")
         return
-    labels = [lab for lab, _ in srcs]
+    labels=[label for label,_ in srcs]
     if S.get("ws_frag_label") not in labels:
-        S["ws_frag_label"] = labels[0]
-    label = st.selectbox("Fragment acquisition / collision energy", labels, key="ws_frag_label")
-    scans = srcs[labels.index(label)][1]
-    spectrum_mode = st.radio("Fragment spectrum follows", ["Selected RT", "Peak-apex average"],
-                              horizontal=True, key="ws_fragment_mode")
-    nearest = min(scans, key=lambda scan: abs(scan.rt-spec.rt))
-    if spectrum_mode == "Selected RT":
-        nmz, nint = nearest.mz, nearest.intensity
-        if not nearest.centroided:
-            from jilfema.ms.lazy import centroid_profile
-            nmz, nint = centroid_profile(nmz, nint)
-        chosen = [(float(m), float(y)) for m, y in zip(nmz, nint)
-                  if m < precursor-1 and y > 0]
-        chosen = sorted(chosen, key=lambda pair: pair[1], reverse=True)[:8]
-        fragments = [m for m, _ in chosen]
-        result = acq.fragment_check(run, precursor, spec.rt, window, tol, "ppm", 8,
-                                   fragments=fragments or None, source=(scans, label))
-        apex = (nmz, nint, nearest.rt)
-        if not result["table"].empty and len(nint) and nint.max() > 0:
-            result["table"]["Relative intensity (%)"] = [
-                100*nint[np.argmin(np.abs(nmz-m))]/nint.max()
-                if len(nmz) and np.min(np.abs(nmz-m)) <= chem.tol_da(m,tol,"ppm") else 0.
-                for m in result["table"]["Fragment m/z"]]
-        st.caption(f"Selected RT {spec.rt:.4f} min → nearest fragment scan {nearest.rt:.4f} min "
-                   f"(offset {(nearest.rt-spec.rt)*60:+.2f} s).")
+        S["ws_frag_label"]=labels[0]
+    label=st.selectbox("Fragment acquisition / collision energy",labels,key="ws_frag_label")
+    mode=st.radio("Fragment spectrum follows",["Selected RT","Peak-apex average"],horizontal=True,key="ws_fragment_mode")
+    result=inspect_fragments(run,precursor,spec.rt,window,tol,srcs[labels.index(label)],
+                             mode="selected" if mode=="Selected RT" else "apex",
+                             survey_function=survey,polarity=polarity)
+    if result is None:
+        st.info("No fragment scan with matching polarity inside the selected RT window.")
+        return
+    if mode=="Selected RT":
+        st.caption(f"Selected RT {spec.rt:.4f} min → nearest fragment scan {result['actual_rt']:.4f} min (offset {result['offset_s']:+.2f} s).")
     else:
-        result = acq.fragment_check(run, precursor, spec.rt, window, tol, "ppm", 8, source=(scans, label))
-        apex = result["apex_spectrum"]
         st.caption("Peak-apex average combines up to three neighbouring fragment scans around the local apex.")
-    if apex is not None:
-        from jilfema.ms.io import Spectrum
-        from jilfema.ms.tools import _centroid
-        fmz, fint = _centroid(np.asarray(apex[0]), np.asarray(apex[1]), tol, "ppm")
-        best = Spectrum(mz=fmz, intensity=fint, ms_level=2, rt=apex[2], precursor_mz=precursor)
-        show_fig(spectrum_figure(best, f"Fragment spectrum · RT {apex[2]:.3f} min", colour="#d1495b", height=300),
-                 key="ws_frag_fig")
-    table = result["table"].copy()
-    if not table.empty:
-        losses = {f: chem.monoisotopic_mass(chem.parse_formula(f)) for f in chem.neutral_losses()}
-        table["Possible loss (1+ / 1−)"] = [", ".join(f for f, mass in losses.items()
-                                                    if abs(gap - mass) <= max(0.002, precursor * tol * 1e-6))
-                                             for gap in table["Neutral loss (Da)"]]
-        st.dataframe(table, hide_index=True, height=210)
-        download_df(table, "fragment_evidence", key="ws_frag_evidence_dl")
+    show_fig(spectrum_figure(result["spectrum"],f"Fragment spectrum · RT {result['actual_rt']:.3f} min",
+                             colour="#d1495b",height=300),key="ws_frag_fig")
+    if not result["table"].empty:
+        st.dataframe(result["table"],hide_index=True,height=210)
+        download_df(result["table"],"fragment_evidence",key="ws_frag_evidence_dl")
         with st.expander("Precursor and fragment co-elution"):
-            f = go.Figure()
-            traces = [(f"Precursor {precursor:.4f}", result["ms1"])] if result["ms1"] is not None else []
-            traces += [(f"{m:.4f}", (t, y)) for m, t, y in result["fragments"]]
-            for name_, (t, y) in traces:
-                f.add_scatter(x=t, y=100*y/y.max() if y.max() > 0 else y, mode="lines", name=name_)
-            f.update_layout(height=300, xaxis_title="Retention time (min)", yaxis_title="Relative intensity (%)")
-            show_fig(f, key="ws_fragment_traces")
-    st.caption("Co-elution and mass gaps support candidate review; they do not confirm a structure. "
-               "DIA and MSᴱ/all-ions signals may include co-eluting compounds. Loss names assume singly charged "
-               "precursor/product ions of the same charge; use the full identification tools to assess formulas and libraries.")
+            fig=go.Figure()
+            traces=[(f"Precursor {precursor:.4f}",result["precursor_trace"])] if result["precursor_trace"] is not None else []
+            traces += [(f"{mz:.4f}",(t,y)) for mz,t,y in result["traces"]]
+            for name_,(t,y) in traces:
+                fig.add_scatter(x=t,y=100*y/y.max() if y.max()>0 else y,mode="lines",name=name_)
+            fig.update_layout(height=300,xaxis_title="Retention time (min)",yaxis_title="Relative intensity (%)")
+            show_fig(fig,key="ws_fragment_traces")
+    st.caption("Co-elution uses complete measured local ion signals. Mass gaps and co-elution support candidate review; they do not confirm a structure. DIA/MSᴱ may contain interfering compounds. Loss names assume singly charged precursor/product ions of the same charge.")
 
 
 def map_view(run, scans, name):

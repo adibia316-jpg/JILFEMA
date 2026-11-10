@@ -12,7 +12,7 @@ function pick(point){
  const custom=point.customdata;
  const mz=Array.isArray(custom)?Number(custom[0]):null;
  send('streamlit:setComponentValue',{value:{rt:Number(point.x),mz:Number.isFinite(mz)?mz:null,
-   context:latestArgs.context,event_id:Date.now()+':'+Math.random()},dataType:'json'});
+   context:latestArgs.context,point_index:Number.isInteger(point.pointNumber)?point.pointNumber:null,event_id:Date.now()+':'+Math.random()},dataType:'json'});
 }
 window.addEventListener('message',async event=>{
  if(event.source!==window.parent || event.data.type!=='streamlit:render') return;
@@ -39,7 +39,7 @@ window.addEventListener('message',async event=>{
     for(const p of chart.calcdata[0]){
      const d=Math.hypot(rect.left+xa._offset+xa.l2p(p.x)-event.clientX,
                         rect.top+ya._offset+ya.l2p(p.y)-event.clientY);
-     if(d<distance){distance=d;best={x:p.x};}
+     if(d<distance){distance=d;best={x:p.x,pointNumber:chart.calcdata[0].indexOf(p)};}
     }
     pick(best);lastDown=null;
    } else lastDown={time:now,x:event.clientX,y:event.clientY};

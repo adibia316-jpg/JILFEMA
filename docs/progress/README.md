@@ -16,3 +16,7 @@ Suspect and non-target home shortcuts share the existing feature-processing work
 - [Target review with a larger peak and calibration curve](07-target-two-panels.png)
 
 These screenshots use the production review components with synthetic scans and a synthetic quantification batch. No real samples or vendor interface screenshots are represented as JILFEMA output.
+
+## Scientific reliability update (1.0.3)
+
+[MS/MS scan identity and exact local evidence](08-reliable-ms2-inspection.png) — the inspector retains the correct precursor when several scans share a retention time. Data shown are synthetic.

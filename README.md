@@ -27,6 +27,16 @@ now preview matching metadata, validate ambiguous entries and handle Windows pat
 Compound-list imports have explicit retention-time units. See in-app Help → MS identification for acquisition limits,
 scan-time behaviour, candidate evidence and detailed import instructions.
 
+## Reliability update · 1.0.3
+
+Fragment tools now share explicit survey/MSᴱ function roles and use complete local ion signals for evidence.
+The inspector preserves the identity of coincident scans and distinguishes MS/MS precursors from product ions.
+Large overviews use bounded extrema-preserving display data; calculations retain complete local data.
+
+Calibration no longer alters non-monotonic point-to-point standards, refuses ambiguous quadratic inverses, and
+handles very small curvature stably. Growth analysis rejects duplicate replicate times and unusable controls.
+Updated instructions are available in Help → MS identification, Calibration & validation, and Ecotoxicology.
+
 ## Getting started
 
 1. Install **Python 3.10 or newer** from <https://www.python.org/downloads/>

@@ -137,7 +137,7 @@ def panel(key, df=None, amount="Concentration", signal="Signal", unit="", add_to
         st.error(str(exc))
         return None
     if fit is None:
-        st.info("Enter or choose at least one standard with a known amount and a signal (two or more for a curve).")
+        st.info("No valid calibration curve. Check standard values and model requirements. Point-to-point responses must be strictly monotonic, and a quadratic must not turn within the calibration range.")
         return None
 
     # ---- curve and results

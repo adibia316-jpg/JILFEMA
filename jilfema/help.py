@@ -159,6 +159,12 @@ Check the residual plots: a curved pattern means the model is wrong, a funnel me
 """,
 
     "📏 Calibration & validation": """
+- **Invertible calibration:** point-to-point curves require strictly monotonic mean responses (increasing or
+  decreasing). Measured standards are not altered to manufacture a curve. Non-monotonic/flat responses and
+  quadratics that turn within the standard range produce no valid calibration; review the standards/model.
+  Nearly linear quadratics use numerically stable inversion. A single unreplicated standard cannot estimate
+  residual variance, LOD or LOQ; these are shown as unavailable rather than zero.
+
 - **Calibration input checks:** Use and Subtract blank accept True/False, Yes/No and 1/0 (including text).
   False excludes a standard or disables that row's blank correction. Ambiguous values are rejected.
   Blank correction requires a finite blank signal; amount-based correction also needs a calculable blank
@@ -271,6 +277,13 @@ expected metabolite / parent ratios with a chart (Meyer, Stravs & Hollender 2024
 """,
 
     "🐟 Ecotoxicology": """
+- **Growth data checks:** each concentration/replicate must have unique time values and finite numeric
+  readings. Combine technical readings explicitly or correct replicate IDs before analysis. Usable
+  zero-concentration controls must survive preprocessing; an exposed group cannot replace missing controls.
+  Control growth rate and yield must be positive to calculate inhibition.
+  The control-biomass threshold stays at 16-fold; it is not lowered for a shortened time course. Non-72-hour
+  exposures are flagged for protocol review, not automatically certified.
+
 ### Cyanobacteria and wastewater projects
 The home-screen **Cyanobacteria ecotoxicity · OECD 201** shortcut opens cell calibration and growth analysis.
 Use one row per concentration × replicate × time point, with concentration, replicate, time and biomass columns.
@@ -333,6 +346,27 @@ Surface water monitoring.
 """,
 
     "🧬 MS identification": """
+### Function roles and exact fragment evidence (1.0.3)
+The chromatogram inspector, Peak explorer and Fragments of a peak use explicit acquisition-role controls.
+Select the precursor survey function and polarity. For MSᴱ stored as additional MS1 functions, select only the
+high-energy functions identified by your acquisition method. Extra survey functions are not automatically used
+as fragment evidence. MS2 sources remain separated by function and collision energy. Do not interpret inferred
+acquisition labels alone as proof of a mode.
+
+Co-elution calculations read complete measured ion signals inside the local RT window, including weaker ions
+that may be absent from overview/index caches. This can take longer for large raw files, but avoids treating
+an omitted cached ion as a measured zero. Selected-RT mode uses fragments actually observed in the selected scan;
+an empty scan remains empty rather than borrowing fragments from the apex. Apex averaging merges measured
+peaks before normalising relative intensities; profile scans are centroided individually before averaging.
+
+Chromatogram overviews retain at most 4,000 extrema-preserving points. Narrow maxima and minima are retained
+within each bin; these are display points, not quantitative integration points. Local spectra and evidence use
+the full local data. Enter an RT to inspect another scan. When multiple scans share one RT, the clicked scan
+identity is preserved; use **Scans recorded at this RT** to choose among them. MS/MS precursor metadata takes
+precedence over the most intense product ion. When the precursor is unknown, enter it or select it from MS1;
+a product-ion mass is not silently used as the precursor.
+
+
 ### Interactive peaks, fragments and acquisition functions
 Open **MS identification → Chromatogram workspace (interactive)**. On computers, choose **Double-click to inspect**
 and double-click a chromatogram data point. The right pane follows the selected peak. Standard single-click

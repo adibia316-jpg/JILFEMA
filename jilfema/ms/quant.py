@@ -548,7 +548,8 @@ def _weights(x, y, weight):
 
 def fit_curve(x, y, model="Linear", weight="None", origin="Include intercept"):
     """Weighted least-squares calibration. Returns a dict with coefficients (a + b·x [+ c·x²]), R², Sy/x, LOD/LOQ
-    (linear: 3.3 and 10 × Sy/x / slope) and the equation text, or None with fewer than 3 usable standards."""
+    (linear: 3.3 and 10 × Sy/x / slope) and the equation text. Returns None for insufficient usable standards
+    or an ambiguous inverse over the calibration range."""
     x, y = np.asarray(x, float), np.asarray(y, float)
     if origin.startswith("Include origin"):  # (0, 0) as an extra standard (Xcalibur 'Include')
         x, y = np.r_[x, 0.0], np.r_[y, 0.0]
@@ -594,6 +595,10 @@ def fit_curve(x, y, model="Linear", weight="None", origin="Include intercept"):
     coef = {"a": a, "b": b, "c": c}
     eq = "y = " + (f"{c:.4g}·x² + " if deg == 2 else "") + f"{b:.4g}·x" + ("" if through0 else
                                                                           f" {'+' if a >= 0 else '−'} {abs(a):.4g}")
+    if deg == 2:
+        edge_slopes = b + 2*c*np.array([x.min(), x.max()])
+        if edge_slopes.min() < 0 < edge_slopes.max():
+            return None  # Two concentrations can explain one response inside this calibration range.
     out = {**coef, "R²": r2, "Sy/x": syx, "n": int(len(x)), "Equation": eq, "Model": model, "Weighting": weight,
            "Origin": origin, "Min std": float(x.min()), "Max std": float(x.max())}
     # LOD/LOQ from the residual SD expected at the lowest standard: with weighting, the weighted residual SD
@@ -620,7 +625,7 @@ def _fit_avg_rf(x, y, min_levels=2):
     rsd = float(100 * rf.std(ddof=1) / b) if len(rf) > 1 and b else np.nan
     res = y - b * x
     sst = np.sum(y ** 2)
-    syx = float(np.sqrt(np.sum(res ** 2) / max(len(x) - 1, 1)))
+    syx = float(np.sqrt(np.sum(res ** 2) / (len(x)-1))) if len(x)>1 else np.nan
     sd_low = float(np.std(y[x == x.min()] - b * x.min(), ddof=1)) if (x == x.min()).sum() > 1 else syx
     return {"a": 0.0, "b": b, "c": 0.0, "R²": float(1 - np.sum(res ** 2) / sst) if sst > 0 else np.nan,
             "Sy/x": syx, "n": int(len(x)), "Equation": f"y = {b:.4g}·x (mean RF; RSD {rsd:.1f} %)",
@@ -637,8 +642,9 @@ def _fit_p2p(x, y):
     if len(lv) < 2:
         return None
     my = np.array([y[x == v].mean() for v in lv])
-    if np.any(np.diff(my) <= 0):
-        my = np.maximum.accumulate(my + np.arange(len(my)) * 1e-12)  # keep it increasing for the inverse
+    delta = np.diff(my)
+    if not (np.all(delta > 0) or np.all(delta < 0)):
+        return None  # Do not alter measured standards to manufacture an invertible curve.
     b = float((my[-1] - my[0]) / (lv[-1] - lv[0]))
     return {"a": float(my[0] - b * lv[0]), "b": b, "c": 0.0, "R²": np.nan, "Sy/x": np.nan, "n": int(len(x)),
             "Equation": f"point to point ({len(lv)} levels)", "Model": "Point to point", "Weighting": "None",
@@ -656,26 +662,41 @@ def curve_y(fit, xs):
 
 
 def inverse(fit, y):
-    """Concentration from a response with a fitted curve (quadratic: the root on the rising branch; point to
+    """Concentration from a response with a fitted curve (quadratic: the monotonic branch of the calibration range; point to
     point: interpolation between the levels, extrapolated from the end segments)."""
     y = np.asarray(y, float)
     if fit.get("pts"):
         lx, ly = (np.asarray(v, float) for v in fit["pts"])
+        if np.all(np.diff(ly) < 0):
+            ly, lx = ly[::-1], lx[::-1]
+        if not np.all(np.diff(ly) > 0):
+            return np.full_like(y, np.nan)
         out = np.interp(y, ly, lx)
         lo, hi = y < ly[0], y > ly[-1]
-        s0 = (lx[1] - lx[0]) / (ly[1] - ly[0]) if ly[1] != ly[0] else 0.0
-        s1 = (lx[-1] - lx[-2]) / (ly[-1] - ly[-2]) if ly[-1] != ly[-2] else 0.0
+        s0 = (lx[1] - lx[0]) / (ly[1] - ly[0])
+        s1 = (lx[-1] - lx[-2]) / (ly[-1] - ly[-2])
         out = np.where(lo, lx[0] + (y - ly[0]) * s0, out)
         return np.where(hi, lx[-1] + (y - ly[-1]) * s1, out)
     a, b, c = fit["a"], fit["b"], fit["c"]
     if c == 0:
         return (y - a) / b if b != 0 else np.full_like(y, np.nan)
-    disc = b * b - 4 * c * (a - y)
-    with np.errstate(invalid="ignore"):
-        r1 = (-b + np.sqrt(disc)) / (2 * c)
-        r2 = (-b - np.sqrt(disc)) / (2 * c)
-    pick = np.where((r1 >= 0) | ~np.isfinite(r2), r1, r2)
-    return np.where(disc >= 0, pick, np.nan)
+    # Stable quadratic roots avoid cancellation when curvature is very small.
+    disc = b*b - 4*c*(a-y)
+    roundoff=8*np.finfo(float).eps*(b*b+np.abs(4*c*(a-y)))
+    disc=np.where((disc<0)&(disc>=-roundoff),0.,disc)
+    mid = (fit.get("Min std", 0.) + fit.get("Max std", 0.))/2
+    branch = b + 2*c*mid
+    if branch == 0:
+        return np.full_like(y, np.nan)
+    lo, hi = fit.get("Min std"), fit.get("Max std")
+    if lo is not None and hi is not None and min(b+2*c*lo,b+2*c*hi) < 0 < max(b+2*c*lo,b+2*c*hi):
+        return np.full_like(y,np.nan)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        q = -.5*(b + np.copysign(np.sqrt(disc),b))
+        r1 = q/c
+        r2 = np.divide(a-y,q,out=np.zeros_like(y),where=q!=0)
+        result = np.where((b+2*c*r1)*branch >= 0,r1,r2)
+    return np.where(disc >= 0,result,np.nan)
 
 
 def standard_levels(samples, method, levels=None):
@@ -776,7 +797,7 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
             role = "Analyte" if k == main else "Analyte (other internal standard)"
             if fit is None:
                 cal_rows.append({"Compound": c, "Role": role, "n": len(std_all), "Internal standard": k,
-                                 "Note": "no usable standard"})
+                                 "Note": "No invertible curve: check usable standards, response monotonicity and model requirements."})
                 continue
             cal_rows.append({"Compound": c, "Role": role, "n": fit["n"], "Equation": fit["Equation"],
                              "R²": fit["R²"], "Slope": fit["b"], "Intercept": fit["a"], "Quadratic term": fit["c"],

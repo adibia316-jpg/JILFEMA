@@ -956,9 +956,30 @@ def fragments_page():
     nfr = c4.number_input("Number of fragments", 1, 10, 3, key="fr_n")
     manual = st.text_input("…or check these fragment m/z (comma-separated)", key="fr_manual",
                            placeholder="138.0662, 110.0713, 83.0604")
-    fixed = [float(x) for x in manual.replace(";", ",").split(",") if x.strip()] if manual.strip() else None
+    try:
+        fixed = [float(x) for x in manual.replace(";", ",").split(",") if x.strip()] if manual.strip() else None
+        if fixed is not None and (not np.isfinite(fixed).all() or any(m<=0 for m in fixed)):
+            raise ValueError("Fragment masses must be finite positive numbers.")
+    except ValueError as exc:
+        st.error(f"Invalid fragment m/z list: {exc}")
+        return
+    from jilfema.modules.acquisition_controls import function_roles
+    polarities=sorted({scan.polarity for scan in run.spectra if scan.polarity})
+    with st.expander("Acquisition roles · polarity, survey and MSᴱ"):
+        pol=st.selectbox("Fragment evidence polarity",polarities or ["Unknown"],key="fr_polarity")
+        polarity_scope=None if pol=="Unknown" else pol
+        survey_function,mse_functions=function_roles(run,f"fr_roles_{name}",polarity_scope)
+    sources=acq.fragment_sources(run,prec,rt-win,rt+win,survey_function=survey_function,
+                                 mse_functions=mse_functions,polarity=polarity_scope)
+    if not sources:
+        st.info("No matching fragment scans. Check precursor, RT, polarity and MSᴱ function roles.")
+        return
+    labels=[label for label,_ in sources]
+    source_label=st.selectbox("Fragment acquisition / collision energy",labels,key="fr_source")
+    label,scans=sources[labels.index(source_label)]
     with st.spinner("Extracting fragment chromatograms…"):
-        res = acq.fragment_check(run, prec, rt, win, tol, tol_u, int(nfr), fixed)
+        res = acq.fragment_check(run,prec,rt,win,tol,tol_u,int(nfr),fixed,source=(scans,label),
+                                 survey_function=survey_function,polarity=polarity_scope)
     st.write(f"Fragment scans: **{res['how']}**")
     if res["ms1"] is None and not res["fragments"]:
         st.warning("No scans of this precursor in the RT window. Check the m/z, the retention time and the "

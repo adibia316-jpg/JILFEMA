@@ -1030,12 +1030,20 @@ def growth_endpoints(df):
         st.error("Include a zero-concentration control (0) before calculating growth inhibition and control validity. "
                  "The lowest exposed concentration cannot stand in for an untreated control.")
         return
-    table, sections = gr.growth_table(d, conc, rep, time, biomass)
+    try:
+        table, sections = gr.growth_table(d, conc, rep, time, biomass)
+    except ValueError as exc:
+        st.error(str(exc))
+        return
     if table.empty:
         st.warning("No replicate with at least two positive biomass values.")
         return
     per = "day" if tunit == "days" else "hour"
-    inh = gr.inhibition(table)
+    try:
+        inh = gr.inhibition(table)
+    except ValueError as exc:
+        st.error(str(exc))
+        return
     st.subheader("Validity of the test (control cultures)")
     vrows = gr.validity(table, species.startswith("Raphidocelis"), 24.0 if tunit == "days" else 1.0)
     vt = pd.DataFrame(vrows, columns=["Criterion", "Observed", "Required", "Met"])

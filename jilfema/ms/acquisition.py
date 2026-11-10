@@ -210,41 +210,43 @@ def fragment_scans(run, precursor_mz, rt_lo, rt_hi, prec_tol=0.5):
     return [], "no fragment scans found"
 
 
-def survey_scans(run, rt_lo, rt_hi):
-    """MS1 scans of the precursor: the low-energy / first full-scan function."""
-    ms1 = [s for s in run.spectra if s.ms_level == 1 and rt_lo <= s.rt <= rt_hi]
+def survey_scans(run, rt_lo, rt_hi, function=None, polarity=None):
+    """Survey scans in one function and polarity, ordered by acquisition time."""
+    ms1 = [s for s in run.spectra if s.ms_level == 1 and rt_lo <= s.rt <= rt_hi
+           and (polarity is None or s.polarity == polarity)]
     funcs = sorted({s.function for s in ms1})
-    if len(funcs) > 1:
-        ms1 = [s for s in ms1 if s.function == funcs[0]]
-    return ms1
+    selected = function if function is not None else (funcs[0] if funcs else None)
+    return sorted([s for s in ms1 if s.function == selected], key=lambda s:s.rt)
 
 
 def fragment_check(run, precursor_mz, rt, rt_window=0.5, tol=10.0, unit="ppm", n_fragments=3, fragments=None,
-                   min_mz=None, source=None):
+                   min_mz=None, source=None, survey_function=None, polarity=None, exact=True):
     """Fragments of the chromatographic peak of precursor_mz at rt: their XICs, co-elution with the precursor
     (Pearson r over the peak, apex shift) and the MS/MS spectrum at the apex. Returns a dict."""
     from jilfema.ms import chem
     lo, hi = rt - rt_window, rt + rt_window
-    ms1 = survey_scans(run, lo, hi)
+    ms1 = survey_scans(run, lo, hi, function=survey_function, polarity=polarity)
     frag, how = source if source is not None else fragment_scans(run, precursor_mz, lo, hi)
+    frag = [s for s in frag if polarity is None or s.polarity == polarity]
     out = {"how": how, "ms1": None, "fragments": [], "table": pd.DataFrame(), "apex_spectrum": None}
     if ms1:
-        out["ms1"] = _trace(ms1, precursor_mz, chem.tol_da(precursor_mz, tol, unit))
+        out["ms1"] = _trace(ms1, precursor_mz, chem.tol_da(precursor_mz, tol, unit), exact=exact)
     if not frag:
         return out
     frag = sorted(frag, key=lambda s: s.rt)
     apex_rt = out["ms1"][0][int(np.argmax(out["ms1"][1]))] if out["ms1"] is not None and out["ms1"][1].max() > 0 else rt
     k = int(np.argmin(np.abs(np.array([s.rt for s in frag]) - apex_rt)))
     near = frag[max(k - 1, 0):k + 2]  # sum the apex scan and its neighbours for a cleaner spectrum
-    mz_all = np.concatenate([s.mz for s in near])
-    int_all = np.concatenate([s.intensity for s in near])
-    o = np.argsort(mz_all)
-    mz_all, int_all = mz_all[o], int_all[o]
-    if not all(s.centroided for s in near):
-        from jilfema.ms.lazy import centroid_profile
-        mz_all, int_all = centroid_profile(mz_all, int_all)
+    from jilfema.ms.lazy import centroid_profile
+    arrays=[(s.mz,s.intensity) if s.centroided else centroid_profile(s.mz,s.intensity) for s in near]
+    mz_all=np.concatenate([m for m,_ in arrays])
+    int_all=np.concatenate([y for _,y in arrays])
+    order=np.argsort(mz_all)
+    mz_all,int_all=mz_all[order],int_all[order]
+    from jilfema.ms.tools import _centroid
+    mz_all, int_all = _centroid(mz_all, int_all, tol, unit)
     out["apex_spectrum"] = (mz_all, int_all, frag[k].rt)
-    if fragments:
+    if fragments is not None:
         chosen = list(fragments)
     else:
         lower = min_mz if min_mz else 0
@@ -252,7 +254,7 @@ def fragment_check(run, precursor_mz, rt, rt_window=0.5, tol=10.0, unit="ppm", n
         idx = np.argsort(int_all[cand])[::-1]
         chosen, cm = [], mz_all[cand][idx]
         for m in cm:  # skip isotopes/near duplicates of fragments already chosen
-            if all(abs(m - c) > 0.5 for c in chosen):
+            if all(abs(m-c) > 2*max(chem.tol_da(m,tol,unit),chem.tol_da(c,tol,unit)) for c in chosen):
                 chosen.append(float(m))
             if len(chosen) >= n_fragments:
                 break
@@ -261,7 +263,7 @@ def fragment_check(run, precursor_mz, rt, rt_window=0.5, tol=10.0, unit="ppm", n
         pt, pi = out["ms1"]
     rows = []
     for m in chosen:
-        t, y = _trace(frag, m, chem.tol_da(m, tol, unit))
+        t, y = _trace(frag, m, chem.tol_da(m, tol, unit), exact=exact)
         out["fragments"].append((m, t, y))
         r = shift = np.nan
         if pt is not None and len(t) > 2 and y.max() > 0 and pi.max() > 0:
@@ -278,12 +280,14 @@ def fragment_check(run, precursor_mz, rt, rt_window=0.5, tol=10.0, unit="ppm", n
     return out
 
 
-def fragment_sources(run, precursor_mz, rt_lo, rt_hi, prec_tol=0.5):
+def fragment_sources(run, precursor_mz, rt_lo, rt_hi, prec_tol=0.5,
+                     survey_function=None, mse_functions=None, polarity=None):
     """Every set of fragment scans of the precursor in the RT window, one per acquisition function and collision
     energy: DDA / PRM / ToF-MRM MS/MS, DIA windows, all-ions MS2 and the high-energy functions of MSᴱ (each Waters
     function after the first full-scan function, except small lock-mass functions). Returns [(label, scans)]."""
     from jilfema.ms.io import selects_precursor
-    inwin = [s for s in run.spectra if rt_lo <= s.rt <= rt_hi]
+    inwin = [s for s in run.spectra if rt_lo <= s.rt <= rt_hi
+             and (polarity is None or s.polarity == polarity)]
     groups = {}
     for s in inwin:
         if s.ms_level < 2:
@@ -300,15 +304,22 @@ def fragment_sources(run, precursor_mz, rt_lo, rt_hi, prec_tol=0.5):
             kind = "All-ions fragmentation"
         groups.setdefault((kind, s.function, ce), []).append(s)
     ms1 = [s for s in inwin if s.ms_level == 1]
-    funcs = sorted({s.function for s in ms1 if s.function})
-    if len(funcs) >= 2:
-        counts = {f: sum(1 for s in ms1 if s.function == f) for f in funcs}
-        biggest = max(counts.values())
-        for f in funcs[1:]:
-            if counts[f] >= 0.2 * biggest:
-                sc = [s for s in ms1 if s.function == f]
-                ces = [s.collision_energy for s in sc if np.isfinite(s.collision_energy)]
-                groups[("MSᴱ high energy (inferred; verify method)", f, round(float(np.median(ces)), 1) if ces else None)] = sc
+    funcs = sorted({s.function for s in ms1})
+    survey = survey_function if survey_function is not None else (funcs[0] if funcs else None)
+    if mse_functions is not None:
+        selected = set(mse_functions)
+        if survey in selected:
+            raise ValueError("A function cannot be both the precursor survey and MSᴱ high energy.")
+        kind = "MSᴱ high energy (selected function)"
+    else:
+        counts = {f:sum(s.function==f for s in ms1) for f in funcs}
+        biggest = max(counts.values(),default=0)
+        selected = {f for f in funcs if f!=survey and counts[f]>=.2*biggest}
+        kind = "MSᴱ high energy (inferred; verify method)"
+    for scan in ms1:
+        if scan.function in selected:
+            ce = round(scan.collision_energy,1) if np.isfinite(scan.collision_energy) else None
+            groups.setdefault((kind,scan.function,ce),[]).append(scan)
     out = []
     for (kind, func, ce), sc in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0, kv[0][2] or 0)):
         label = kind + (f", function {func}" if func else "") + (f", CE {ce:g} eV" if ce is not None else "")
@@ -316,14 +327,14 @@ def fragment_sources(run, precursor_mz, rt_lo, rt_hi, prec_tol=0.5):
     return out
 
 
-def apex_ms1(run, rt, rt_window=0.5, n_sum=3, mz=None, tol_da=0.01):
+def apex_ms1(run, rt, rt_window=0.5, n_sum=3, mz=None, tol_da=0.01, survey_function=None, polarity=None):
     """Sum of the survey (MS1) scans at the apex: the scan nearest rt (or the one where mz is most intense) and
     its neighbours. Returns (mz, intensity, apex RT) or None."""
-    ms1 = sorted(survey_scans(run, rt - rt_window, rt + rt_window), key=lambda s: s.rt)
+    ms1 = survey_scans(run, rt-rt_window, rt+rt_window, function=survey_function, polarity=polarity)
     if not ms1:
         return None
     if mz is not None:
-        t, y = _trace(ms1, mz, tol_da)
+        t, y = _trace(ms1, mz, tol_da, exact=True)
         k = int(np.argmax(y)) if y.max() > 0 else int(np.argmin(np.abs(t - rt)))
     else:
         k = int(np.argmin(np.abs(np.array([s.rt for s in ms1]) - rt)))
@@ -349,17 +360,19 @@ def _merge(mz, intensity, tol_da):
     return wm, tot
 
 
-def coeluting_ions(run, precursor_mz, rt, rt_window=0.5, tol=10.0, unit="ppm", n=15, polarity=1):
+def coeluting_ions(run, precursor_mz, rt, rt_window=0.5, tol=10.0, unit="ppm", n=15, polarity=1,
+                   survey_function=None, polarity_scope=None):
     """Ions of the survey scans that co-elute with the precursor: isotopes, adducts, in-source fragments, dimers.
     Each is labelled with its likely relation to the precursor. Returns a DataFrame."""
     from jilfema.ms import chem
-    ap = apex_ms1(run, rt, rt_window, mz=precursor_mz, tol_da=chem.tol_da(precursor_mz, tol, unit))
+    ap = apex_ms1(run, rt, rt_window, mz=precursor_mz, tol_da=chem.tol_da(precursor_mz, tol, unit),
+                  survey_function=survey_function,polarity=polarity_scope)
     if ap is None:
         return pd.DataFrame()
     mz, it, art = ap
     lo, hi = rt - rt_window, rt + rt_window
-    ms1 = sorted(survey_scans(run, lo, hi), key=lambda s: s.rt)
-    pt, pi = _trace(ms1, precursor_mz, chem.tol_da(precursor_mz, tol, unit))
+    ms1 = survey_scans(run,lo,hi,function=survey_function,polarity=polarity_scope)
+    pt, pi = _trace(ms1,precursor_mz,chem.tol_da(precursor_mz,tol,unit),exact=True)
     order = np.argsort(it)[::-1]
     chosen = []
     for k in order:
@@ -373,7 +386,7 @@ def coeluting_ions(run, precursor_mz, rt, rt_window=0.5, tol=10.0, unit="ppm", n
     neutral = main.neutral(precursor_mz)
     losses = {f: chem.monoisotopic_mass(chem.parse_formula(f)) for f in chem.neutral_losses()}
     for m in chosen:
-        t, y = _trace(ms1, m, chem.tol_da(m, tol, unit))
+        t, y = _trace(ms1,m,chem.tol_da(m,tol,unit),exact=True)
         r = float(np.corrcoef(pi, y)[0, 1]) if np.std(y) > 0 and np.std(pi) > 0 else np.nan
         if not (np.isfinite(r) and r >= 0.8) and abs(m - precursor_mz) > 0.01:
             continue

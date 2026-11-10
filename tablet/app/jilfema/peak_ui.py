@@ -17,8 +17,11 @@ def valid_pick(event, context, rt_min, rt_max):
         return None
     if not np.isfinite(rt) or not rt_min <= rt <= rt_max:
         return None
-    return {'rt': rt, 'mz': mz if mz is not None and np.isfinite(mz) and mz > 0 else None,
-            'event_id': event.get('event_id')}
+    index=event.get('point_index')
+    if not isinstance(index,int) or isinstance(index,bool) or index<0:
+        index=None
+    return {'rt':rt,'mz':mz if mz is not None and np.isfinite(mz) and mz>0 else None,
+            'point_index':index,'event_id':event.get('event_id')}
 
 
 def double_click_chart(fig, key, context, height=430):

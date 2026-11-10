@@ -1,5 +1,5 @@
 {
- "version": "78b2740b6f16",
+ "version": "c3998847ae7d",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -49,6 +49,7 @@
   "jilfema/missing.py",
   "jilfema/models.py",
   "jilfema/modules/__init__.py",
+  "jilfema/modules/acquisition_controls.py",
   "jilfema/modules/batch_page.py",
   "jilfema/modules/calib_panel.py",
   "jilfema/modules/calibration.py",
@@ -98,6 +99,7 @@
   "jilfema/ms/gcms.py",
   "jilfema/ms/inhouse.py",
   "jilfema/ms/insilico.py",
+  "jilfema/ms/inspection.py",
   "jilfema/ms/io.py",
   "jilfema/ms/lazy.py",
   "jilfema/ms/library.py",

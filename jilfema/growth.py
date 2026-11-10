@@ -120,6 +120,11 @@ def growth_table(df, conc, rep, time, biomass):
     d = df[[conc, rep, time, biomass]].copy()
     d.columns = ["conc", "rep", "t", "x"]
     d = d.dropna().sort_values(["conc", "rep", "t"])
+    values=d[["conc","t","x"]].to_numpy(float)
+    if not np.isfinite(values).all():
+        raise ValueError("Growth data must contain finite concentrations, times and biomass readings.")
+    if d.duplicated(["conc","rep","t"]).any():
+        raise ValueError("Duplicate times within a concentration/replicate: combine technical readings explicitly before calculating growth rates.")
     rows, sections = [], []
     for (c, r), g in d.groupby(["conc", "rep"]):
         t, x = g["t"].to_numpy(float), g["x"].to_numpy(float)
@@ -138,11 +143,20 @@ def growth_table(df, conc, rep, time, biomass):
     return pd.DataFrame(rows), pd.DataFrame(sections)
 
 
+def _controls(table):
+    if table.empty or "Concentration" not in table:
+        raise ValueError("No usable growth endpoints.")
+    ctrl=table[table["Concentration"]==0]
+    if ctrl.empty:
+        raise ValueError("No usable zero-concentration control. The lowest exposed concentration cannot replace the untreated control.")
+    return ctrl
+
+
 def inhibition(table):
-    """% inhibition of growth rate (Ir), yield (Iy) and AUC relative to the mean of the controls (lowest
-    concentration), per concentration."""
-    c0 = table["Concentration"].min()
-    ctrl = table[table["Concentration"] == c0]
+    """% inhibition of growth rate (Ir), yield (Iy) and AUC relative to the mean of the zero-concentration controls, per concentration."""
+    ctrl = _controls(table)
+    if ctrl["Growth rate µ"].mean()<=0 or ctrl["Yield"].mean()<=0:
+        raise ValueError("Control growth rate and yield must be positive before inhibition can be calculated.")
     m = table.groupby("Concentration").agg(**{"n": ("Growth rate µ", "size"),
                                               "Growth rate µ (mean)": ("Growth rate µ", "mean"),
                                               "Growth rate µ (SD)": ("Growth rate µ", "std"),
@@ -156,15 +170,17 @@ def inhibition(table):
 
 def validity(table, standard_species=True, hours_per_unit=24.0):
     """OECD 201 validity criteria on the control cultures. Returns a list of (criterion, value, limit, met)."""
-    c0 = table["Concentration"].min()
-    ctrl = table[table["Concentration"] == c0]
+    ctrl = _controls(table)
     out = []
     dur_h = float(ctrl["Duration"].median()) * hours_per_unit
     fold = float(ctrl["Fold increase"].mean())
-    # the 16-fold criterion is for 72 h; scale exponentially for other durations
-    need = 16 ** (dur_h / 72.0)
+    # Do not lower the standard biomass threshold for a shortened/missing time course.
     out.append(("Biomass increase in the controls", f"{fold:.1f}-fold in {dur_h:g} h",
-                f"≥ {need:.1f}-fold" + ("" if abs(dur_h - 72) < 1 else " (16-fold per 72 h, scaled)"), fold >= need))
+                "≥ 16-fold", fold>=16))
+    durations=ctrl["Duration"].to_numpy(float)*hours_per_unit
+    if not np.all(np.isclose(durations,72.,rtol=0,atol=.01)):
+        out.append(("Exposure-duration protocol review",f"{durations.min():g}–{durations.max():g} h",
+                    "72 h standard; review any protocol variation",False))
     cv_sec = float(ctrl["CV section rates (%)"].mean())
     out.append(("Mean CV of section-by-section growth rates (controls)", f"{cv_sec:.1f} %", "≤ 35 %",
                 bool(np.isfinite(cv_sec) and cv_sec <= 35)))

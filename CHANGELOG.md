@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.3 · Scientific reliability and inspector refactor
+- Separated fragment-inspection calculations from the Streamlit UI; shared acquisition-role controls across
+  fragment tools, scoped survey/polarity evidence, and used complete local ion traces.
+- Preserved coincident scan identity and MS/MS precursor metadata; empty selected spectra remain empty.
+- Bounded overview payloads to 4,000 extrema-preserving points while retaining full local calculation data.
+- Refused non-monotonic point-to-point and ambiguous quadratic calibration, stabilised quadratic inversion,
+  and stopped estimating zero LOD/LOQ from a lone unreplicated standard.
+- Rejected duplicate growth times, non-finite readings and missing/invalid untreated controls; kept the
+  16-fold biomass threshold and flagged non-standard durations for protocol review.
+- Updated help, Word guides, tablet source and scientific regression coverage.
+
+
 ## 1.0.2 · Interactive MS review
 - Added offline desktop double-click chromatograms, selected-RT and apex-average fragment modes, co-elution and
   neutral-loss evidence, and feature-to-inspector handoff for suspect/non-target workflows.
