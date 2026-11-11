@@ -933,8 +933,12 @@ def is_stability(res, method):
     """Response of every internal standard in every injection, as % of its mean in the standards."""
     names = list(method.loc[method["Is internal standard"], "Compound"])
     r = res[res["Compound"].isin(names)].copy()
+    # Empty string maps can retain string dtype in pandas 3; arithmetic must use numeric series.
+    r["Raw response"] = pd.to_numeric(r["Raw response"], errors="coerce").astype(float)
+    r["Raw response"] = r["Raw response"].where(np.isfinite(r["Raw response"]))
     ref = r[r["Type"] == "Standard"].groupby("Compound")["Raw response"].mean()
-    r["% of standards"] = 100 * r["Raw response"] / r["Compound"].map(ref)
+    reference = pd.to_numeric(r["Compound"].map(ref), errors="coerce").astype(float)
+    r["% of standards"] = 100 * r["Raw response"] / reference.where(reference > 0)
     return r[["File", "Sample name", "Type", "Compound", "Raw response", "% of standards", "RT", "Flags"]]
 
 

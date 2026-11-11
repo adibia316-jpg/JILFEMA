@@ -1020,4 +1020,8 @@ SECTIONS = [('',
   'This fix does not assign concentrations automatically or create a calibration from unknown samples.\n'
   'Calibration summary also handles batches with zero to five analytes: it shows all available curves without a '
   'slider, or an explanation when no analytes are present. Larger batches offer a valid curve-count slider that '
-  'adjusts when batch size changes.')]
+  'adjusts when batch size changes.\n'
+  'Internal-standard stability now explicitly uses numeric responses and reference means, including empty '
+  'string-typed tables. Missing, nonnumeric, nonfinite or zero-reference responses produce unavailable percentages '
+  'rather than a division crash. Check that each internal standard has numeric responses and a positive mean in '
+  'Standard injections; unavailable values are not a stability pass.')]

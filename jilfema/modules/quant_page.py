@@ -1291,6 +1291,9 @@ def is_view(pk, use, meth, res, analytes, kw, is_ov):
                 "its mean in the standards (50–150 % is a common acceptance range)")
     stab = Q.is_stability(res, meth)
     if len(stab):
+        if stab["% of standards"].isna().any():
+            st.info("Some internal-standard percentages are unavailable: check for numeric responses and a "
+                    "positive mean response in Standard injections for each internal standard.")
         fig = go.Figure()
         order = {f: i for i, f in enumerate(use["File"])}
         for k, g in stab.groupby("Compound", sort=False):

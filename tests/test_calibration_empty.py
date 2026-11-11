@@ -78,6 +78,28 @@ P.calibration_summary(cal,res,{},cs)
             assert 1<=at.slider[0].value<=count
 
 
+def test_internal_standard_stability_numeric_and_empty_string_mapping():
+    from jilfema.ms import quant as Q
+    method=pd.DataFrame({'Compound':['IS1'],'Is internal standard':[True]})
+    def results(names,types,values):
+        n=len(names)
+        return pd.DataFrame({'Compound':pd.Series(names,dtype='string[pyarrow]'),
+                             'Type':types,'Raw response':values,'File':[str(i) for i in range(n)],
+                             'Sample name':['s']*n,'RT':[1.]*n,'Flags':['']*n})
+    no_is=results(['A'],['Sample'],[100.])
+    out=Q.is_stability(no_is,method)
+    assert out.empty and pd.api.types.is_float_dtype(out['% of standards'])
+    no_stds=results(['IS1'],['Sample'],[100.])
+    assert Q.is_stability(no_stds,method)['% of standards'].isna().all()
+    r=results(['IS1']*4,['Standard','Standard','Sample','Sample'],['100','200','75','bad'])
+    out=Q.is_stability(r,method)
+    np.testing.assert_allclose(out['% of standards'][:3],[200/3,400/3,50.])
+    assert np.isnan(out['% of standards'].iloc[3])
+    for v in (0.,np.inf,np.nan):
+        r=results(['IS1','IS1'],['Standard','Sample'],[v,50.])
+        assert Q.is_stability(r,method)['% of standards'].isna().all()
+
+
 if __name__=="__main__":
     for name,fn in list(globals().items()):
         if name.startswith("test_"):

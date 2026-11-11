@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.0.5 · Calibration review fixes
+## 1.0.5 · Calibration and internal-standard review fixes
+
+- Use explicit numeric responses and reference means for internal-standard stability; missing or invalid references produce unavailable percentages. Cover empty string-typed tables and pandas 2/3 compatibility.
 
 - Fix `KeyError: Nominal` when calibration review has no standards with nominal levels, including empty internal-standard subsets. Preserve columns in empty exclusion filters and show an explanation instead of crashing.
 - Fix equal slider bounds in calibration summary for five or fewer analytes; handle empty batches and clamp curve counts when the batch changes.

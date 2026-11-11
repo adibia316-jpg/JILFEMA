@@ -29,7 +29,9 @@ uploaded anywhere, and after the first start no internet is needed.
 
 LC-MS files are loaded separately, under **🧬 MS identification → 📂 Import & convert files**.
 
-### Calibration review without usable standards (1.0.5)
+### Calibration and internal-standard review fixes (1.0.5)
+Internal-standard stability now explicitly uses numeric responses and reference means, including empty string-typed tables. Missing, nonnumeric, nonfinite or zero-reference responses produce unavailable percentages rather than a division crash. Check that each internal standard has numeric responses and a positive mean in Standard injections; unavailable values are not a stability pass.
+
 A batch may contain samples but no standards with assigned nominal concentrations. The calibration chart
 now stays open and displays “No usable standards” instead of raising KeyError: Nominal. The model/weighting
 comparison also handles this case. Check that calibration injections have Type = Standard, that their
