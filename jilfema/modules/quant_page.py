@@ -1022,8 +1022,18 @@ def calibration_summary(cal, res, fits, analytes):
         lambda v: "background-color: #fde2e1" if isinstance(v, float) and v < 0.99 else "", subset=["R²"])
         if "R²" in show else show[cols], hide_index=True, height=360)
     st.caption("R² below 0.99 in red.")
-    n = st.slider("Curves to draw", 5, max(5, len(analytes)), min(20, max(5, len(analytes))), 5, key="qb_cal_n")
-    ncol = 5
+    count = len(analytes)
+    if count == 0:
+        st.info("No analyte calibration curves to display.")
+        return
+    if count <= 5:
+        n = count
+        st.caption(f"Showing all {count} analyte calibration curve(s).")
+    else:
+        if "qb_cal_n" in S:
+            S["qb_cal_n"] = min(count, max(1, int(S["qb_cal_n"])))
+        n = st.slider("Curves to draw", 1, count, min(20, count), 1, key="qb_cal_n")
+    ncol = min(5, n)
     comps = analytes[:n]
     nrow = int(np.ceil(len(comps) / ncol))
     figs = make_subplots(rows=nrow, cols=ncol, subplot_titles=comps,

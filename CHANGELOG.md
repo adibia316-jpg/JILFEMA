@@ -1,8 +1,9 @@
 # Changelog
 
-## 1.0.5 · Empty calibration review fix
+## 1.0.5 · Calibration review fixes
 
 - Fix `KeyError: Nominal` when calibration review has no standards with nominal levels, including empty internal-standard subsets. Preserve columns in empty exclusion filters and show an explanation instead of crashing.
+- Fix equal slider bounds in calibration summary for five or fewer analytes; handle empty batches and clamp curve counts when the batch changes.
 - Apply the same fix to the model/weighting comparison; add regression tests for missing levels, empty subsets and excluded standards.
 
 ## 1.0.4 · Linked sample lists and large-data reliability

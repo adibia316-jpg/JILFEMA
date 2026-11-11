@@ -35,6 +35,7 @@ now stays open and displays “No usable standards” instead of raising KeyErro
 comparison also handles this case. Check that calibration injections have Type = Standard, that their
 Level values match the per-compound concentration table, and that standards have not all been excluded.
 This fix does not assign concentrations automatically or create a calibration from unknown samples.
+Calibration summary also handles batches with zero to five analytes: it shows all available curves without a slider, or an explanation when no analytes are present. Larger batches offer a valid curve-count slider that adjusts when batch size changes.
 
 ### Linked sample lists and large imports (1.0.4)
 On desktop, open **MS identification → Import & convert files → Sample list → linked data files**.

@@ -47,6 +47,37 @@ def test_standard_exclusion_keeps_points_in_the_correct_trace():
         P.S=original
 
 
+def test_calibration_summary_for_small_and_changed_batches():
+    from streamlit.testing.v1 import AppTest
+    source = """
+import pandas as pd
+import numpy as np
+import streamlit as st
+from jilfema.modules import quant_page as P
+P.S=st.session_state
+P.show_fig=lambda fig, **kw: st.write('drawn '+str(len(fig.data)))
+n=st.session_state.get('test_count',0)
+cs=[f'A{i}' for i in range(n)]
+cal=pd.DataFrame({'Compound':cs,'Role':['Analyte']*n})
+res=pd.DataFrame([{'Compound':c,'File':'S1','Type':'Sample','Nominal':np.nan,
+                  'Response':100.,'Sample name':'S1','IS response':np.nan,
+                  'IS used':'','Calculated':np.nan} for c in cs],
+                 columns=['Compound','File','Type','Nominal','Response','Sample name',
+                          'IS response','IS used','Calculated'])
+P.calibration_summary(cal,res,{},cs)
+"""
+    at=AppTest.from_string(source,default_timeout=30)
+    for count in (0,1,5,6,21,6,1,0):
+        at.session_state['test_count']=count
+        if count==21:
+            at.session_state['qb_cal_n']=20
+        at.run()
+        assert not at.exception, str(at.exception)
+        assert len(at.slider)==(1 if count>5 else 0)
+        if count>5:
+            assert 1<=at.slider[0].value<=count
+
+
 if __name__=="__main__":
     for name,fn in list(globals().items()):
         if name.startswith("test_"):
