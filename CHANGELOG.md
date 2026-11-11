@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4 · Linked sample lists and large-data reliability
+
+- Resolve exported CSV/TXT/TSV/XLSX sample lists against local data, preview missing/ambiguous paths, browse listed runs and transfer metadata to target and non-target workflows.
+- Raise desktop upload limit to 10 GB per file; stage uploads in bounded chunks, avoid duplicate reads and explicitly retry failures. Browser upload buffering still requires adequate memory.
+- Index compressed mzML/mzXML automatically; isolate decompression caches by source identity and invalidate indexes at nanosecond timestamp precision.
+- Preserve exact floating-point table values and nanosecond timestamps in project format 2, while retaining format 1 read support.
+- Update in-app help, both Word guides, tablet bundle and synthetic workflow screenshots. Regression and browser checks use small synthetic files; physical 10 GB uploads and Windows vendor readers remain unverified.
+
 ## 1.0.3 · Scientific reliability and inspector refactor
 - Separated fragment-inspection calculations from the Streamlit UI; shared acquisition-role controls across
   fragment tools, scoped survey/polarity evidence, and used complete local ion traces.

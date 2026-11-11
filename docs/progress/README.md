@@ -20,3 +20,11 @@ These screenshots use the production review components with synthetic scans and 
 ## Scientific reliability update (1.0.3)
 
 [MS/MS scan identity and exact local evidence](08-reliable-ms2-inspection.png) — the inspector retains the correct precursor when several scans share a retention time. Data shown are synthetic.
+
+## Linked sample lists (1.0.4)
+
+- [10 GB upload setting in the running app](09-ten-gb-import.png)
+- [Linked sample-list preview](10-linked-sample-list.png)
+- [Linked files ready for target analysis](11-linked-target-batch.png)
+
+All samples shown are synthetic. The 10 GB setting was checked in the browser without transferring a physical 10 GB file.

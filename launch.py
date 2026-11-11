@@ -19,6 +19,8 @@ import time
 import urllib.request
 import webbrowser
 
+from jilfema.limits import MAX_UPLOAD_MB
+
 APP_NAME = "JILFEMA"
 
 
@@ -40,7 +42,7 @@ FLAGS = {
     "server.enableCORS": True,
     "server.fileWatcherType": "none",
     "server.runOnSave": False,
-    "server.maxUploadSize": 4000,
+    "server.maxUploadSize": MAX_UPLOAD_MB,
     "browser.gatherUsageStats": False,
     "global.developmentMode": False,
     "theme.base": "light",

@@ -45,6 +45,8 @@ def _sources_box():
             "Simulated triple-quad MRM batch (27 injections × 20 compounds)"]
     if not IS_BROWSER:
         opts.insert(1, "A folder on this computer (hundreds of files)")
+        from jilfema.modules.sequence_import import QUANT_SOURCE
+        opts.insert(2,QUANT_SOURCE)
     src = st.radio("Source", opts, horizontal=True, key="qb_src")
     if src.startswith("Files loaded"):
         runs = S.get("ms_runs", {})
@@ -52,6 +54,10 @@ def _sources_box():
             st.info("Load files under *📂 Import & convert files*, choose a folder, or use the example.")
             return None
         S["qb_sources"] = runs
+    elif src.startswith("A sample list"):
+        from jilfema.modules.sequence_import import tool
+        if tool(for_quant=True) is None:
+            return None
     elif src.startswith("A folder"):
         c1, c2 = st.columns([3, 1])
         folder = c1.text_input("Folder with the injections (mzML / mzXML, Waters .raw folders, Thermo .raw, "

@@ -8,6 +8,7 @@ ThermoRawFileParser when one of them is installed; their vendor libraries cannot
 
 import glob
 import gzip
+import hashlib
 import os
 import re
 import shutil
@@ -453,14 +454,15 @@ LARGE_FILE_MB = 300  # mzML/mzXML above this size are indexed and read on demand
 def read_run(path, name=None, lazy="auto", progress=None):
     """Read any supported open-format file (optionally .gz) into a Run.
 
-    Large mzML/mzXML files (lazy="auto" and > LARGE_FILE_MB, or lazy=True) are indexed instead of
+    Large mzML/mzXML files and gzip-compressed mzML/mzXML (lazy="auto", or lazy=True) are indexed instead of
     loaded, so memory use stays small whatever the file size (see jilfema.ms.lazy).
     """
     ext = file_kind(path)
     if ext is None:
         raise ValueError(f"Unsupported file type: {os.path.basename(str(path))}. "
                          f"Open formats: {', '.join(OPEN_EXTENSIONS)}. Convert vendor files first.")
-    big = os.path.getsize(path) > LARGE_FILE_MB * 1e6 if lazy == "auto" else bool(lazy)
+    compressed_xml=str(path).lower().endswith('.gz') and ext in ('.mzml','.mzxml')
+    big = (os.path.getsize(path)>LARGE_FILE_MB*1e6 or compressed_xml) if lazy=="auto" else bool(lazy)
     if big and ext in (".mzml", ".mzxml"):
         from jilfema.ms import lazy as lz
         name = name or os.path.basename(str(path))
@@ -468,11 +470,26 @@ def read_run(path, name=None, lazy="auto", progress=None):
             # random access needs an uncompressed file: unpack once next to the index cache
             os.makedirs(lz.CACHE_DIR, exist_ok=True)
             st_ = os.stat(path)
-            target = os.path.join(lz.CACHE_DIR, f"{os.path.basename(path)[:-3]}.{st_.st_size}.{int(st_.st_mtime)}{ext}")
+            identity=f"{os.path.realpath(path)}|{st_.st_size}|{st_.st_mtime_ns}"
+            target=os.path.join(lz.CACHE_DIR,hashlib.sha256(identity.encode()).hexdigest()+ext)
             if not os.path.exists(target):
-                with gzip.open(path, "rb") as src, open(target + ".part", "wb") as dst:
-                    shutil.copyfileobj(src, dst, 16 << 20)
-                os.replace(target + ".part", target)
+                import tempfile
+                part=None
+                try:
+                    with tempfile.NamedTemporaryFile(dir=lz.CACHE_DIR,suffix=ext+'.part',delete=False) as dst:
+                        part=dst.name
+                        with gzip.open(path,'rb') as src:
+                            shutil.copyfileobj(src,dst,16<<20)
+                    try:
+                        os.replace(part,target)
+                        part=None
+                    except OSError:
+                        if not os.path.exists(target):
+                            raise
+                finally:
+                    if part is not None:
+                        try: os.unlink(part)
+                        except FileNotFoundError: pass
             path = target
         run = lz.open_indexed(path, ext, name, progress)
         if ext == ".mzml":

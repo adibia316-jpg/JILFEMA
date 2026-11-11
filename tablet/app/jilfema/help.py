@@ -29,6 +29,40 @@ uploaded anywhere, and after the first start no internet is needed.
 
 LC-MS files are loaded separately, under **🧬 MS identification → 📂 Import & convert files**.
 
+### Linked sample lists and large imports (1.0.4)
+On desktop, open **MS identification → Import & convert files → Sample list → linked data files**.
+Enter the local path of an exported CSV, TXT, TSV or XLSX sample list. Native MassLynx `.spl` and
+TraceFinder `.sld` lists must first be exported to a supported table format.
+Use a File / File name / Data file column; optional Sample name, Type, Level, Dilution factor,
+Group and Batch columns carry sample metadata. Missing Type defaults to Sample. Keep filename
+extensions when several formats share a name. A template is available in the importer.
+
+Keep the list beside the data, in a folder with a Data subfolder, or in a MassLynx SampleDB folder
+beside Data. You can also select a replacement data folder after moving a project. Explicit paths
+are supported. Preview the resolved paths before opening: missing or ambiguous active rows block
+import; Skip rows need no data. Found means the file exists; its reader validates it when opened.
+Vendor RAW folders still need a supported reader or conversion; listing a file does not add reader support.
+
+Choose **Open listed runs** to inspect spectra, or transfer the list to target quantification.
+The target batch also offers the linked-list source directly. Standards, blanks, QC and dilution
+factors carry through; per-compound standard concentrations still need the batch level table.
+Non-target setup receives sample groups, batch and sequence order, with standards initially excluded
+from study samples. Review those roles before processing. Paths refer to the computer running JILFEMA;
+this workflow is not available in the tablet browser build.
+
+The desktop upload limit is now **10 GB per file** (10240 MiB; restart after updating).
+Browser uploads still consume memory; for large acquisitions prefer local paths or linked sample lists,
+which bypass the browser upload buffer. Upload staging hashes and writes bounded chunks, skips already
+loaded uploads and requires explicit retry after failures. Compressed mzML/mzXML use indexed reads,
+with expanded disk caches separated by source path, size and modification time. Allow sufficient disk
+space for decompression and indexes. The limit is configured and browser-checked; a physical 10 GB
+upload and Windows/vendor-reader validation have not been performed in development.
+
+Project format 2 preserves floating-point table values, including trace concentrations, and nanosecond
+timestamps. Existing format 1 projects remain readable, but values already rounded by an older save
+cannot be recovered. Older JILFEMA versions cannot open format 2 projects. Raw MS data remain external;
+keep the sample list and data folder together when moving your analysis.
+
 ### Projects: continue later or share
 In the sidebar, **💼 Project (save / open)**:
 - **💾 Prepare the project file**, then **⬇️ Download**: one `.jilfema` file with the data, the settings of every
