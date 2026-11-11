@@ -1,0 +1,14 @@
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = false
+address = "localhost"
+maxUploadSize = 4000  # MB; LC-MS files are large
+
+[theme]
+base = "light"
+primaryColor = "#1f6f8b"
+
+[client]
+toolbarMode = "minimal"

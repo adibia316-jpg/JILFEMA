@@ -1,0 +1,128 @@
+# Builds the JILFEMA desktop installers (own window, no Python needed):
+#   Windows: JILFEMA-Setup-<version>.exe      macOS: JILFEMA-<version>-<arch>.dmg (Apple silicon and Intel)
+# Run it from the Actions tab ("Run workflow"), or push a tag such as v1.0.0 to also attach the installers to a
+# GitHub release. Only GitHub's own actions are used; the packages come from PyPI over HTTPS.
+name: Desktop installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number shown in the installer"
+        default: "1.0.0"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+          - os: macos-15        # Apple silicon (M1–M4); GitHub often has no free runner — the Intel build also runs
+                                # on Apple-silicon Macs (Rosetta 2)
+            arch: arm64
+          - os: macos-15-intel  # Intel Macs
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      JILFEMA_VERSION: ${{ github.event.inputs.version || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install packages
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade pip
+          python -m pip install --disable-pip-version-check -r requirements.txt -r desktop/requirements-desktop.txt
+      - name: Install the AI engine (pre-built llama.cpp; optional)
+        continue-on-error: true
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ] && [ "$(uname -m)" = "arm64" ]; then IDX=metal; else IDX=cpu; fi
+          python -m pip install --disable-pip-version-check --prefer-binary --only-binary=llama-cpp-python \
+            llama-cpp-python --extra-index-url "https://abetlen.github.io/llama-cpp-python/whl/$IDX"
+      - name: Run JILFEMA's tests
+        shell: bash
+        run: for t in tests/test_*.py; do python "$t" || exit 1; done
+      - name: Build the app (PyInstaller)
+        run: pyinstaller desktop/jilfema.spec --noconfirm
+      - name: Self-test of the built app (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:JILFEMA_SELFTEST_OUT = "$PWD\selftest.txt"
+          # the app has no console window: wait for it explicitly
+          $p = Start-Process -FilePath "dist\JILFEMA\JILFEMA.exe" -ArgumentList "--selftest" -Wait -PassThru
+          $msg = if (Test-Path selftest.txt) { (Get-Content selftest.txt -Raw).Trim() } else { "SELFTEST FAILED: no result file" }
+          Write-Output "::notice title=Self-test Windows::$msg (exit $($p.ExitCode))"
+          if ($p.ExitCode -ne 0 -or -not $msg.StartsWith("SELFTEST OK")) { exit 1 }
+      - name: Self-test of the built app (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          export JILFEMA_SELFTEST_OUT="$PWD/selftest.txt"
+          code=0; dist/JILFEMA.app/Contents/MacOS/JILFEMA --selftest || code=$?
+          msg=$(cat selftest.txt 2>/dev/null || echo "SELFTEST FAILED: no result file")
+          echo "::notice title=Self-test macOS ${{ matrix.arch }}::$msg (exit $code)"
+          [ "$code" = 0 ] && [[ "$msg" == "SELFTEST OK"* ]]
+      - name: Windows installer (Inno Setup)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $v = "$env:JILFEMA_VERSION".TrimStart("v")
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=$v" desktop\installer.iss
+      - name: macOS disk image
+        if: runner.os == 'macOS'
+        run: |
+          v="${JILFEMA_VERSION#v}"
+          hdiutil create -volname JILFEMA -srcfolder dist/JILFEMA.app -ov -format UDZO "dist/JILFEMA-$v-${{ matrix.arch }}.dmg"
+      - name: Checksums
+        shell: bash
+        run: |
+          cd dist
+          for f in JILFEMA-*; do
+            if command -v sha256sum >/dev/null; then sha256sum "$f"; else shasum -a 256 "$f"; fi
+          done > "SHA256-${{ runner.os }}-${{ matrix.arch }}.txt"
+          cat SHA256-*.txt
+          while read -r sum name; do
+            name="${name#\*}"  # sha256sum on Windows marks binary files with *
+            size=$(wc -c < "$name" | tr -d ' ')
+            echo "::notice title=Installer ${{ runner.os }} ${{ matrix.arch }}::$name  $size bytes  SHA-256 $sum"
+          done < "SHA256-${{ runner.os }}-${{ matrix.arch }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JILFEMA-${{ runner.os }}-${{ matrix.arch }}
+          path: |
+            dist/JILFEMA-*.exe
+            dist/JILFEMA-*.dmg
+            dist/SHA256-*.txt
+          retention-days: 30
+
+  release:
+    # also when one build could not run (e.g. no Apple-silicon runner free): publish the installers that were built
+    if: always() && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Attach the installers to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" installers/* --repo "${{ github.repository }}" \
+            --title "JILFEMA ${{ github.ref_name }}" \
+            --notes "Desktop installers (Windows, macOS Apple silicon and Intel) with SHA-256 checksums. The browser version is in the source zip."

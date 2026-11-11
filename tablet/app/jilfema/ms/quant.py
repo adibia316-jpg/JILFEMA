@@ -1,0 +1,1222 @@
+"""Targeted quantitation of many compounds in many LC-MS files (a quantitation batch).
+
+- Each file is read once: the extracted-ion chromatograms of all compounds (and their qualifier ions) are taken
+  in the same pass, kept only around the expected retention time, and the file is closed — so batches of hundreds
+  of files fit in memory. Files can be read in parallel (threads).
+- Peaks: the largest peak within the retention-time window, boundaries at the valleys or near the baseline, linear
+  baseline, area, height, S/N; boundaries can be set by hand.
+- Response: area or height, divided by the internal standard's response when one is assigned.
+- Calibration per compound: linear or quadratic, weighting none / 1/x / 1/x² / 1/y, intercept or through zero,
+  standards can be excluded; R², equation, Sy/x, LOD / LOQ, back-calculated accuracy.
+- Results: concentration of every sample × dilution factor, QC accuracy, and flags (not found, < LOD, < LOQ, above
+  the calibration range, retention-time shift, qualifier ion ratio, low internal standard).
+"""
+
+import os
+from concurrent.futures import ThreadPoolExecutor
+
+import re
+
+import numpy as np
+import pandas as pd
+
+TYPES = ["Standard", "QC", "Blank", "Sample", "Skip"]
+MODELS = ["Linear", "Quadratic", "Average response factor", "Point to point"]
+WEIGHTS = ["None", "1/x", "1/x²", "1/y", "1/y²"]
+ORIGINS = ["Include intercept", "Force through zero", "Include origin as a point"]
+MS_EXT = (".mzml", ".mzxml")
+
+METHOD_COLUMNS = ["Compound", "Formula", "Adduct", "m/z", "RT (min)", "RT window (min)", "Tolerance (ppm)",
+                  "Qualifier m/z", "Internal standard", "Is internal standard", "MS level", "Function",
+                  "Precursor m/z", "Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)", "More qualifier m/z", "Group", "Limit"]
+MRM_TOL = 0.5  # Da: unit-resolution matching of stored MRM / SIR chromatograms
+SAMPLE_COLUMNS = ["File", "Sample name", "Type", "Level", "Dilution factor", "Internal standard", "Subtract blank"]
+NO_IS = "(none)"  # in the sample list or the override table: no internal-standard correction
+
+
+# ------------------------------------------------------------------------------------------------ inputs
+def list_files(folder, vendor=True):
+    """Injections in a folder (sorted by name, i.e. usually the injection order): mzML / mzXML files and vendor raw
+    data — Waters .raw folders (read directly), Thermo .raw, Agilent .d … (converted once, then cached)."""
+    from jilfema.ms import io as msio
+    return msio.list_data(folder, vendor=vendor)
+
+
+def guess_type(name):
+    n = name.lower()
+    if any(w in n for w in ("blank", "blk", "solvent")):
+        return "Blank", ""
+    if "qc" in n:
+        return "QC", _number(n)
+    if any(w in n for w in ("std", "cal", "standard", "level", "lvl")):
+        return "Standard", _number(n)
+    return "Sample", ""
+
+
+def _number(text):
+    import re
+    m = re.findall(r"(\d+(?:[.,]\d+)?)", text.replace("_", " "))
+    return m[-1].replace(",", ".") if m else ""
+
+
+def target_mz(row):
+    """m/z of a compound: given, or from its formula and adduct."""
+    v = pd.to_numeric(pd.Series([row.get("m/z")]), errors="coerce").iloc[0]
+    if pd.notna(v) and v > 0:
+        return float(v)
+    from jilfema.ms import chem
+    f = str(row.get("Formula") or "").strip()
+    if not f:
+        raise ValueError(f"{row.get('Compound')}: give an m/z or a formula.")
+    a = str(row.get("Adduct") or "[M+H]+")
+    return float(chem.ADDUCTS[a].mz(chem.monoisotopic_mass(chem.parse_formula(f))))
+
+
+def prepare_method(method):
+    """Clean the compound table: m/z computed, defaults filled, duplicates refused."""
+    m = method.copy()
+    for c in METHOD_COLUMNS:
+        if c not in m:
+            m[c] = np.nan if c not in ("Compound", "Formula", "Adduct", "Internal standard", "Group",
+                                       "More qualifier m/z") else ""
+    m = m[m["Compound"].astype(str).str.strip().ne("") & m["Compound"].notna()].reset_index(drop=True)
+    m["Compound"] = m["Compound"].astype(str).str.strip()
+    if m["Compound"].duplicated().any():
+        raise ValueError("Compound names must be unique: " + ", ".join(m.loc[m["Compound"].duplicated(),
+                                                                                "Compound"]))
+    for col in ("Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)"):
+        m[col] = pd.to_numeric(m[col], errors="coerce")
+    m["m/z"] = [(r["Q3 (MRM)"] if pd.notna(r["Q3 (MRM)"]) else r["Q1 (MRM/SIR)"]) if pd.notna(r["Q1 (MRM/SIR)"])
+                else target_mz(r) for _, r in m.iterrows()]
+    m["RT window (min)"] = pd.to_numeric(m["RT window (min)"], errors="coerce").fillna(0.3)
+    m["Tolerance (ppm)"] = pd.to_numeric(m["Tolerance (ppm)"], errors="coerce").fillna(5.0)
+    m["RT (min)"] = pd.to_numeric(m["RT (min)"], errors="coerce")
+    m["Qualifier m/z"] = pd.to_numeric(m["Qualifier m/z"], errors="coerce")
+    m["Is internal standard"] = m["Is internal standard"].fillna(False).astype(bool)
+    m["MS level"] = pd.to_numeric(m["MS level"], errors="coerce").fillna(1).astype(int)
+    m["Function"] = pd.to_numeric(m["Function"], errors="coerce")       # empty = any function
+    m["Precursor m/z"] = pd.to_numeric(m["Precursor m/z"], errors="coerce")  # MS2: product ions of this precursor
+    m["Internal standard"] = m["Internal standard"].fillna("").astype(str).str.strip()
+    m["Group"] = m["Group"].fillna("").astype(str).str.strip()  # compound group for summed totals (e.g. PFAS-20)
+    # further confirming ions, e.g. "210.10; 174.05" (the first qualifier stays in 'Qualifier m/z')
+    m["More qualifier m/z"] = m["More qualifier m/z"].fillna("").astype(str).str.strip().replace("nan", "")
+    m["Limit"] = pd.to_numeric(m["Limit"], errors="coerce")       # limit value (EQS, MRL …) for exceedance checks
+    bad = set(m["Internal standard"]) - set(m["Compound"]) - {""}
+    if bad:
+        raise ValueError("Unknown internal standard(s): " + ", ".join(sorted(bad)))
+    return m
+
+
+# ------------------------------------------------------------------------------------------------ extraction
+def _windows(method, extra=0.5):
+    """(compound, kind, m/z, half-width Da, RT low, RT high, scan selector) for every quantifier and qualifier ion.
+    The scan selector is (MS level, function or None, precursor m/z or None)."""
+    rows = []
+    for _, r in method.iterrows():
+        if pd.notna(r.get("Q1 (MRM/SIR)", np.nan)):
+            continue  # MRM / SIR compounds come from stored chromatograms (see _transitions)
+        lo, hi = (r["RT (min)"] - r["RT window (min)"] - extra, r["RT (min)"] + r["RT window (min)"] + extra) \
+            if pd.notna(r["RT (min)"]) else (-np.inf, np.inf)
+        sel = (int(r.get("MS level", 1) if pd.notna(r.get("MS level", 1)) else 1),
+               int(r["Function"]) if pd.notna(r.get("Function", np.nan)) else None,
+               float(r["Precursor m/z"]) if pd.notna(r.get("Precursor m/z", np.nan)) else None)
+        for kind, mz in (("quant", r["m/z"]), ("qual", r["Qualifier m/z"])) + tuple(extra_qualifiers(r)):
+            if pd.notna(mz):
+                rows.append((r["Compound"], kind, float(mz), float(mz) * r["Tolerance (ppm)"] * 1e-6, lo, hi, sel))
+    return rows
+
+
+MAX_QUALIFIERS = 5  # confirming ions per compound: 'qual', 'qual2' … 'qual5'
+
+
+def extra_qualifiers(row):
+    """The further confirming ions of a compound row as (kind, m/z): ('qual2', …), ('qual3', …)."""
+    text = str(row.get("More qualifier m/z", "") or "")
+    vals = [float(v) for v in re.split(r"[;,\s]+", text) if re.fullmatch(r"\d+(\.\d*)?", v.strip())]
+    return [(f"qual{k}", v) for k, v in enumerate(vals[:MAX_QUALIFIERS - 1], start=2)]
+
+
+def qualifier_kinds(x, c):
+    """The confirming-ion traces present for compound c in one file's traces."""
+    return [k for k in ["qual"] + [f"qual{i}" for i in range(2, MAX_QUALIFIERS + 1)] if (c, k) in x]
+
+
+def _matches(sel, level, function, scan):
+    lv, fn, prec = sel
+    if level != lv or (fn is not None and function != fn):
+        return False
+    if prec is not None:
+        from jilfema.ms.io import selects_precursor
+        return selects_precursor(scan, prec)
+    return True
+
+
+def _scans(source, levels=(1,)):
+    """Scans (Spectrum objects) of a Run or of an mzML/mzXML file at the given MS levels, read one at a time."""
+    if not isinstance(source, str):
+        for sp in source.spectra:
+            if sp.ms_level in levels:
+                yield sp
+        return
+    from jilfema.ms import io as msio
+    kind = os.path.splitext(source)[1].lower()
+    conv = msio._from_mzml if kind == ".mzml" else msio._from_mzxml
+    with msio._open_reader(source, kind) as reader:
+        for rec in reader:
+            if kind == ".mzml" and not msio.is_ms_record(rec):
+                continue
+            if int(rec.get("ms level", rec.get("msLevel", 1)) or 1) not in levels:
+                continue
+            yield conv(rec)
+
+
+def _match_chromatogram(chroms, q1, q3=np.nan, tol=MRM_TOL):
+    """The stored MRM (q1 → q3) or SIR/SIM (q1) chromatogram closest to the given masses, or None."""
+    best, dist = None, np.inf
+    for c in chroms:
+        if not np.isfinite(getattr(c, "q1", np.nan)) or abs(c.q1 - q1) > tol:
+            continue
+        if np.isfinite(q3):
+            if not getattr(c, "is_transition", False) or not np.isfinite(c.q3) or abs(c.q3 - q3) > tol:
+                continue
+            d = abs(c.q1 - q1) + abs(c.q3 - q3)
+        else:
+            if not getattr(c, "is_sim", False):
+                continue
+            d = abs(c.q1 - q1)
+        if d < dist:
+            best, dist = c, d
+    return best
+
+
+def _transitions(source, method, extra=0.5):
+    """Traces of the MRM / SIR compounds from the chromatograms stored in the file."""
+    rows = method[method["Q1 (MRM/SIR)"].notna()] if "Q1 (MRM/SIR)" in method else method.head(0)
+    if rows.empty:
+        return {}
+    if isinstance(source, str):
+        from jilfema.ms import io as msio
+        chroms = msio.read_chromatograms(source)
+    else:
+        chroms = list(getattr(source, "chromatograms", []) or [])
+    out = {}
+    for _, r in rows.iterrows():
+        lo, hi = (r["RT (min)"] - r["RT window (min)"] - extra, r["RT (min)"] + r["RT window (min)"] + extra) \
+            if pd.notna(r["RT (min)"]) else (-np.inf, np.inf)
+        for kind, q3 in (("quant", r["Q3 (MRM)"]), ("qual", r["Qualifier Q3 (MRM)"])):
+            if kind == "qual" and pd.isna(q3):
+                continue
+            c = _match_chromatogram(chroms, float(r["Q1 (MRM/SIR)"]), float(q3) if pd.notna(q3) else np.nan)
+            if c is None:
+                out[(r["Compound"], kind)] = (np.array([]), np.array([]))
+                continue
+            t, y = np.asarray(c[2], float), np.asarray(c[3], float)
+            keep = (t >= lo) & (t <= hi)
+            out[(r["Compound"], kind)] = (t[keep], y[keep])
+    return out
+
+
+def extract(source, method, extra=0.5):
+    """All XICs of one file in one pass: {(compound, 'quant'|'qual'): (rt, intensity)}, each from the scans its
+    compound uses (MS level, function, precursor) and kept only within its retention-time window ± `extra` min.
+    MRM / SIR compounds (with a Q1) are taken from the chromatograms stored in the file."""
+    if isinstance(source, str):
+        from jilfema.ms import io as msio
+        if msio.vendor_kind(source) or source.lower().endswith(".gz"):
+            source = msio.read_any(source, lazy=False)  # vendor data: read (or convert) once, then as a Run
+    mrm = _transitions(source, method, extra)
+    wins = _windows(method, extra)
+    if not wins:
+        return mrm
+    selectors = list(dict.fromkeys(w[6] for w in wins))
+    groups = {sel: [k for k, w in enumerate(wins) if w[6] == sel] for sel in selectors}
+    lows = np.array([w[2] - w[3] for w in wins])
+    highs = np.array([w[2] + w[3] for w in wins])
+    # data per (selector, actual function): selectors without a function use the main survey function of the file
+    # (several MS1 functions, e.g. MSᴱ low/high energy, are not mixed), chosen after reading
+    data = {}
+    counts = {}
+    levels = tuple(sorted({sel[0] for sel in selectors}))
+    for sp in _scans(source, levels):
+        hit = [sel for sel in selectors if _matches(sel, sp.ms_level, sp.function, sp)]
+        if not hit:
+            continue
+        counts[(sp.ms_level, sp.function)] = counts.get((sp.ms_level, sp.function), 0) + 1
+        mz, it = sp.mz, sp.intensity
+        if len(mz) and np.any(np.diff(mz) < 0):
+            o = np.argsort(mz)
+            mz, it = mz[o], it[o]
+        cs = np.concatenate([[0.0], np.cumsum(it, dtype=float)])
+        cm = np.concatenate([[0.0], np.cumsum(np.asarray(mz, float) * it, dtype=float)])
+        for sel in hit:
+            idx = groups[sel]
+            if len(mz):
+                hi_i, lo_i = np.searchsorted(mz, highs[idx], "right"), np.searchsorted(mz, lows[idx], "left")
+                v = cs[hi_i] - cs[lo_i]
+                with np.errstate(invalid="ignore", divide="ignore"):
+                    wm = np.where(v > 0, (cm[hi_i] - cm[lo_i]) / v, np.nan)  # intensity-weighted m/z in window
+            else:
+                v, wm = np.zeros(len(idx)), np.full(len(idx), np.nan)
+            key = (sel, sp.function if sel[1] is None and sel[2] is None else None)
+            d = data.setdefault(key, ([], [], []))
+            d[0].append(sp.rt)
+            d[1].append(np.asarray(v, np.float32))
+            d[2].append(np.asarray(wm, np.float64))
+    out = {}
+    for sel, idx in groups.items():
+        if sel[1] is None and sel[2] is None:
+            fns = {fn: n for (lv, fn), n in counts.items() if lv == sel[0]}
+            top = max(fns.values()) if fns else 0
+            main = min((fn for fn, n in fns.items() if n >= 0.5 * top), default=None)
+            rows = data.get((sel, main), ([], [], []))
+        else:
+            rows = data.get((sel, None), ([], [], []))
+        rts = np.asarray(rows[0], float)
+        M = np.vstack(rows[1]) if rows[1] else np.zeros((0, len(idx)), np.float32)
+        W = np.vstack(rows[2]) if rows[2] else np.zeros((0, len(idx)))
+        o = np.argsort(rts, kind="stable")
+        rts, M, W = rts[o], M[o], W[o]
+        for j, k in enumerate(idx):
+            cmp_, kind, _mz, _h, lo, hi, _s = wins[k]
+            keep = (rts >= lo) & (rts <= hi)
+            out[(cmp_, kind)] = (rts[keep], M[keep, j].astype(float))
+            if kind == "quant":  # measured m/z of every scan, for the mass accuracy of the peak
+                out[(cmp_, "mz")] = (rts[keep], W[keep, j])
+    out.update(mrm)
+    return out
+
+
+def _extract_path(args):
+    path, method, extra = args
+    try:
+        return extract(path, method, extra), None
+    except Exception as e:  # noqa: BLE001
+        return None, str(e)
+
+
+def can_use_processes():
+    """Separate worker processes (real parallel reading) everywhere except the browser and the frozen desktop app."""
+    import sys
+    return not getattr(sys, "frozen", False) and sys.platform != "emscripten"
+
+
+def default_workers():
+    return max(1, min(8, (os.cpu_count() or 2) - 1)) if can_use_processes() else 1
+
+
+def extract_many(sources, method, workers=1, progress=None, extra=0.5):
+    """extract() for many files: {file name: xics}. Sources are paths or {name: Run}. Errors are kept per file.
+    Files on disk are read by `workers` separate processes (file parsing is CPU-bound); in-memory runs and the
+    browser/desktop builds are processed one by one."""
+    items = list(sources.items()) if isinstance(sources, dict) else [(os.path.basename(p), p) for p in sources]
+    out, errors = {}, {}
+    done = [0]
+
+    def one(item):
+        name, src = item
+        try:
+            return name, extract(src, method, extra), None
+        except Exception as e:  # noqa: BLE001 - a damaged file must not stop the batch
+            return name, None, str(e)
+
+    def collect(res):
+        name, x, err = res
+        if err:
+            errors[name] = err
+        else:
+            out[name] = x
+        done[0] += 1
+        if progress:
+            progress(done[0] / len(items), name)
+
+    on_disk = all(isinstance(src, str) for _, src in items)
+    if workers > 1 and len(items) > 1 and on_disk and can_use_processes():
+        import multiprocessing as mp
+        from concurrent.futures import ProcessPoolExecutor
+        ctx = mp.get_context("spawn" if os.name == "nt" else "fork" if hasattr(os, "fork") else "spawn")
+        with ProcessPoolExecutor(max_workers=workers, mp_context=ctx) as ex:
+            for (name, _), (x, err) in zip(items, ex.map(_extract_path, [(src, method, extra) for _, src in items],
+                                                         chunksize=1)):
+                collect((name, x, err))
+    elif workers > 1 and len(items) > 1:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for res in ex.map(one, items):
+                collect(res)
+    else:
+        for it in items:
+            collect(one(it))
+    return out, errors
+
+
+# ------------------------------------------------------------------------------------------------ peaks
+def _smooth(y, w=5):
+    if len(y) < w or w < 2:
+        return y.astype(float)
+    k = np.ones(w) / w
+    return np.convolve(np.pad(y.astype(float), w // 2, mode="edge"), k, mode="valid")[:len(y)]
+
+
+def _bounds(ys, apex, h, rise=0.08, floor=0.005):
+    """Walk down from the apex on both sides until the trace is near the baseline (< floor·h) or rises again by more
+    than rise·h above the lowest point reached (a valley before another peak); noise wiggles are ignored."""
+    def walk(step):
+        i = best = apex
+        low = ys[apex]
+        while 0 <= i + step < len(ys):
+            i += step
+            if ys[i] < low:
+                low, best = ys[i], i
+            nxt = ys[i + step] if 0 <= i + step < len(ys) else ys[i]
+            if low <= floor * h or (ys[i] > low + rise * h and nxt > low + rise * h):  # a real rise, not one point
+                break
+        return best
+    return walk(-1), walk(1)
+
+
+BASELINES = ["Linear between the boundaries", "Horizontal at the lower boundary", "None (drop lines to zero)"]
+PEAK_MODELS = ["Sum of the points (trapezoid)", "Gaussian fit", "Tailing peak fit (EMG)"]
+PEAK_PICKS = ["Largest in the window", "Closest to the expected RT"]
+
+
+def gaussian(t, h, mu, sigma):
+    return h * np.exp(-0.5 * ((t - mu) / sigma) ** 2)
+
+
+def emg(t, area, mu, sigma, tau):
+    """Exponentially modified Gaussian (tailing peak) with total area `area` (per minute)."""
+    from scipy.special import log_ndtr  # log-space form: no overflow far from the peak
+    u = (np.asarray(t, float) - mu)
+    return np.exp(np.log(area / tau) + sigma ** 2 / (2 * tau ** 2) - u / tau + log_ndtr(u / sigma - sigma / tau))
+
+
+def _fit_model(t, net, model):
+    """Fit a peak shape to the baseline-corrected points; returns (area in intensity × s, fitted curve, R²)."""
+    from scipy.optimize import curve_fit
+    if len(t) < 5 or net.max() <= 0:
+        return None
+    h0, mu0 = float(net.max()), float(t[int(np.argmax(net))])
+    w = float(np.sum(net) * np.mean(np.diff(t)) / (h0 * np.sqrt(2 * np.pi))) or (t[-1] - t[0]) / 6
+    try:
+        if model.startswith("Gaussian"):
+            p, _ = curve_fit(gaussian, t, net, p0=[h0, mu0, w], bounds=([0, t[0], 1e-4], [h0 * 3, t[-1], t[-1] - t[0]]),
+                             maxfev=4000)
+            fit = gaussian(t, *p)
+            area = p[0] * p[2] * np.sqrt(2 * np.pi) * 60
+        else:
+            a0 = h0 * w * np.sqrt(2 * np.pi)
+            p, _ = curve_fit(emg, t, net, p0=[a0, mu0, w * 0.8, w * 0.5],
+                             bounds=([0, t[0] - (t[-1] - t[0]), 1e-4, 1e-4], [a0 * 5, t[-1], t[-1] - t[0],
+                                                                               3 * (t[-1] - t[0])]), maxfev=6000)
+            fit = emg(t, *p)
+            area = p[0] * 60
+    except (RuntimeError, ValueError):
+        return None
+    ss = np.sum((net - net.mean()) ** 2)
+    r2 = 1 - np.sum((net - fit) ** 2) / ss if ss > 0 else np.nan
+    return float(area), fit, float(r2)
+
+
+def _local_maxima(ys, cand, frac=0.1):
+    top = ys[cand].max()
+    out = []
+    for i in cand:
+        if 0 < i < len(ys) - 1 and ys[i] >= ys[i - 1] and ys[i] > ys[i + 1] and ys[i] >= frac * top:
+            out.append(i)
+    return out or [int(cand[np.argmax(ys[cand])])]
+
+
+def integrate(rt, y, rt_expected=np.nan, window=0.3, start=None, end=None, smooth=5,
+              baseline=BASELINES[0], model=PEAK_MODELS[0], pick=PEAK_PICKS[0]):
+    """Peak in a trace: apex inside rt_expected ± window (the largest, or the one closest to the expected RT),
+    boundaries at the valleys or near the baseline (or given), a baseline (linear, horizontal or none), and the
+    area as the sum of the points or from a fitted Gaussian / tailing (EMG) shape. Returns a dict with Found, RT,
+    Area (intensity × s), Height, S/N, Start, End, Points, Peaks in window and Fit R²."""
+    nan = {"Found": False, "RT": np.nan, "Area": 0.0, "Height": 0.0, "S/N": 0.0, "Start": np.nan, "End": np.nan,
+           "Points": 0, "Peaks in window": 0, "Fit R²": np.nan}
+    if len(rt) < 3 or not np.any(y > 0):
+        return nan
+    ys = _smooth(y, smooth)
+    n_peaks = 1
+    if start is not None and end is not None and end > start:
+        i0, i1 = int(np.searchsorted(rt, start)), int(np.searchsorted(rt, end, "right") - 1)
+        if i1 - i0 < 1:
+            return nan
+        apex = i0 + int(np.argmax(ys[i0:i1 + 1]))
+    else:
+        inside = np.ones(len(rt), bool) if not np.isfinite(rt_expected) else np.abs(rt - rt_expected) <= window
+        if inside.sum() < 2:
+            return nan
+        cand = np.nonzero(inside)[0]
+        maxima = _local_maxima(ys, cand)
+        n_peaks = len(maxima)
+        if pick == PEAK_PICKS[1] and np.isfinite(rt_expected):
+            apex = int(min(maxima, key=lambda i: abs(rt[i] - rt_expected)))
+        else:
+            apex = int(cand[np.argmax(ys[cand])])
+        h = ys[apex]
+        if h <= 0:
+            return nan
+        i0, i1 = _bounds(ys, apex, h)
+    seg_t, seg_y = rt[i0:i1 + 1], y[i0:i1 + 1].astype(float)
+    if baseline == BASELINES[1]:
+        base = np.full(len(seg_t), min(seg_y[0], seg_y[-1]))
+    elif baseline == BASELINES[2]:
+        base = np.zeros(len(seg_t))
+    else:
+        base = np.interp(seg_t, [seg_t[0], seg_t[-1]], [seg_y[0], seg_y[-1]])
+    net = np.clip(seg_y - base, 0, None)
+    area = float(np.sum((net[1:] + net[:-1]) / 2 * np.diff(seg_t)) * 60.0)
+    r2 = np.nan
+    if model != PEAK_MODELS[0]:
+        f = _fit_model(seg_t, net, model)
+        if f is not None and np.isfinite(f[2]) and f[2] > 0.8:  # poor fits keep the summed area
+            area, _, r2 = f
+        elif f is not None:
+            r2 = f[2]
+    height = float(net.max()) if len(net) else 0.0
+    from jilfema.ms import chromqc
+    sbase = np.interp(seg_t, [seg_t[0], seg_t[-1]], [ys[i0], ys[i1]]) if baseline == BASELINES[0] else base
+    shp = chromqc.shape(seg_t, np.clip(ys[i0:i1 + 1] - sbase, 0, None), apex - i0)
+    shp["Resolution"] = chromqc.resolution(rt, ys, apex, maxima) if start is None and n_peaks > 1 else np.nan
+    outside = np.r_[y[:i0], y[i1 + 1:]].astype(float)
+    if len(outside) >= 5:
+        noise = 1.4826 * np.median(np.abs(outside - np.median(outside)))
+        noise = noise if noise > 0 else (np.std(outside) or 1.0)
+    else:
+        noise = max(float(min(seg_y[0], seg_y[-1])) * 0.1, 1.0)
+    return {"Found": area > 0 and height > 0, "RT": float(rt[apex]), "Area": area, "Height": height,
+            "S/N": float(height / noise) if noise > 0 else np.inf, "Start": float(rt[i0]), "End": float(rt[i1]),
+            "Points": int(i1 - i0 + 1), "Peaks in window": n_peaks, "Fit R²": r2, **shp}
+
+
+def peaks(xics, method, samples=None, overrides=None, smooth=5, min_sn=3.0, baseline=BASELINES[0],
+          model=PEAK_MODELS[0], pick=PEAK_PICKS[0]):
+    """Peak table for every file × compound (and the qualifier area). overrides: {(file, compound): (start, end)}."""
+    opts = dict(baseline=baseline, model=model, pick=pick)
+    overrides = overrides or {}
+    files = list(samples["File"]) if samples is not None else list(xics)
+    rows = []
+    for f in files:
+        x = xics.get(f)
+        if x is None:
+            continue
+        for _, r in method.iterrows():
+            c = r["Compound"]
+            rt, y = x.get((c, "quant"), (np.array([]), np.array([])))
+            se = overrides.get((f, c))
+            p = integrate(rt, y, r["RT (min)"], r["RT window (min)"], *(se or (None, None)), smooth=smooth, **opts)
+            row = {"File": f, "Compound": c, **p, "Manual": se is not None}
+            if (c, "mz") in x:
+                from jilfema.ms import massacc
+                mrt, mzs = x[(c, "mz")]
+                row.update(massacc.peak_mass(rt, y, mzs if len(mzs) == len(rt) else np.interp(rt, mrt, mzs),
+                                             p["Start"], p["End"], float(r["m/z"]) if pd.notna(r["m/z"]) else np.nan))
+            if (c, "qual") in x:
+                qrt, qy = x[(c, "qual")]
+                q = integrate(qrt, qy, p["RT"] if p["Found"] else r["RT (min)"], 0.05 if p["Found"] else
+                              r["RT (min)"], p["Start"] if p["Found"] else None, p["End"] if p["Found"] else None,
+                              smooth=smooth, baseline=baseline)
+                row["Qualifier area"] = q["Area"]
+                row["Ion ratio"] = q["Area"] / p["Area"] if p["Area"] > 0 else np.nan
+                for kk in qualifier_kinds(x, c)[1:]:  # further confirming ions, same boundaries
+                    qr2, qy2 = x[(c, kk)]
+                    q2 = integrate(qr2, qy2, p["RT"] if p["Found"] else r["RT (min)"], 0.05,
+                                   p["Start"] if p["Found"] else None, p["End"] if p["Found"] else None,
+                                   smooth=smooth, baseline=baseline)
+                    row[f"Ion ratio {kk[4:]}"] = q2["Area"] / p["Area"] if p["Area"] > 0 else np.nan
+                if p["Found"]:
+                    from jilfema.ms import chromqc
+                    row["Purity (qualifier r)"] = chromqc.purity_r(rt, y, qrt, qy, p["Start"], p["End"])
+            if p["Found"] and p["S/N"] < min_sn:
+                row["Found"] = False
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+# ------------------------------------------------------------------------------------------------ calibration
+def _weights(x, y, weight):
+    if weight == "1/x":
+        return 1 / np.where(x > 0, x, np.nan)
+    if weight == "1/x²":
+        return 1 / np.where(x > 0, x, np.nan) ** 2
+    if weight == "1/y":
+        return 1 / np.where(y > 0, y, np.nan)
+    if weight == "1/y²":
+        return 1 / np.where(y > 0, y, np.nan) ** 2
+    return np.ones_like(x)
+
+
+def fit_curve(x, y, model="Linear", weight="None", origin="Include intercept"):
+    """Weighted least-squares calibration. Returns a dict with coefficients (a + b·x [+ c·x²]), R², Sy/x, LOD/LOQ
+    (linear: 3.3 and 10 × Sy/x / slope) and the equation text. Returns None for insufficient usable standards
+    or an ambiguous inverse over the calibration range."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    if origin.startswith("Include origin"):  # (0, 0) as an extra standard (Xcalibur 'Include')
+        x, y = np.r_[x, 0.0], np.r_[y, 0.0]
+    okx = np.isfinite(x) & np.isfinite(y)
+    n_lev = len(np.unique(x[okx & (x > 0)]))
+    if n_lev == 1:  # one calibration level: single-point calibration through the origin (response factor)
+        out = _fit_avg_rf(x, y, min_levels=1)
+        if out:
+            out["Equation"] = out["Equation"].replace("mean RF", "single-point RF")
+            out["Model"] = "Single point (through origin)"
+        return out
+    if model == "Average response factor":
+        return _fit_avg_rf(x, y)
+    if model == "Point to point":
+        return _fit_p2p(x, y)
+    if model == "Quadratic" and n_lev < 3:
+        model = "Linear"  # a parabola needs three levels
+    w = _weights(x, y, weight)
+    if origin.startswith("Include origin"):
+        w = np.where(np.isfinite(w), w, np.nanmax(w[np.isfinite(w)]) if np.isfinite(w).any() else 1.0)
+    ok = np.isfinite(x) & np.isfinite(y) & np.isfinite(w)
+    x, y, w = x[ok], y[ok], w[ok]
+    deg = 2 if model == "Quadratic" else 1
+    through0 = origin.startswith("Force")
+    need = deg + (0 if through0 else 1)  # unknowns: 2 points define a line, 1 a line through zero
+    if len(np.unique(x)) < need or len(x) < need:
+        return None
+    cols = [x ** k for k in range(0 if not through0 else 1, deg + 1)]
+    X = np.column_stack(cols)
+    sw = np.sqrt(w)
+    beta, *_ = np.linalg.lstsq(X * sw[:, None], y * sw, rcond=None)
+    a = 0.0 if through0 else float(beta[0])
+    rest = beta[1:] if not through0 else beta
+    b = float(rest[0])
+    c = float(rest[1]) if deg == 2 else 0.0
+    pred = a + b * x + c * x ** 2
+    res = y - pred
+    ybar = np.sum(w * y) / np.sum(w)
+    sst = np.sum(w * (y - ybar) ** 2) if not through0 else np.sum(w * y ** 2)
+    r2 = float(1 - np.sum(w * res ** 2) / sst) if sst > 0 else np.nan
+    dof = len(x) - X.shape[1]
+    syx = float(np.sqrt(np.sum(res ** 2) / dof)) if dof > 0 else np.nan
+    coef = {"a": a, "b": b, "c": c}
+    eq = "y = " + (f"{c:.4g}·x² + " if deg == 2 else "") + f"{b:.4g}·x" + ("" if through0 else
+                                                                          f" {'+' if a >= 0 else '−'} {abs(a):.4g}")
+    if deg == 2:
+        edge_slopes = b + 2*c*np.array([x.min(), x.max()])
+        if edge_slopes.min() < 0 < edge_slopes.max():
+            return None  # Two concentrations can explain one response inside this calibration range.
+    out = {**coef, "R²": r2, "Sy/x": syx, "n": int(len(x)), "Equation": eq, "Model": model, "Weighting": weight,
+           "Origin": origin, "Min std": float(x.min()), "Max std": float(x.max())}
+    # LOD/LOQ from the residual SD expected at the lowest standard: with weighting, the weighted residual SD
+    # scaled to that level (variance ∝ 1/w); unweighted, Sy/x
+    sw_res = float(np.sqrt(np.sum(w * res ** 2) / dof)) if dof > 0 else np.nan
+    w_low = float(w[np.argmin(x)])
+    sd_low = sw_res / np.sqrt(w_low) if weight != "None" and w_low > 0 else syx
+    out["SD at lowest standard"] = sd_low
+    slope0 = b + 2 * c * x.min()
+    out["LOD"] = 3.3 * sd_low / slope0 if slope0 > 0 and np.isfinite(sd_low) else np.nan
+    out["LOQ"] = 10 * sd_low / slope0 if slope0 > 0 and np.isfinite(sd_low) else np.nan
+    return out
+
+
+def _fit_avg_rf(x, y, min_levels=2):
+    """Average response factor (US EPA 8000D): RF = response / concentration of every standard, y = mean RF · x;
+    acceptable when the RSD of the RFs is ≤ 20 %."""
+    ok = np.isfinite(x) & np.isfinite(y) & (x > 0)
+    x, y = x[ok], y[ok]
+    if len(np.unique(x)) < min_levels or not len(x):
+        return None
+    rf = y / x
+    b = float(rf.mean())
+    rsd = float(100 * rf.std(ddof=1) / b) if len(rf) > 1 and b else np.nan
+    res = y - b * x
+    sst = np.sum(y ** 2)
+    syx = float(np.sqrt(np.sum(res ** 2) / (len(x)-1))) if len(x)>1 else np.nan
+    sd_low = float(np.std(y[x == x.min()] - b * x.min(), ddof=1)) if (x == x.min()).sum() > 1 else syx
+    return {"a": 0.0, "b": b, "c": 0.0, "R²": float(1 - np.sum(res ** 2) / sst) if sst > 0 else np.nan,
+            "Sy/x": syx, "n": int(len(x)), "Equation": f"y = {b:.4g}·x (mean RF; RSD {rsd:.1f} %)",
+            "Model": "Average response factor", "Weighting": "None", "Origin": "Force through zero",
+            "Min std": float(x.min()), "Max std": float(x.max()), "RF RSD %": rsd, "SD at lowest standard": sd_low,
+            "LOD": 3.3 * sd_low / b if b > 0 else np.nan, "LOQ": 10 * sd_low / b if b > 0 else np.nan}
+
+
+def _fit_p2p(x, y):
+    """Point to point: straight lines between the mean responses of consecutive levels (no regression)."""
+    ok = np.isfinite(x) & np.isfinite(y)
+    x, y = x[ok], y[ok]
+    lv = np.unique(x)
+    if len(lv) < 2:
+        return None
+    my = np.array([y[x == v].mean() for v in lv])
+    delta = np.diff(my)
+    if not (np.all(delta > 0) or np.all(delta < 0)):
+        return None  # Do not alter measured standards to manufacture an invertible curve.
+    b = float((my[-1] - my[0]) / (lv[-1] - lv[0]))
+    return {"a": float(my[0] - b * lv[0]), "b": b, "c": 0.0, "R²": np.nan, "Sy/x": np.nan, "n": int(len(x)),
+            "Equation": f"point to point ({len(lv)} levels)", "Model": "Point to point", "Weighting": "None",
+            "Origin": "", "Min std": float(lv.min()), "Max std": float(lv.max()), "pts": (lv.tolist(), my.tolist()),
+            "SD at lowest standard": np.nan, "LOD": np.nan, "LOQ": np.nan}
+
+
+def curve_y(fit, xs):
+    """Response of a fitted curve at concentrations xs (for drawing)."""
+    xs = np.asarray(xs, float)
+    if fit.get("pts"):
+        lx, ly = fit["pts"]
+        return np.interp(xs, lx, ly, left=np.nan, right=np.nan)
+    return fit["a"] + fit["b"] * xs + fit["c"] * xs ** 2
+
+
+def inverse(fit, y):
+    """Concentration from a response with a fitted curve (quadratic: the monotonic branch of the calibration range; point to
+    point: interpolation between the levels, extrapolated from the end segments)."""
+    y = np.asarray(y, float)
+    if fit.get("pts"):
+        lx, ly = (np.asarray(v, float) for v in fit["pts"])
+        if np.all(np.diff(ly) < 0):
+            ly, lx = ly[::-1], lx[::-1]
+        if not np.all(np.diff(ly) > 0):
+            return np.full_like(y, np.nan)
+        out = np.interp(y, ly, lx)
+        lo, hi = y < ly[0], y > ly[-1]
+        s0 = (lx[1] - lx[0]) / (ly[1] - ly[0])
+        s1 = (lx[-1] - lx[-2]) / (ly[-1] - ly[-2])
+        out = np.where(lo, lx[0] + (y - ly[0]) * s0, out)
+        return np.where(hi, lx[-1] + (y - ly[-1]) * s1, out)
+    a, b, c = fit["a"], fit["b"], fit["c"]
+    if c == 0:
+        return (y - a) / b if b != 0 else np.full_like(y, np.nan)
+    # Stable quadratic roots avoid cancellation when curvature is very small.
+    disc = b*b - 4*c*(a-y)
+    roundoff=8*np.finfo(float).eps*(b*b+np.abs(4*c*(a-y)))
+    disc=np.where((disc<0)&(disc>=-roundoff),0.,disc)
+    mid = (fit.get("Min std", 0.) + fit.get("Max std", 0.))/2
+    branch = b + 2*c*mid
+    if branch == 0:
+        return np.full_like(y, np.nan)
+    lo, hi = fit.get("Min std"), fit.get("Max std")
+    if lo is not None and hi is not None and min(b+2*c*lo,b+2*c*hi) < 0 < max(b+2*c*lo,b+2*c*hi):
+        return np.full_like(y,np.nan)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        q = -.5*(b + np.copysign(np.sqrt(disc),b))
+        r1 = q/c
+        r2 = np.divide(a-y,q,out=np.zeros_like(y),where=q!=0)
+        result = np.where((b+2*c*r1)*branch >= 0,r1,r2)
+    return np.where(disc >= 0,result,np.nan)
+
+
+def standard_levels(samples, method, levels=None):
+    """Nominal concentration of every standard and QC for every compound: from a level table (rows = compounds,
+    columns = level names) or, without one, from the Level column read as a number (same for all compounds)."""
+    rows = []
+    for _, s in samples.iterrows():
+        if s["Type"] not in ("Standard", "QC"):
+            continue
+        lv = str(s.get("Level", "")).strip()
+        for c in method["Compound"]:
+            v = np.nan
+            if levels is not None and lv in levels.columns and c in levels.index:
+                v = pd.to_numeric(pd.Series([levels.at[c, lv]]), errors="coerce").iloc[0]
+            elif lv:
+                v = pd.to_numeric(pd.Series([lv.replace(",", ".")]), errors="coerce").iloc[0]
+            rows.append({"File": s["File"], "Compound": c, "Nominal": v})
+    return pd.DataFrame(rows, columns=["File", "Compound", "Nominal"])
+
+
+def resolve_is(d, method, samples=None, overrides=None):
+    """Internal standard used for every row (file × compound): the override table {(file, compound): IS} first,
+    then the sample list's 'Internal standard' column (for every analyte of that injection), then the compound
+    list. NO_IS or '' means no correction."""
+    overrides = overrides or {}
+    default = method.set_index("Compound")["Internal standard"].to_dict()
+    is_names = set(method.loc[method["Is internal standard"], "Compound"])
+    per_sample = {}
+    if samples is not None and "Internal standard" in samples:
+        per_sample = {f: str(v).strip() for f, v in zip(samples["File"], samples["Internal standard"])
+                      if pd.notna(v) and str(v).strip() not in ("", "nan")}
+    out = []
+    for f, c in zip(d["File"], d["Compound"]):
+        if c in is_names:
+            out.append("")
+            continue
+        k = overrides.get((f, c))
+        if k is None:
+            k = per_sample.get(f, default.get(c, ""))
+        out.append("" if k in (NO_IS, None) else str(k))
+    return out
+
+
+def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", origin="Include intercept",
+             response="Area", excluded=None, per_compound=None, rt_tol=0.1, ion_ratio_tol=30.0, is_min=50.0,
+             is_overrides=None, blank=None):
+    """Calibration of every compound and the concentration of every injection.
+    blank: blank subtraction — {"on": bool, "compounds": set or None (= all), "skip_files": set of injections not
+    corrected, "types": ("Sample",) or ("Sample", "QC")}; the mean calculated amount of the blank injections (not
+    found = 0) is subtracted before the dilution factor (the value before is kept in 'Before blank').
+    excluded: set of (file, compound) standards left out; per_compound: {compound: (model, weight, origin)};
+    is_overrides: {(file, compound): internal standard or NO_IS}. When injections of a compound use different
+    internal standards, a calibration is made for each (the standards ratioed to that internal standard).
+    Returns (calibration table, results table, fits {compound: fit with its main internal standard})."""
+    excluded = excluded or set()
+    per_compound = per_compound or {}
+    cols = [c for c in ["File", "Sample name", "Type", "Level", "Dilution factor"] if c in samples]
+    d = pk.merge(samples[cols], on="File", how="left")
+    d = d[d["Type"] != "Skip"].copy()
+    d["Raw response"] = np.where(d["Found"], d[response], 0.0)
+    known = set(method["Compound"])
+    d["IS used"] = resolve_is(d, method, samples, is_overrides)
+    bad = set(d["IS used"]) - known - {""}
+    if bad:
+        raise ValueError("Unknown internal standard(s): " + ", ".join(sorted(bad)))
+    is_resp = d.set_index(["File", "Compound"])["Raw response"].to_dict()
+    d["IS response"] = [is_resp.get((f, k), np.nan) if k else np.nan for f, k in zip(d["File"], d["IS used"])]
+    d["Response"] = np.where(d["IS used"].ne(""), d["Raw response"] / d["IS response"].replace(0, np.nan),
+                             d["Raw response"])
+    nom = standard_levels(samples, method, levels)
+    d = d.merge(nom, on=["File", "Compound"], how="left")
+    cal_rows, fits = [], {}
+    is_names = set(method.loc[method["Is internal standard"], "Compound"])
+    ref_rt = method.set_index("Compound")["RT (min)"].to_dict()
+    default_is = method.set_index("Compound")["Internal standard"].to_dict()
+    for c, g in d.groupby("Compound", sort=False):
+        mdl, wt, org = per_compound.get(c, (model, weight, origin))
+        if c in is_names:
+            cal_rows.append({"Compound": c, "Role": "Internal standard",
+                             "n": int(((g["Type"] == "Standard") & g["Found"]).sum())})
+            continue
+        std_all = g[(g["Type"] == "Standard") & g["Nominal"].notna() & g["Found"]
+                    & ~g["File"].map(lambda f: (f, c) in excluded)]
+        found_std = g[(g["Type"] == "Standard") & g["Found"]]
+        rt_ref = float(found_std["RT"].median()) if len(found_std) else ref_rt.get(c, np.nan)
+        ratio_ref = float(found_std["Ion ratio"].median()) if "Ion ratio" in g and found_std["Ion ratio"].notna().any() \
+            else np.nan
+        used = list(dict.fromkeys(g["IS used"]))
+        main = default_is.get(c, "") if default_is.get(c, "") in used else (used[0] if used else "")
+        for k in sorted(used, key=lambda v: v != main):
+            # standards ratioed to IS k (whatever IS the standards themselves were set to use)
+            resp = std_all["Raw response"] / (std_all["File"].map(lambda f: is_resp.get((f, k), np.nan))
+                                              .replace(0, np.nan) if k else 1.0)
+            fit = fit_curve(std_all["Nominal"], resp, mdl, wt, org)
+            if k == main:
+                fits[c] = fit
+            fits[(c, k)] = fit
+            role = "Analyte" if k == main else "Analyte (other internal standard)"
+            if fit is None:
+                cal_rows.append({"Compound": c, "Role": role, "n": len(std_all), "Internal standard": k,
+                                 "Note": "No invertible curve: check usable standards, response monotonicity and model requirements."})
+                continue
+            cal_rows.append({"Compound": c, "Role": role, "n": fit["n"], "Equation": fit["Equation"],
+                             "R²": fit["R²"], "Slope": fit["b"], "Intercept": fit["a"], "Quadratic term": fit["c"],
+                             "Sy/x": fit["Sy/x"], "LOD": fit["LOD"], "LOQ": fit["LOQ"],
+                             "Range": f"{fit['Min std']:g}–{fit['Max std']:g}", "Model": mdl, "Weighting": wt,
+                             "Origin": org, "Mean RT": rt_ref, "Ion ratio (standards)": ratio_ref,
+                             "Internal standard": k or NO_IS})
+            rows = g[g["IS used"] == k]
+            conc = inverse(fit, rows["Response"].to_numpy())
+            d.loc[rows.index, "Calculated"] = np.where(rows["Found"], conc, np.nan)
+            d.loc[rows.index, "LOD"] = fit["LOD"]
+            d.loc[rows.index, "LOQ"] = fit["LOQ"]
+            d.loc[rows.index, "Max std"] = fit["Max std"]
+        d.loc[g.index, "Mean RT"] = rt_ref
+        d.loc[g.index, "Ion ratio ref"] = ratio_ref
+        for k in range(2, MAX_QUALIFIERS + 1):
+            col = f"Ion ratio {k}"
+            if col in g and found_std[col].notna().any():
+                d.loc[g.index, col + " ref"] = float(found_std[col].median())
+    if "Calculated" not in d:
+        d["Calculated"] = np.nan
+    d["Blank subtracted"] = np.nan
+    if blank and blank.get("on"):
+        comps = blank.get("compounds")
+        skip = set(blank.get("skip_files") or ())
+        d["Before blank"] = d["Calculated"]
+        for c in d["Compound"].unique():
+            if c in is_names or (comps is not None and c not in comps):
+                continue
+            g = d["Compound"] == c
+            b = d.loc[g & (d["Type"] == "Blank"), "Calculated"]
+            bmean = float(b.fillna(0).clip(lower=0).mean()) if len(b) else 0.0
+            m = g & d["Type"].isin(blank.get("types", ("Sample",))) & ~d["File"].isin(skip) & d["Calculated"].notna()
+            d.loc[m, "Blank subtracted"] = bmean
+            d.loc[m, "Calculated"] = (d.loc[m, "Calculated"] - bmean).clip(lower=0)
+    dil = pd.to_numeric(d["Dilution factor"], errors="coerce").fillna(1.0)
+    d["Concentration"] = d["Calculated"] * dil
+    d["Accuracy %"] = np.where(d["Nominal"].notna() & (d["Nominal"] > 0), 100 * d["Calculated"] / d["Nominal"],
+                               np.nan)
+    cal = pd.DataFrame(cal_rows)
+    for col in ("LOD", "LOQ", "Max std"):
+        if col not in d:
+            d[col] = np.nan
+    is_ref = d[d["Type"] == "Standard"].groupby("Compound")["Raw response"].mean().to_dict()
+    flags = []
+    tol_ppm = method.set_index("Compound")["Tolerance (ppm)"].to_dict()
+    for _, r in d.iterrows():
+        f = []
+        c = r["Compound"]
+        if c in is_names:
+            ref = is_ref.get(c, np.nan)
+            if ref and np.isfinite(ref) and r["Raw response"] < is_min / 100 * ref:
+                f.append(f"IS < {is_min:g} % of standards")
+        elif not r["Found"]:
+            f.append("not found")
+        else:
+            if np.isfinite(r["Calculated"]):
+                if np.isfinite(r["LOD"]) and r["Calculated"] < r["LOD"]:
+                    f.append("< LOD")
+                elif np.isfinite(r["LOQ"]) and r["Calculated"] < r["LOQ"]:
+                    f.append("< LOQ")
+                if np.isfinite(r["Max std"]) and r["Calculated"] > r["Max std"] * 1.0001:
+                    f.append("above range")
+            if np.isfinite(r.get("Mean RT", np.nan)) and abs(r["RT"] - r["Mean RT"]) > rt_tol:
+                f.append("RT shift")
+            if r.get("Peaks in window", 1) > 1:
+                f.append("several peaks")
+            me = r.get("Mass error (ppm)", np.nan)
+            if np.isfinite(me) and np.isfinite(tol_ppm.get(c, np.nan)) and abs(me) > 0.5 * tol_ppm[c]:
+                f.append(f"mass error {me:+.1f} ppm")
+            if np.isfinite(r.get("Ion ratio ref", np.nan)) and np.isfinite(r.get("Ion ratio", np.nan)) and \
+                    abs(r["Ion ratio"] / r["Ion ratio ref"] - 1) * 100 > ion_ratio_tol:
+                f.append("ion ratio")
+            for k in range(2, MAX_QUALIFIERS + 1):
+                v, ref = r.get(f"Ion ratio {k}", np.nan), r.get(f"Ion ratio {k} ref", np.nan)
+                if np.isfinite(v) and np.isfinite(ref) and ref > 0 and abs(v / ref - 1) * 100 > ion_ratio_tol:
+                    f.append(f"ion ratio {k}")
+            if r["Type"] in ("Standard", "QC") and np.isfinite(r["Accuracy %"]) and abs(r["Accuracy %"] - 100) > 20:
+                f.append("accuracy > ±20 %")
+        if np.isfinite(r.get("Blank subtracted", np.nan)) and r.get("Before blank", np.nan) <= r["Blank subtracted"] \
+                and r["Blank subtracted"] > 0:
+            f.append("≤ blank")
+        flags.append(", ".join(f))
+    d["Flags"] = flags
+    # Confirm: every confirming ion within its ratio window (✓), any outside (✗), no confirming ion ('')
+    ratio_cols = ["Ion ratio"] + [f"Ion ratio {k}" for k in range(2, MAX_QUALIFIERS + 1) if f"Ion ratio {k}" in d]
+    has_q = d[[c_ for c_ in ratio_cols if c_ in d]].notna().any(axis=1) if any(c_ in d for c_ in ratio_cols) \
+        else pd.Series(False, index=d.index)
+    d["Confirm"] = np.where(~d["Found"] | ~has_q, "", np.where(d["Flags"].str.contains("ion ratio"), "✗", "✓"))
+    keep = ["File", "Sample name", "Type", "Level", "Compound", "Found", "RT", "Area", "Height", "S/N",
+            "Raw response", "IS used", "IS response", "Response", "Nominal", "Before blank", "Blank subtracted",
+            "Calculated", "Dilution factor", "Concentration",
+            "Accuracy %", "Ion ratio"] + [f"Ion ratio {k}" for k in range(2, MAX_QUALIFIERS + 1)] + [
+            "Confirm", "Start", "End", "Peaks in window", "Fit R²", "Measured m/z", "Mass error (ppm)",
+            "m/z spread (ppm)", "m/z trend (ppm)", "FWHM (min)", "Width 5% (min)", "Tailing (USP)", "Asymmetry (10%)",
+            "Plates", "Resolution", "Purity (qualifier r)", "Manual", "Flags"]
+    return cal, d[[k for k in keep if k in d]].reset_index(drop=True), fits
+
+
+def compare_is(pk, samples, method, compound, candidates=None, **kw):
+    """The concentrations of one compound in every injection with each candidate internal standard (and without
+    one), side by side, with the calibration R² of each. Returns (table, summary)."""
+    cands = list(candidates) if candidates is not None else \
+        [NO_IS] + list(method.loc[method["Is internal standard"], "Compound"])
+    files = list(samples.loc[samples["Type"] != "Skip", "File"])
+    cols, summ = {}, []
+    base = None
+    for k in cands:
+        ov = {(f, compound): k for f in files}
+        cal, res, _ = quantify(pk, samples, method, is_overrides=ov, **kw)
+        r = res[res["Compound"] == compound].set_index("Sample name")
+        if base is None:
+            base = r[["Type"]].copy()
+        label = "no internal standard" if k == NO_IS else k
+        cols[label] = r["Concentration"]
+        row = cal[(cal["Compound"] == compound)]
+        qc = r[r["Type"] == "QC"]["Accuracy %"]
+        summ.append({"Internal standard": label, "R²": float(row["R²"].iloc[0]) if "R²" in row and len(row) else
+                     np.nan, "QC accuracy mean %": float(qc.mean()) if len(qc) else np.nan,
+                     "QC accuracy SD %": float(qc.std()) if len(qc) > 1 else np.nan,
+                     "Standards RSD of response factor %": _rf_rsd(r)})
+    out = pd.concat([base] + [v.rename(k) for k, v in cols.items()], axis=1)
+    return out, pd.DataFrame(summ)
+
+
+def _rf_rsd(r):
+    s = r[(r["Type"] == "Standard") & r["Nominal"].notna() & (r["Nominal"] > 0) & r["Found"]]
+    rf = s["Response"] / s["Nominal"]
+    return float(100 * rf.std() / rf.mean()) if len(rf) > 2 and rf.mean() else np.nan
+
+
+def is_stability(res, method):
+    """Response of every internal standard in every injection, as % of its mean in the standards."""
+    names = list(method.loc[method["Is internal standard"], "Compound"])
+    r = res[res["Compound"].isin(names)].copy()
+    ref = r[r["Type"] == "Standard"].groupby("Compound")["Raw response"].mean()
+    r["% of standards"] = 100 * r["Raw response"] / r["Compound"].map(ref)
+    return r[["File", "Sample name", "Type", "Compound", "Raw response", "% of standards", "RT", "Flags"]]
+
+
+# ------------------------------------------------------------------------------------------------ saving a batch
+BATCH_TABLES = ["qb_samples", "qb_method", "qb_meth_used", "qb_levels", "qb_is_ov"]
+
+
+def batch_to_bytes(S):
+    """A processed batch (extracted traces, sample and compound lists, manual integrations, excluded standards,
+    internal-standard choices) as compressed bytes, so it reopens without reading the files again."""
+    import io
+    import json
+    xics = S.get("qb_xics") or {}
+    index, ts, ys = [], [], []
+    pos = 0
+    for f, d in xics.items():
+        for (c, kind), (t, y) in d.items():
+            n = len(t)
+            index.append([f, c, kind, pos, n])
+            ts.append(np.asarray(t, np.float64))
+            ys.append(np.asarray(y, np.float32))
+            pos += n
+    tables = {k: S[k].to_json(orient="split", date_format="iso") for k in BATCH_TABLES
+              if isinstance(S.get(k), pd.DataFrame)}
+    meta = {"index": index, "tables": tables,
+            "override": [[f, c, a, b] for (f, c), (a, b) in (S.get("qb_override") or {}).items()],
+            "excluded": [list(x) for x in (S.get("qb_excl") or set())],
+            "per_compound": {c: list(v) for c, v in (S.get("qb_percmp") or {}).items()},
+            "errors": S.get("qb_errors") or {}, "audit": S.get("qb_int_audit") or [],
+            "blank": {"on": bool(S.get("qb_blank_on")), "qc": bool(S.get("qb_blank_qc")),
+                      "compounds": list(S["qb_blank_cmps"]) if S.get("qb_blank_cmps") is not None else None}}
+    buf = io.BytesIO()
+    np.savez_compressed(buf, t=np.concatenate(ts) if ts else np.zeros(0), y=np.concatenate(ys) if ys else
+                        np.zeros(0, np.float32), meta=np.frombuffer(json.dumps(meta).encode(), np.uint8))
+    return buf.getvalue()
+
+
+def batch_from_bytes(data):
+    """The session-state entries of a saved batch (see batch_to_bytes)."""
+    import io
+    import json
+    z = np.load(io.BytesIO(data), allow_pickle=False)
+    meta = json.loads(bytes(z["meta"]).decode())
+    t, y = z["t"], z["y"].astype(float)
+    xics = {}
+    for f, c, kind, a, n in meta["index"]:
+        xics.setdefault(f, {})[(c, kind)] = (t[a:a + n], y[a:a + n])
+    out = {"qb_xics": xics, "qb_errors": meta.get("errors", {}),
+           "qb_override": {(f, c): (a, b) for f, c, a, b in meta.get("override", [])},
+           "qb_excl": {tuple(x) for x in meta.get("excluded", [])},
+           "qb_percmp": {c: tuple(v) for c, v in meta.get("per_compound", {}).items()},
+           "qb_int_audit": meta.get("audit", [])}
+    bl = meta.get("blank")
+    if bl:
+        out.update({"qb_blank_on": bl.get("on", False), "qb_blank_qc": bl.get("qc", False)})
+        if bl.get("compounds") is not None:
+            out["qb_blank_cmps"] = bl["compounds"]
+    for k, js in meta.get("tables", {}).items():
+        out[k] = pd.read_json(io.StringIO(js), orient="split")
+    if "qb_meth_used" in out:
+        out["qb_meth_used"] = prepare_method(out["qb_meth_used"])
+    return out
+
+
+def matrix(results, value="Concentration", types=("Sample", "QC")):
+    """Samples × compounds table of one value (e.g. concentrations), flagged cells marked with their flag."""
+    r = results[results["Type"].isin(types)]
+    return r.pivot_table(index="Sample name", columns="Compound", values=value, aggfunc="first", sort=False)
+
+
+# ------------------------------------------------------------------------------------------------ example
+EXAMPLE_COMPOUNDS = [  # name, formula (all [M+H]+), RT (min)
+    ("Atrazine", "C8H14ClN5", 6.10), ("Simazine", "C7H12ClN5", 5.42), ("Terbutylazine", "C9H16ClN5", 6.95),
+    ("Diuron", "C9H10Cl2N2O", 6.32), ("Isoproturon", "C12H18N2O", 6.05), ("Chlortoluron", "C10H13ClN2O", 5.71),
+    ("Linuron", "C9H10Cl2N2O2", 6.80), ("Metolachlor", "C15H22ClNO2", 7.62), ("Carbamazepine", "C15H12N2O", 5.20),
+    ("Caffeine", "C8H10N4O2", 2.35), ("Sulfamethoxazole", "C10H11N3O3S", 3.95), ("Trimethoprim", "C14H18N4O3", 2.90),
+    ("Metoprolol", "C15H25NO3", 3.60), ("Propranolol", "C16H21NO2", 4.75), ("Diclofenac", "C14H11Cl2NO2", 7.85),
+    ("Ibuprofen", "C13H18O2", 8.10), ("Naproxen", "C14H14O3", 6.60), ("Venlafaxine", "C17H27NO2", 4.40),
+    ("Citalopram", "C20H21FN2O", 5.05), ("Tramadol", "C16H25NO2", 3.85), ("Lidocaine", "C14H22N2O", 3.30),
+    ("Benzotriazole", "C6H5N3", 3.15), ("Tolyltriazole", "C7H7N3", 3.75), ("Acesulfame", "C4H5NO4S", 1.60),
+    ("Imidacloprid", "C9H10ClN5O2", 3.45), ("Thiamethoxam", "C8H10ClN5O3S", 2.75), ("Clothianidin", "C6H8ClN5O2S",
+                                                                                 3.10),
+    ("Acetamiprid", "C10H11ClN4", 3.55), ("Thiacloprid", "C10H9ClN4S", 4.10), ("Azoxystrobin", "C22H17N3O5", 7.05),
+    ("Tebuconazole", "C16H22ClN3O", 7.70), ("Propiconazole", "C15H17Cl2N3O2", 7.90), ("Metazachlor", "C14H16ClN3O",
+                                                                                      6.20),
+    ("Dimethenamid", "C12H18ClNO2S", 6.90), ("Bentazone", "C10H12N2O3S", 4.95), ("MCPA", "C9H9ClO3", 5.85),
+    ("Mecoprop", "C10H11ClO3", 6.40), ("2,4-D", "C8H6Cl2O3", 5.60), ("Fluconazole", "C13H12F2N6O", 3.70),
+    ("Gabapentin", "C9H17NO2", 1.85), ("Metformin", "C4H11N5", 1.20), ("Hydrochlorothiazide", "C7H8ClN3O4S2", 2.60),
+    ("Losartan", "C22H23ClN6O", 6.75), ("Valsartan", "C24H29N5O3", 7.25), ("Irbesartan", "C25H28N6O", 6.85),
+    ("Telmisartan", "C33H30N4O2", 7.40), ("Clarithromycin", "C38H69NO13", 6.45), ("Erythromycin", "C37H67NO13", 5.95),
+    ("Ciprofloxacin", "C17H18FN3O3", 2.95), ("Oxazepam", "C15H11ClN2O2", 6.15),
+]
+
+
+# confirming ions of the example (m/z, area ratio to the quantifier): isotopes and in-source fragments
+SIM_QUALIFIERS = {"Carbamazepine": [(238.10569, 0.17), (194.0964, 0.25)],
+                  "Diclofenac": [(298.0210, 0.64), (250.0185, 0.40)]}
+
+
+def example_method(n=50):
+    rows = [{"Compound": c, "Formula": f, "Adduct": "[M+H]+", "RT (min)": rt, "RT window (min)": 0.3,
+             "Tolerance (ppm)": 5.0, "Internal standard": "Atrazine-d5" if c in ("Atrazine", "Simazine",
+                                                                                  "Terbutylazine") else "",
+             "Is internal standard": False} for c, f, rt in EXAMPLE_COMPOUNDS[:n]]
+    rows.append({"Compound": "Atrazine-d5", "Formula": "", "Adduct": "[M+H]+", "m/z": 221.13243, "RT (min)": 6.08,
+                 "RT window (min)": 0.3, "Tolerance (ppm)": 5.0, "Internal standard": "",
+                 "Is internal standard": True})
+    rows.append({"Compound": "Carbamazepine-d10", "Formula": "", "Adduct": "[M+H]+", "m/z": 247.16587,
+                 "RT (min)": 5.18, "RT window (min)": 0.3, "Tolerance (ppm)": 5.0, "Internal standard": "",
+                 "Is internal standard": True})
+    m = pd.DataFrame(rows)
+    m.loc[m["Compound"] == "Carbamazepine", "Qualifier m/z"] = 238.10569  # 13C isotope as qualifier
+    m["More qualifier m/z"] = ""
+    for c, (q1, more) in {k: (v[0][0], "; ".join(f"{x:.4f}" for x, _ in v[1:])) for k, v in SIM_QUALIFIERS.items()}.items():
+        m.loc[m["Compound"] == c, ["Qualifier m/z", "More qualifier m/z"]] = [q1, more]
+    m.loc[m["Compound"].isin(["Carbamazepine", "Oxazepam", "Citalopram", "Venlafaxine"]),
+          "Internal standard"] = "Carbamazepine-d10"
+    # groups and a limit for the QA/QC view: pesticides at the EU drinking-water limit of 0.1 µg/L per substance
+    pest = {"Atrazine", "Simazine", "Terbutylazine", "Diuron", "Isoproturon", "Chlortoluron", "Linuron", "Metolachlor",
+            "Imidacloprid", "Thiamethoxam", "Clothianidin", "Acetamiprid", "Thiacloprid", "Azoxystrobin",
+            "Tebuconazole", "Propiconazole", "Metazachlor", "Dimethenamid", "Bentazone", "MCPA", "Mecoprop", "2,4-D"}
+    m["Group"] = ["Pesticides" if c in pest else "" if c.endswith(("-d5", "-d10")) else "Pharmaceuticals & others"
+                  for c in m["Compound"]]
+    m.loc[m["Group"] == "Pesticides", "Limit"] = 0.1
+    return m
+
+
+def simulate_mrm_batch(n_samples=10, n_compounds=20, seed=9, levels=(0.5, 1, 2, 5, 10, 20, 50)):
+    """Simulated triple-quadrupole MRM batch: each compound has a quantifier and a qualifier transition stored as
+    chromatograms (as msconvert writes them). Returns (runs, sample table, method, truth)."""
+    from jilfema.ms.io import Chromatogram, Run
+    rng = np.random.default_rng(seed)
+    base = prepare_method(example_method(n_compounds))
+    method = base[["Compound", "RT (min)", "RT window (min)", "Internal standard", "Is internal standard"]].copy()
+    method["Q1 (MRM/SIR)"] = base["m/z"].round(1)
+    method["Q3 (MRM)"] = (base["m/z"] * rng.uniform(0.45, 0.8, len(base))).round(1)
+    method["Qualifier Q3 (MRM)"] = (base["m/z"] * rng.uniform(0.25, 0.44, len(base))).round(1)
+    method = prepare_method(method)
+    ratio = rng.uniform(0.2, 0.7, len(method))
+    rf = rng.lognormal(np.log(5e4), 0.5, len(method))
+    files = [(f"Blank_{i}", "Blank", "") for i in (1, 2)]
+    files += [(f"Cal_L{k + 1}", "Standard", f"{lv:g}") for k, lv in enumerate(levels)]
+    files += [(f"QC_{q:g}", "QC", f"{q:g}") for q in (2, 10, 40)]
+    files += [(f"Sample_{i:03d}", "Sample", "") for i in range(1, n_samples + 1)]
+    t = np.arange(0.5, 9.0, 0.005)
+    runs, truth = {}, []
+    for name, typ, lv in files:
+        conc = np.zeros(len(method))
+        if typ in ("Standard", "QC"):
+            conc[:] = float(lv)
+        elif typ == "Sample":
+            conc = np.where(rng.random(len(method)) < 0.7, rng.lognormal(np.log(3), 1.0, len(method)), 0.0)
+        conc[method["Is internal standard"].to_numpy()] = 10.0
+        inj = rng.lognormal(0, 0.05)
+        chroms = []
+        for k, r in method.iterrows():
+            truth.append({"File": name, "Compound": r["Compound"], "True concentration": conc[k]})
+            rt = r["RT (min)"] + rng.normal(0, 0.005)
+            area = rf[k] * conc[k] * inj * rng.lognormal(0, 0.03)
+            for q3, f in ((r["Q3 (MRM)"], 1.0), (r["Qualifier Q3 (MRM)"], ratio[k])):
+                y = area * f / 60 / (0.025 * np.sqrt(2 * np.pi)) * np.exp(-0.5 * ((t - rt) / 0.025) ** 2)
+                y = y + rng.exponential(30, len(t))
+                cid = f"SRM SIC Q1={r['Q1 (MRM/SIR)']:.1f} Q3={q3:.1f}"
+                chroms.append(Chromatogram(cid, "selected reaction monitoring chromatogram", t, y,
+                                           float(r["Q1 (MRM/SIR)"]), float(q3), 20.0, "positive"))
+        runs[name] = Run(name, [], "simulated MRM", chromatograms=chroms)
+    samples = pd.DataFrame([{"File": n, "Sample name": n, "Type": ty, "Level": lv, "Dilution factor": 1.0}
+                            for n, ty, lv in files])
+    return runs, samples, method.reindex(columns=METHOD_COLUMNS), pd.DataFrame(truth)
+
+
+def simulate_batch(n_samples=20, n_compounds=50, seed=5, scan_dt=0.01, rt_range=(1.0, 9.0), levels=(0.5, 1, 2, 5,
+                                                                                                       10, 20, 50),
+                   with_spectra=True):
+    """Simulated quantitation batch: 7 standards, 2 blanks, 3 QCs (2, 10, 40 µg/L) and n samples with 50 compounds
+    (+ two internal standards), centroided MS1. Returns (runs {name: Run}, sample table, method, truth table)."""
+    from jilfema.ms.io import Run, Spectrum
+    rng = np.random.default_rng(seed)
+    method = prepare_method(example_method(n_compounds))
+    rf = rng.lognormal(np.log(4e4), 0.6, len(method))  # response factor (area per µg/L)
+    sig = rng.uniform(0.025, 0.04, len(method))
+    files = [(f"Blank_{i}", "Blank", "") for i in (1, 2)]
+    files += [(f"Std_L{k + 1}_{lv:g}ugL", "Standard", f"{lv:g}") for k, lv in enumerate(levels)]
+    files += [(f"QC_{q:g}", "QC", f"{q:g}") for q in (2, 10, 40)]
+    files += [(f"Sample_{i:03d}", "Sample", "") for i in range(1, n_samples + 1)]
+    truth = []
+    times = np.arange(rt_range[0], rt_range[1], scan_dt)
+    runs = {}
+    for name, typ, lv in files:
+        conc = np.zeros(len(method))
+        if typ in ("Standard", "QC"):
+            conc[:] = float(lv)
+        elif typ == "Sample":
+            conc = np.where(rng.random(len(method)) < 0.7, rng.lognormal(np.log(3), 1.1, len(method)), 0.0)
+        is_idx = method.index[method["Is internal standard"]]
+        conc[is_idx] = 10.0
+        inj = rng.lognormal(0, 0.05)  # injection variability, corrected by the IS
+        areas = rf * conc * inj * rng.lognormal(0, 0.03, len(method))
+        for (_, m), c in zip(method.iterrows(), conc):
+            truth.append({"File": name, "Compound": m["Compound"], "True concentration": c})
+        mz = method["m/z"].to_numpy()
+        rts = method["RT (min)"].to_numpy() + rng.normal(0, 0.01)
+        ions = [(mz, rts, areas)]
+        iso = method["Compound"].eq("Carbamazepine").to_numpy()
+        ions.append((method["Qualifier m/z"].to_numpy()[iso], rts[iso], areas[iso] * 0.17))
+        all_mz = np.concatenate([i[0] for i in ions])
+        all_rt = np.concatenate([i[1] for i in ions])
+        all_a = np.concatenate([i[2] for i in ions])
+        all_s = np.concatenate([sig, sig[iso]])
+        # further confirming ions (own random numbers, so the rest of the example stays the same)
+        ex_mz, ex_rt, ex_a, ex_s = [], [], [], []
+        for cname, quals in SIM_QUALIFIERS.items():
+            sel = method["Compound"].eq(cname).to_numpy()
+            for qmz, ratio in (quals[1:] if cname == "Carbamazepine" else quals):
+                ex_mz.append(np.full(sel.sum(), qmz))
+                ex_rt.append(rts[sel])
+                ex_a.append(areas[sel] * ratio)
+                ex_s.append(sig[sel])
+        ex_mz, ex_rt, ex_a, ex_s = (np.concatenate(v) if v else np.zeros(0) for v in (ex_mz, ex_rt, ex_a, ex_s))
+        rng_q = np.random.default_rng(__import__("zlib").crc32(name.encode()))
+        spectra = []
+        for t in times:
+            h = all_a / 60.0 / (all_s * np.sqrt(2 * np.pi)) * np.exp(-0.5 * ((t - all_rt) / all_s) ** 2)
+            on = h > 20
+            m_ = all_mz[on] * (1 + rng.normal(0, 1.5e-6, on.sum()))
+            it = h[on] * rng.lognormal(0, 0.04, on.sum())
+            nmz = rng.uniform(100, 900, 40)
+            nit = rng.exponential(120, 40)
+            mm, ii = np.r_[m_, nmz], np.r_[it, nit]
+            if len(ex_mz):
+                he = ex_a / 60.0 / (ex_s * np.sqrt(2 * np.pi)) * np.exp(-0.5 * ((t - ex_rt) / ex_s) ** 2)
+                oe = he > 20
+                if oe.any():
+                    mm = np.r_[mm, ex_mz[oe] * (1 + rng_q.normal(0, 1.5e-6, oe.sum()))]
+                    ii = np.r_[ii, he[oe] * rng_q.lognormal(0, 0.04, oe.sum())]
+            o = np.argsort(mm)
+            spectra.append(Spectrum(mz=mm[o], intensity=ii[o], ms_level=1, rt=float(t), polarity="positive",
+                                    scan_id=f"scan={len(spectra) + 1}"))
+        runs[name] = Run(name, spectra if with_spectra else [], "simulated")
+    samples = pd.DataFrame([{"File": n, "Sample name": n, "Type": t, "Level": lv, "Dilution factor": 1.0}
+                            for n, t, lv in files])
+    return runs, samples, method, pd.DataFrame(truth)
+
+
+# ------------------------------------------------------------------------------------------------ IS by recovery
+def recovery_by_is(pk, samples, method, spiked, unspiked, added, candidates=None, max_rt_diff=None, **kw):
+    """Relative recovery of every target with every candidate internal standard, from spiked and unspiked samples
+    (as the R script of Meyer, Stravs & Hollender 2024 / TFAnalyzeR): recovery % = (C spiked − C unspiked) / added
+    × 100, with mean C over the replicates of each group. `added` is the spiked amount (same unit as the
+    calibration) — one number or {compound: amount}. The best internal standard of a compound is the one with the
+    recovery closest to 100 % (within max_rt_diff minutes of the compound when given; '(none)' = no internal
+    standard is a candidate too). Returns (long table, best per compound)."""
+    is_all = list(method.loc[method["Is internal standard"], "Compound"])
+    cands = list(candidates or is_all) + ["(none)"]
+    targets = [c for c in method["Compound"] if c not in set(is_all)]
+    rt = method.set_index("Compound")["RT (min)"].to_dict()
+    rows = []
+    for c_is in cands:
+        ov = {(f, t): (NO_IS if c_is == "(none)" else c_is) for f in samples["File"] for t in targets}
+        try:
+            _, res, _ = quantify(pk, samples, method, is_overrides=ov, **kw)
+        except ValueError:
+            continue
+        res = res.set_index(["File", "Compound"])["Calculated"]
+        for t in targets:
+            cs = [res.get((f, t), np.nan) for f in spiked]
+            cu = [res.get((f, t), np.nan) for f in unspiked]
+            a = added.get(t, np.nan) if isinstance(added, dict) else float(added)
+            ms, mu = np.nanmean(cs) if np.isfinite(cs).any() else np.nan, \
+                np.nanmean(cu) if np.isfinite(cu).any() else 0.0
+            rec = 100 * (ms - mu) / a if a and np.isfinite(ms) else np.nan
+            drt = abs(rt.get(c_is, np.nan) - rt.get(t, np.nan)) if c_is != "(none)" else np.nan
+            rows.append({"Compound": t, "Internal standard": c_is, "Recovery %": rec, "|ΔRT| (min)": drt,
+                         "Deviation from 100 %": abs(rec - 100) if np.isfinite(rec) else np.nan})
+    long = pd.DataFrame(rows)
+    if long.empty:
+        return long, long
+    ok = long["Deviation from 100 %"].notna()
+    if max_rt_diff is not None:
+        ok &= (long["|ΔRT| (min)"] <= max_rt_diff) | (long["Internal standard"] == "(none)")
+    best = long[ok].sort_values("Deviation from 100 %").groupby("Compound", sort=False).head(1)
+    current = method.set_index("Compound")["Internal standard"].to_dict()
+    best = best.assign(**{"Current internal standard": best["Compound"].map(
+        lambda c: current.get(c) or "(none)")}).set_index("Compound").reindex(targets).reset_index()
+    return long, best
