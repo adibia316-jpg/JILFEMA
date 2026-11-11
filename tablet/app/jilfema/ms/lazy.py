@@ -240,7 +240,7 @@ def _events(table):
 
 def _cache_path(path):
     st = os.stat(path)
-    key = f"{os.path.abspath(path)}|{st.st_size}|{int(st.st_mtime)}|{INDEX_VERSION}|{CACHE_PEAKS}"
+    key = f"{os.path.abspath(path)}|{st.st_size}|{st.st_mtime_ns}|{INDEX_VERSION}|{CACHE_PEAKS}"
     return os.path.join(CACHE_DIR, hashlib.sha1(key.encode()).hexdigest() + ".npz")
 
 

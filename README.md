@@ -27,6 +27,10 @@ now preview matching metadata, validate ambiguous entries and handle Windows pat
 Compound-list imports have explicit retention-time units. See in-app Help → MS identification for acquisition limits,
 scan-time behaviour, candidate evidence and detailed import instructions.
 
+## Linked sample lists and large imports · 1.0.4
+
+Use an exported sample list to resolve local raw-data files, preview missing or ambiguous entries, and open the runs or set up a target batch. Keep the list beside the data or point it to a replacement folder. Vendor reader/conversion requirements still apply. Desktop uploads now allow 10 GB per file; local paths are recommended for large acquisitions because browser uploads consume memory. Project format 2 preserves trace-level floating-point table values and reads existing format 1 files. See in-app Help for the supported columns and limitations.
+
 ## Reliability update · 1.0.3
 
 Fragment tools now share explicit survey/MSᴱ function roles and use complete local ion signals for evidence.

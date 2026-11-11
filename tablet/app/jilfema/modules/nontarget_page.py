@@ -126,8 +126,18 @@ def render():
         return
     names = list(runs)
     info = S.get("nt_info")
-    if info is None or set(info["Sample"]) != set(names):
-        info = pd.DataFrame([(n, *_guess(n), True) for n in names], columns=["Sample", "Type", "Group", "Use"])
+    refresh_sequence=bool(S.pop('_sequence_study_refresh',False))
+    if info is None or set(info["Sample"]) != set(names) or refresh_sequence:
+        previous=info.set_index('Sample').to_dict('index') if info is not None else {}
+        records=[]
+        for order,name in enumerate(names,start=1):
+            kind,group=_guess(name)
+            row={'Sample':name,'Type':kind,'Group':group,'Use':True,'Order':order,'Batch':'1'}
+            row.update(previous.get(name,{}))
+            if refresh_sequence or name not in previous:
+                row.update({k:v for k,v in S.get('ms_sequence_metadata',{}).get(name,{}).items() if v!=''})
+            records.append(row)
+        info=pd.DataFrame(records)
     if "Order" not in info:
         info["Order"] = range(1, len(info) + 1)
     if "Batch" not in info:

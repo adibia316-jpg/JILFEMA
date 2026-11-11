@@ -15,7 +15,7 @@ import zipfile
 
 import pandas as pd
 
-FORMAT = 1
+FORMAT = 2
 SUFFIX = ".jilfema"
 MEMBERS = {"manifest.json", "data.json", "settings.json", "report.json", "log.json", "sequences.json", "quant.npz"}
 BINARY = {"quant.npz"}
@@ -67,8 +67,15 @@ def df_to_json(df):
         d = d.reset_index(drop=not d.index.is_unique)
         d.columns = [f"{c}" if not dup else f"{c}.{i}" for i, (c, dup) in
                      enumerate(zip(d.columns, d.columns.duplicated()))]
-    return json.dumps({"table": d.to_json(orient="table", date_format="iso", default_handler=str),
-                       "dtypes": {str(c): str(t) for c, t in d.dtypes.items()}})
+    # Pandas JSON uses decimal rounding; preserve the exact binary values separately.
+    floats={str(c):[None if pd.isna(v) else float(v).hex() for v in d[c]]
+            for c in d if pd.api.types.is_float_dtype(d[c].dtype)}
+    payload={"table":d.to_json(orient="table",date_format="iso",date_unit="ns",default_handler=str),
+             "dtypes":{str(c):str(t) for c,t in d.dtypes.items()},"float_values":floats}
+    if pd.api.types.is_float_dtype(d.index.dtype):
+        payload["float_index"]={"dtype":str(d.index.dtype),
+                                "values":[None if pd.isna(v) else float(v).hex() for v in d.index]}
+    return json.dumps(payload)
 
 
 def df_from_json(text):
@@ -80,6 +87,18 @@ def df_from_json(text):
                 d[c] = d[c].astype(t)
             except (TypeError, ValueError):
                 pass
+    for column,values in obj.get("float_values",{}).items():
+        if column not in d or len(values)!=len(d):
+            raise ValueError("Invalid saved floating-point column.")
+        decoded=[None if value is None else float.fromhex(value) for value in values]
+        dtype=obj.get("dtypes",{}).get(column,"float64")
+        d[column]=pd.Series(decoded,index=d.index,dtype=dtype)
+    index=obj.get("float_index")
+    if index is not None:
+        if len(index["values"])!=len(d):
+            raise ValueError("Invalid saved floating-point index.")
+        d.index=pd.Index([None if v is None else float.fromhex(v) for v in index["values"]],
+                          dtype=index["dtype"],name=d.index.name)
     return d
 
 

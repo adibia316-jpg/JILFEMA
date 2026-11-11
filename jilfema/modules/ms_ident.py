@@ -1,6 +1,5 @@
 """MS identification: one page with a drop-down of functions (import & convert, viewer, formula tools)."""
 
-import hashlib
 import os
 
 import numpy as np
@@ -93,15 +92,6 @@ def runs():
     return st.session_state.setdefault("ms_runs", {})
 
 
-@st.cache_data(show_spinner=False, max_entries=8)
-def _read_uploaded(data, name):
-    path = msio.bytes_to_tempfile(data, "_" + name)
-    try:
-        return msio.read_run(path, name=name, lazy=False)
-    finally:
-        os.unlink(path)
-
-
 def open_path(path, name=None):
     """Open a file from disk; large mzML/mzXML are indexed (with a progress bar) instead of loaded."""
     name = name or os.path.basename(path)
@@ -170,7 +160,7 @@ def _folder_open():
 
 def import_page():
     sources = ["Open-format files", "Convert / export"] if IS_BROWSER else \
-        ["Open-format files", "Vendor raw files (Waters, Thermo, Agilent…)", "Convert / export"]
+        ["Open-format files", "Sample list → linked data files", "Vendor raw files (Waters, Thermo, Agilent…)", "Convert / export"]
     tab = st.radio("Source", sources,
                    horizontal=True, label_visibility="collapsed", key="ms_src")
     if tab.startswith("Open"):
@@ -181,36 +171,59 @@ def import_page():
             " **Vendor raw data opens directly:** give the path of a Waters .raw folder, a Thermo .raw file or an "
             "Agilent .d folder below (or upload a Thermo .raw). Waters full-scan/MSᴱ data are decoded directly; other "
             "data and acquisition modes are converted in the background (needs ProteoWizard or ThermoRawFileParser). "
-            "Large files: give the path instead of uploading."))
+            "Uploads accept up to 10 GB per file. For files near this size, use a local path or linked sample list "
+            "to avoid the browser upload buffer; large mzML/mzXML files are indexed on disk."))
         ups = st.file_uploader("Upload files", accept_multiple_files=True, key="ms_upload",
                                type=["mzml", "mzxml", "mgf", "msp", "csv", "txt", "gz"] +
                                ([] if IS_BROWSER else ["raw", "wiff"]))
         c1, c2 = st.columns([4, 1])
         path = "" if IS_BROWSER else c1.text_input("…or path to a file on this computer", key="ms_path",
                                                    placeholder=r"C:\Data\run01.mzML  or  C:\MSdata\sample.raw")
-        if (not IS_BROWSER and c2.button("Load", key="ms_load", width="stretch")) or ups:
-            todo = [(u.getvalue(), u.name) for u in ups or []]
-            for data, name in todo:
-                key = hashlib.sha1(data).hexdigest()
-                if key in st.session_state.setdefault("ms_loaded_keys", set()):
+        load_path = c2.button("Load", key="ms_load", width="stretch") if not IS_BROWSER else False
+        if ups or load_path:
+            from jilfema.ms.uploads import stage_upload
+            loaded_ids = st.session_state.setdefault("ms_loaded_upload_ids", set())
+            digests = st.session_state.setdefault("ms_digest_runs", {})
+            failures = st.session_state.setdefault("ms_upload_failures", {})
+            for upload in ups or []:
+                upload_id = getattr(upload,"file_id",None)
+                if upload_id is not None and upload_id in loaded_ids:
                     continue
+                if upload_id is not None and upload_id in failures:
+                    st.error(f"{upload.name}: {failures[upload_id]}")
+                    continue
+                name = upload.name
                 try:
-                    if name.lower().endswith((".raw", ".wiff")):
-                        with st.spinner(f"Converting {name} (vendor raw file)…"):
-                            run, note = msio.open_vendor(msio.bytes_to_tempfile(data, "_" + name))
-                        run.name = name
-                        add_run(run)
-                        st.success(f"{name}: {note}")
-                    elif len(data) > msio.LARGE_FILE_MB * 1e6:
-                        # keep large uploads on disk and index them, rather than holding them in memory
-                        add_run(open_path(msio.bytes_to_tempfile(data, "_" + name), name))
-                    else:
-                        with st.spinner(f"Reading {name}…"):
-                            add_run(_read_uploaded(data, name))
-                    st.session_state["ms_loaded_keys"].add(key)
-                except Exception as e:  # noqa: BLE001 - report unreadable files, keep going
-                    st.error(f"{name}: {e}")
-            if path.strip():
+                    with stage_upload(upload) as staged:
+                        previous=runs().get(digests.get(staged.sha256))
+                        if previous is not None and getattr(previous,'_upload_sha256',None)==staged.sha256:
+                            if upload_id is not None:
+                                loaded_ids.add(upload_id)
+                            continue
+                        if name.lower().endswith((".raw", ".wiff")):
+                            with st.spinner(f"Converting {name} (vendor raw file)…"):
+                                run, note = msio.open_vendor(staged.path)
+                            run.name = name
+                            st.success(f"{name}: {note}")
+                        else:
+                            run = open_path(staged.path, name)
+                        run._upload_sha256=staged.sha256
+                        registered = add_run(run)
+                        backing = getattr(run,"path",None)
+                        if backing is not None and os.path.realpath(backing)==os.path.realpath(staged.path):
+                            staged.retain()
+                            run._uploaded_backing_path=staged.path
+                        digests[staged.sha256] = registered
+                        if upload_id is not None:
+                            loaded_ids.add(upload_id)
+                except Exception as exc:
+                    if upload_id is not None:
+                        failures[upload_id]=str(exc)
+                    st.error(f"{name}: {exc}")
+            if failures and st.button("Retry failed uploads",key="ms_retry_uploads"):
+                failures.clear()
+                st.rerun()
+            if load_path and path.strip():
                 p = path.strip().strip('"')
                 if not os.path.exists(p):
                     st.error(f"File not found: {p}")
@@ -232,6 +245,9 @@ def import_page():
                         st.error(str(e))
         if not IS_BROWSER:
             _folder_open()
+    elif tab.startswith("Sample list"):
+        from jilfema.modules.sequence_import import tool
+        tool()
     elif tab.startswith("Vendor"):
         vendor_page()
     else:
@@ -244,7 +260,12 @@ def import_page():
         c1, c2 = st.columns([3, 1])
         drop = c1.selectbox("Remove a file from this session", ["—"] + list(runs()), key="ms_drop")
         if c2.button("Remove", key="ms_remove", width="stretch") and drop != "—":
-            runs().pop(drop)
+            removed=runs().pop(drop)
+            from jilfema.ms.uploads import cleanup_uploaded_run
+            try:
+                cleanup_uploaded_run(removed)
+            except OSError as exc:
+                st.warning(f"The run was removed, but its upload temporary file could not be deleted: {exc}")
             st.rerun()
 
 
