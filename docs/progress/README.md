@@ -28,3 +28,7 @@ These screenshots use the production review components with synthetic scans and 
 - [Linked files ready for target analysis](11-linked-target-batch.png)
 
 All samples shown are synthetic. The 10 GB setting was checked in the browser without transferring a physical 10 GB file.
+
+## Peak detection diagnostics (1.0.5)
+
+[Per-injection detection reasons and measured area](12-peak-detection-diagnostics.png) — a synthetic demonstration using the production quantitation, review table and peak chart functions. It is not a measurement of the user's diclo samples.

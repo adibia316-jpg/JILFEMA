@@ -357,14 +357,18 @@ def _needs_reprocess(used, meth):
     """True when the traces must be read again: other m/z, tolerance or a window / RT moved by more than the 0.5 min
     margin extracted around each window (small RT updates work on the traces already read)."""
     a, b = used.set_index("Compound"), meth.set_index("Compound")
-    for col in ("m/z", "Tolerance (ppm)"):
-        if not np.allclose(a[col].astype(float).fillna(-1), b[col].astype(float).fillna(-1)):
+    for col in ("m/z", "Tolerance (ppm)", "Qualifier m/z", "MS level", "Function", "Precursor m/z",
+                "Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)"):
+        if not np.allclose(a[col].astype(float), b[col].astype(float), rtol=0, atol=0, equal_nan=True):
             return True
+    if not a["More qualifier m/z"].fillna("").equals(b["More qualifier m/z"].fillna("")):
+        return True
     lo_a = a["RT (min)"] - a["RT window (min)"]
     hi_a = a["RT (min)"] + a["RT window (min)"]
     lo_b = b["RT (min)"] - b["RT window (min)"]
     hi_b = b["RT (min)"] + b["RT window (min)"]
     moved = ((lo_b < lo_a - 0.5) | (hi_b > hi_a + 0.5)).fillna(a["RT (min)"].isna() != b["RT (min)"].isna())
+    moved |= a["RT (min)"].notna() & b["RT (min)"].isna()
     return bool(moved.any())
 
 
@@ -433,7 +437,7 @@ def _process(srcs, meth, workers):
 def _peak_table(meth, samples, smooth, min_sn, baseline=Q.BASELINES[0], model=Q.PEAK_MODELS[0],
                 pick=Q.PEAK_PICKS[0]):
     ov = S.setdefault("qb_override", {})
-    key = (id(S.get("qb_xics")), smooth, min_sn, tuple(sorted(ov.items())), tuple(meth["Compound"]),
+    key = (id(S.get("qb_xics")), smooth, min_sn, tuple(sorted(ov.items())), meth.to_json(orient="split", date_format="iso"),
            tuple(samples["File"]), baseline, model, pick)
     if S.get("qb_pk_key") != key:
         S["qb_pk"] = Q.peaks(S["qb_xics"], meth, samples, ov, smooth, min_sn, baseline, model, pick)
@@ -1633,11 +1637,14 @@ def _dr_table(d, c):
                       "Confirm": d["Confirm"].values if "Confirm" in d else "",
                       "Ion ratio": d.get("Ion ratio", np.nan), "Flags": d["Flags"].values})
     # %CV of the replicate injections at the same level (standards and QCs)
-    lv = d["Level"].astype(str) if "Level" in d else pd.Series("", index=d.index)
-    key = d["Type"].astype(str) + "|" + lv
+    lv = d["Level"].astype("string").fillna("") if "Level" in d else pd.Series("", index=d.index)
+    key = d["Type"].astype("string").fillna("") + "|" + lv
     with np.errstate(all="ignore"):
-        cv = d.groupby(key)["Response"].transform(
+        cv = d.groupby(key, dropna=False)["Response"].transform(
             lambda v: 100 * v.std(ddof=1) / v.mean() if len(v) > 1 and v.mean() > 0 else np.nan)
+    for col in ("Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity"):
+        if col in d:
+            t[col] = d[col].to_numpy()
     t.insert(9, "%CV", np.where(d["Type"].isin(["Standard", "QC"]), cv.values, np.nan))
     if "Blank subtracted" in d and d["Blank subtracted"].notna().any():
         k = list(t.columns).index("Calculated")
@@ -1855,8 +1862,8 @@ def data_review(meth, cal, res, fits, analytes):
                            "ISTD": st.column_config.SelectboxColumn(
                                options=is_opts, help="Internal standard for this compound in this injection"),
                            "Excluded": st.column_config.CheckboxColumn(help="Leave this standard out of the curve"),
-                           "Area": st.column_config.NumberColumn(format="%.4g"),
-                           "Response": st.column_config.NumberColumn(format="%.4g"),
+                           "Area": st.column_config.NumberColumn(format="%.8g", help="Baseline-corrected integrated intensity × seconds; not normalized to 100%."),
+                           "Response": st.column_config.NumberColumn(format="%.8g", help="Accepted area or height, divided by the internal-standard response if assigned. Rejected detections contribute zero raw response."),
                            "Actual RT": st.column_config.NumberColumn(format="%.2f"),
                            "%CV": st.column_config.NumberColumn(format="%.2f"),
                            "Nominal": st.column_config.NumberColumn(format="%.4g"),

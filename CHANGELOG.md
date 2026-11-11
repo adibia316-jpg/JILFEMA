@@ -1,6 +1,9 @@
 # Changelog
 
-## 1.0.5 · Calibration and internal-standard review fixes
+## 1.0.5 · Peak detection and quantitation review fixes
+
+- Add per-injection peak-detection diagnostics and more area/response display precision. Fix stale RT integration caches and invalidate extraction when acquisition selectors or confirming ions change.
+- Protect weak-ion extraction sums from cancellation; keep extracted intensities in float64. Remove the fixed-intensity S/N fallback and flag unavailable noise estimates for review. Correct the qualifier fallback RT window.
 
 - Use explicit numeric responses and reference means for internal-standard stability; missing or invalid references produce unavailable percentages. Cover empty string-typed tables and pandas 2/3 compatibility.
 

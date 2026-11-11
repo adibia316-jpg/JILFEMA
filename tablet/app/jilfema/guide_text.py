@@ -1024,4 +1024,26 @@ SECTIONS = [('',
   'Internal-standard stability now explicitly uses numeric responses and reference means, including empty '
   'string-typed tables. Missing, nonnumeric, nonfinite or zero-reference responses produce unavailable percentages '
   'rather than a division crash. Check that each internal standard has numeric responses and a positive mean in '
-  'Standard injections; unavailable values are not a stability pass.')]
+  'Standard injections; unavailable values are not a stability pass.'),
+ ('1.0.5: target peak detection and response diagnostics',
+  '1.0.5: target peak detection and response diagnostics',
+  '### Target peak detection and response diagnostics (1.0.5)\n'
+  'The target workflow selects one quantification peak per compound per injection; it does not label every\n'
+  'chromatographic peak as that compound. Review co-eluting candidates, mass accuracy, qualifiers and spectra.\n'
+  'Each result now includes Detection status, finite trace-point count, points in the expected RT window and\n'
+  'maximum extracted intensity. These distinguish no extracted trace, no positive XIC, insufficient RT coverage,\n'
+  'no positive integrated peak and rejection below minimum S/N. Missing MS data are not proof of absence.\n'
+  'Area is integrated original XIC intensity × seconds after the selected baseline correction. Vendor software\n'
+  'may report intensity × minutes or apply different baseline, smoothing and peak boundaries; compare identical\n'
+  'ions, functions, time units and boundaries. Area is not normalized to a base peak of 100. Response uses the\n'
+  'accepted area or height and is divided by the internal-standard response when assigned. A measured candidate\n'
+  'area may remain visible even when S/N rejection makes its quantification response zero.\n'
+  'RT edits now invalidate cached integration results. Changes in scan function, MS level, precursor, confirming\n'
+  'ions or mass tolerance require reprocessing and cannot reuse the old extracted trace. Weak mass-window sums\n'
+  'are protected from numerical cancellation by very intense unrelated ions. No fixed intensity floor is used\n'
+  'for S/N: without a measurable noise estimate S/N is unavailable and the peak is flagged for review rather\n'
+  'than assigned a fabricated value. This flag does not establish detection or quantification limits. For method\n'
+  'validation compare representative low standards, blanks and real acquisitions against your validated method.\n'
+  'After installing this update, process the batch again from the original files. Previously saved traces cannot\n'
+  'recover intensity already lost during extraction. The improvements have synthetic regression coverage;\n'
+  "agreement with the user's MassLynx areas has not yet been established.")]

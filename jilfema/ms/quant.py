@@ -253,14 +253,21 @@ def extract(source, method, extra=0.5):
             if len(mz):
                 hi_i, lo_i = np.searchsorted(mz, highs[idx], "right"), np.searchsorted(mz, lows[idx], "left")
                 v = cs[hi_i] - cs[lo_i]
+                weighted = cm[hi_i] - cm[lo_i]
+                # Avoid cancellation when a weak target follows a very intense unrelated ion.
+                unstable = v <= 32 * np.finfo(float).eps * np.maximum(np.abs(cs[hi_i]), np.abs(cs[lo_i]))
+                for j in np.flatnonzero(unstable):
+                    a, b = lo_i[j], hi_i[j]
+                    v[j] = np.sum(it[a:b], dtype=float)
+                    weighted[j] = np.sum(np.asarray(mz[a:b], float) * it[a:b], dtype=float)
                 with np.errstate(invalid="ignore", divide="ignore"):
-                    wm = np.where(v > 0, (cm[hi_i] - cm[lo_i]) / v, np.nan)  # intensity-weighted m/z in window
+                    wm = np.where(v > 0, weighted / v, np.nan)  # intensity-weighted m/z in window
             else:
                 v, wm = np.zeros(len(idx)), np.full(len(idx), np.nan)
             key = (sel, sp.function if sel[1] is None and sel[2] is None else None)
             d = data.setdefault(key, ([], [], []))
             d[0].append(sp.rt)
-            d[1].append(np.asarray(v, np.float32))
+            d[1].append(np.asarray(v, np.float64))
             d[2].append(np.asarray(wm, np.float64))
     out = {}
     for sel, idx in groups.items():
@@ -433,12 +440,20 @@ def integrate(rt, y, rt_expected=np.nan, window=0.3, start=None, end=None, smoot
     Area (intensity × s), Height, S/N, Start, End, Points, Peaks in window and Fit R²."""
     nan = {"Found": False, "RT": np.nan, "Area": 0.0, "Height": 0.0, "S/N": 0.0, "Start": np.nan, "End": np.nan,
            "Points": 0, "Peaks in window": 0, "Fit R²": np.nan}
+    rt, y = np.asarray(rt, float), np.asarray(y, float)
+    if rt.ndim != 1 or y.ndim != 1 or len(rt) != len(y):
+        raise ValueError("Chromatogram times and intensities must be matching one-dimensional arrays.")
+    valid = np.isfinite(rt) & np.isfinite(y)
+    rt, y = rt[valid], y[valid]
+    order = np.argsort(rt, kind="stable")
+    rt, y = rt[order], y[order]
     if len(rt) < 3 or not np.any(y > 0):
         return nan
     ys = _smooth(y, smooth)
     n_peaks = 1
     if start is not None and end is not None and end > start:
         i0, i1 = int(np.searchsorted(rt, start)), int(np.searchsorted(rt, end, "right") - 1)
+        i0, i1 = max(0, i0), min(len(rt) - 1, i1)
         if i1 - i0 < 1:
             return nan
         apex = i0 + int(np.argmax(ys[i0:i1 + 1]))
@@ -481,11 +496,14 @@ def integrate(rt, y, rt_expected=np.nan, window=0.3, start=None, end=None, smoot
     outside = np.r_[y[:i0], y[i1 + 1:]].astype(float)
     if len(outside) >= 5:
         noise = 1.4826 * np.median(np.abs(outside - np.median(outside)))
-        noise = noise if noise > 0 else (np.std(outside) or 1.0)
+        noise = noise if noise > 0 else np.std(outside)
     else:
-        noise = max(float(min(seg_y[0], seg_y[-1])) * 0.1, 1.0)
+        noise = np.nan
+    # No arbitrary intensity-unit floor: S/N is unavailable without a measurable noise estimate.
+    if not np.isfinite(noise) or noise <= 0:
+        noise = np.nan
     return {"Found": area > 0 and height > 0, "RT": float(rt[apex]), "Area": area, "Height": height,
-            "S/N": float(height / noise) if noise > 0 else np.inf, "Start": float(rt[i0]), "End": float(rt[i1]),
+            "S/N": float(height / noise) if noise > 0 else np.nan, "Start": float(rt[i0]), "End": float(rt[i1]),
             "Points": int(i1 - i0 + 1), "Peaks in window": n_peaks, "Fit R²": r2, **shp}
 
 
@@ -505,7 +523,29 @@ def peaks(xics, method, samples=None, overrides=None, smooth=5, min_sn=3.0, base
             rt, y = x.get((c, "quant"), (np.array([]), np.array([])))
             se = overrides.get((f, c))
             p = integrate(rt, y, r["RT (min)"], r["RT window (min)"], *(se or (None, None)), smooth=smooth, **opts)
-            row = {"File": f, "Compound": c, **p, "Manual": se is not None}
+            finite = np.isfinite(rt) & np.isfinite(y)
+            inside = finite & (np.ones(len(rt), bool) if not np.isfinite(r["RT (min)"]) else
+                               np.abs(rt - r["RT (min)"]) <= r["RT window (min)"])
+            if len(rt) == 0:
+                status = "No extracted trace: check source, mass, MS level and function"
+            elif finite.sum() < 3:
+                status = "Fewer than 3 finite trace points"
+            elif not np.any(y[finite] > 0):
+                status = "No positive XIC signal: check mass tolerance and scan selection"
+            elif se is None and inside.sum() < 2:
+                status = "Too few scans in RT window"
+            elif not p["Found"]:
+                status = "No positive integrated peak: review RT window and baseline"
+            elif np.isfinite(p["S/N"]) and p["S/N"] < min_sn:
+                status = "Below minimum S/N"
+            elif not np.isfinite(p["S/N"]):
+                status = "Peak detected; S/N unavailable — review required"
+            else:
+                status = "Manually integrated" if se else "Peak detected"
+            row = {"File": f, "Compound": c, **p, "Manual": se is not None,
+                   "Detection status": status, "Trace points": int(finite.sum()),
+                   "Points in RT window": int(inside.sum()),
+                   "Maximum XIC intensity": float(np.max(y[finite])) if finite.any() else np.nan}
             if (c, "mz") in x:
                 from jilfema.ms import massacc
                 mrt, mzs = x[(c, "mz")]
@@ -514,7 +554,7 @@ def peaks(xics, method, samples=None, overrides=None, smooth=5, min_sn=3.0, base
             if (c, "qual") in x:
                 qrt, qy = x[(c, "qual")]
                 q = integrate(qrt, qy, p["RT"] if p["Found"] else r["RT (min)"], 0.05 if p["Found"] else
-                              r["RT (min)"], p["Start"] if p["Found"] else None, p["End"] if p["Found"] else None,
+                              r["RT window (min)"], p["Start"] if p["Found"] else None, p["End"] if p["Found"] else None,
                               smooth=smooth, baseline=baseline)
                 row["Qualifier area"] = q["Area"]
                 row["Ion ratio"] = q["Area"] / p["Area"] if p["Area"] > 0 else np.nan
@@ -854,6 +894,8 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
         elif not r["Found"]:
             f.append("not found")
         else:
+            if not np.isfinite(r.get("S/N", np.nan)):
+                f.append("S/N unavailable: review peak")
             if np.isfinite(r["Calculated"]):
                 if np.isfinite(r["LOD"]) and r["Calculated"] < r["LOD"]:
                     f.append("< LOD")
@@ -893,7 +935,8 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
             "Accuracy %", "Ion ratio"] + [f"Ion ratio {k}" for k in range(2, MAX_QUALIFIERS + 1)] + [
             "Confirm", "Start", "End", "Peaks in window", "Fit R²", "Measured m/z", "Mass error (ppm)",
             "m/z spread (ppm)", "m/z trend (ppm)", "FWHM (min)", "Width 5% (min)", "Tailing (USP)", "Asymmetry (10%)",
-            "Plates", "Resolution", "Purity (qualifier r)", "Manual", "Flags"]
+            "Plates", "Resolution", "Purity (qualifier r)", "Manual", "Flags",
+            "Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity"]
     return cal, d[[k for k in keep if k in d]].reset_index(drop=True), fits
 
 
