@@ -1010,4 +1010,11 @@ SECTIONS = [('',
   'Development checks: synthetic sample-list resolution, UTF-8/UTF-16/Windows encodings, XLSX, moved paths, '
   'duplicate and missing files, upload chunk bounds and cleanup, gzip cache isolation, exact project round trips, '
   'complete app navigation and browser screenshots. Validate with representative real acquisitions and your Windows '
-  'reader/converter before relying on a production batch.')]
+  'reader/converter before relying on a production batch.'),
+ ('1.0.5: calibration review without usable standards',
+  '1.0.5: calibration review without usable standards',
+  'A batch may contain samples but no standards with assigned nominal concentrations. The calibration chart\n'
+  'now stays open and displays “No usable standards” instead of raising KeyError: Nominal. The model/weighting\n'
+  'comparison also handles this case. Check that calibration injections have Type = Standard, that their\n'
+  'Level values match the per-compound concentration table, and that standards have not all been excluded.\n'
+  'This fix does not assign concentrations automatically or create a calibration from unknown samples.')]

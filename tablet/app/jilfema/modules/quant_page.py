@@ -735,8 +735,10 @@ def calibration_fig(c, fit, res, small=False, is_used=None, highlight=None):
     std = d[(d["Type"] == "Standard") & d["Nominal"].notna()]
     excl = S.get("qb_excl", set())
     fig = go.Figure()
-    used = std[~std["File"].map(lambda f: (f, c) in excl)]
-    off = std[std["File"].map(lambda f: (f, c) in excl)]
+    # An empty object-typed mask is interpreted as column selection by pandas.
+    excluded = std["File"].map(lambda f: (f, c) in excl).astype(bool)
+    used = std.loc[~excluded]
+    off = std.loc[excluded]
     fig.add_scatter(x=used["Nominal"], y=used["Response"], mode="markers", name="Standards",
                     marker=dict(color=TYPE_COLOURS["Standard"], size=6 if small else 9),
                     text=used["Sample name"], hovertemplate="%{text}<br>x %{x:.4g}<br>y %{y:.4g}<extra></extra>")
@@ -776,6 +778,9 @@ def calibration_fig(c, fit, res, small=False, is_used=None, highlight=None):
             fig.add_annotation(text="<br>".join(txt), xref="paper", yref="paper", x=0.02, y=0.98, showarrow=False,
                                xanchor="left", yanchor="top", align="left", bgcolor="rgba(255,255,255,0.8)",
                                font=dict(size=10 if small else 13))
+    if not fit and used.empty:
+        fig.add_annotation(text="No usable standards for calibration. Check sample roles and nominal levels.",
+                           xref="paper", yref="paper", x=0.5, y=0.5, showarrow=False)
     if highlight is not None:
         h = d[d["File"] == highlight]
         if len(h) and np.isfinite(h["Response"].iloc[0]):
@@ -2197,7 +2202,7 @@ def _weighting_table(c, res, iu):
     if iu is not None and "IS used" in d:
         d = d[d["IS used"] == iu]
     excl = S.get("qb_excl", set())
-    d = d[~d["File"].map(lambda f: (f, c) in excl)]
+    d = d.loc[~d["File"].map(lambda f: (f, c) in excl).astype(bool)]
     rows = []
     x, y = d["Nominal"].to_numpy(float), d["Response"].to_numpy(float)
     for m in Q.MODELS:

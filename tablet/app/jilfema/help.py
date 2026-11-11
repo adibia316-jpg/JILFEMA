@@ -29,6 +29,13 @@ uploaded anywhere, and after the first start no internet is needed.
 
 LC-MS files are loaded separately, under **🧬 MS identification → 📂 Import & convert files**.
 
+### Calibration review without usable standards (1.0.5)
+A batch may contain samples but no standards with assigned nominal concentrations. The calibration chart
+now stays open and displays “No usable standards” instead of raising KeyError: Nominal. The model/weighting
+comparison also handles this case. Check that calibration injections have Type = Standard, that their
+Level values match the per-compound concentration table, and that standards have not all been excluded.
+This fix does not assign concentrations automatically or create a calibration from unknown samples.
+
 ### Linked sample lists and large imports (1.0.4)
 On desktop, open **MS identification → Import & convert files → Sample list → linked data files**.
 Enter the local path of an exported CSV, TXT, TSV or XLSX sample list. Native MassLynx `.spl` and

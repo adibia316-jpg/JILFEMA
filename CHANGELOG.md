@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5 · Empty calibration review fix
+
+- Fix `KeyError: Nominal` when calibration review has no standards with nominal levels, including empty internal-standard subsets. Preserve columns in empty exclusion filters and show an explanation instead of crashing.
+- Apply the same fix to the model/weighting comparison; add regression tests for missing levels, empty subsets and excluded standards.
+
 ## 1.0.4 · Linked sample lists and large-data reliability
 
 - Resolve exported CSV/TXT/TSV/XLSX sample lists against local data, preview missing/ambiguous paths, browse listed runs and transfer metadata to target and non-target workflows.
