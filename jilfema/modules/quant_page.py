@@ -556,6 +556,11 @@ def render():
             _process(sel, meth, int(workers))
             st.rerun()
     if not S.get("qb_xics"):
+        if S.get("qb_errors"):
+            from jilfema.ms.quant_review import batch_overview
+            st.error("No files could be processed. Review the file errors before retrying.")
+            st.dataframe(batch_overview(use, meth, pd.DataFrame(), {}, S["qb_errors"]),
+                         hide_index=True, use_container_width=True)
         return
     if S.get("qb_errors"):
         st.warning("Not read: " + "; ".join(f"{k}: {v}" for k, v in S["qb_errors"].items()))
