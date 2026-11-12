@@ -58,7 +58,7 @@ class WindowsLauncherTests(unittest.TestCase):
             python=Path(directory)/'runtime'/'python.exe'
             with patch.object(W,'ensure_runtime',return_value=python),patch.object(W.subprocess,'call',return_value=0) as launch:
                 self.assertEqual(W.main(app),0)
-                launch.assert_called_once_with([str(python),str(app/'launch.py'),'--browser'],cwd=app)
+                launch.assert_called_once_with([str(python),str(app.resolve()/'launch.py'),'--browser'],cwd=app.resolve())
 
     @unittest.skipUnless(os.name == 'nt', 'native cmd.exe check')
     def test_batch_runs_from_folder_with_spaces(self):
