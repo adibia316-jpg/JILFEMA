@@ -1163,4 +1163,16 @@ SECTIONS = [('',
   'mass or bounded random examples after enabling Online look-ups. Save selected identities for offline reuse in '
   'MS/suspect screening, transformation products and prediction. Reference, source URL and UTC access time are '
   'retained alongside calculated-method sources. Compound identity is not measured toxicity or confirmation of a '
-  'detected peak. See docs/compound-discovery.md and the bundled CSV for references and validation limits.')]
+  'detected peak. See docs/compound-discovery.md and the bundled CSV for references and validation limits.'),
+ ('1.0.11: Online phylogeny and phenotype workflows',
+  '1.0.11: Online phylogeny and phenotype workflows',
+  'Optional Online look-ups now supports NCBI nucleotide/protein record search and selected GenBank/FASTA retrieval, '
+  'with accession references and source metadata. Use downloaded sequences for local alignment/phylogeny or as an '
+  'identification reference set; save project/reference CSVs to retain provenance. Phenotype & observed effects in '
+  'Ecotoxicology and Genomics provides PubChem assay observations, detailed readouts and protocols and PubMed '
+  'organism/phenotype literature searches. Reported activity strings, units and missing values are retained. Assay '
+  'hits do not automatically establish an organism phenotype, resistance, EC50, LC50 or MIC. Save records with their '
+  'source links and protocol context. See docs/online-biology-workflows.md for service documentation, bounds and '
+  'verification limits. Physical iPad execution remains unverified. Select assay/substance IDs to retrieve numerical '
+  'fields missing from summaries; endpoint, qualifier and unit fields are retained in provider long format with '
+  'depositor/study references.')]

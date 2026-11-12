@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.11 · Online phylogeny and phenotype evidence workflows
+
+- Search NCBI nucleotide/protein records, download selected GenBank/FASTA records with accession references, and use them in local alignment, phylogeny and reference identification.
+- Add PubChem BioAssay summaries, detailed reported readouts and protocol retrieval and PubMed phenotype-literature searches in ecotoxicology and genomics; retain original reported activity fields and evidence context.
+- Keep sequence provenance and downloaded reference-set citations in project files and identification exports; expose source-reference downloads for active sequences.
+- Extend the optional transport to cached UTF-8 text and public browser-worker requests; space NCBI requests within its no-key usage limit.
+- Update help, manuals, sidebar descriptions and tablet bundle. Physical iPad execution remains unverified.
+
+
 ## 1.0.10 · Offline compound coverage and optional online discovery
 
 - Bundle 68 additional source-referenced compounds, including 36 antibiotics across 12 classes; preserve the original primary and example lists.

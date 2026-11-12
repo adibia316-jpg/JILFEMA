@@ -265,10 +265,10 @@ def online_settings():
     """Switches for the optional online features; nothing goes online unless one is switched on."""
     from jilfema import online, updater
     s = online.settings()
-    st.caption("JILFEMA works offline. Each switch allows one kind of request; only formulas, masses, names or "
+    st.caption("JILFEMA works offline. Each switch allows one kind of request; only formulas, masses, names, public sequence/literature queries, accession IDs or "
                "fragment lists are sent — never your files or results. Every request is logged in "
                "~/.jilfema/online_log.txt.")
-    new = {"lookups": st.toggle("Compound & spectrum look-ups (PubChem, MassBank, CompTox)", s["lookups"],
+    new = {"lookups": st.toggle("Online look-ups (PubChem, NCBI, PubMed, MassBank, CompTox)", s["lookups"],
                                 key="os_lookups"),
            "maps": st.toggle("Map backgrounds (street, satellite, terrain)", s["maps"], key="os_maps"),
            "limits": st.toggle("Fetch current limit-value lists (EQS)", s["limits"], key="os_limits"),

@@ -89,6 +89,43 @@ TraceFinder. See docs/vendor-workflow-review.md for official sources, implemente
 JILFEMA does not reproduce proprietary vendor algorithms; numerical agreement needs representative raw-data
 validation. Da and ppm extraction options remain available and unchanged by these screening improvements.
 
+### Online phylogeny and phenotype workflows (1.0.11)
+
+Enable **Online look-ups** in sidebar → Online services; searches happen only when you press a lookup button.
+
+- **Sequences & phylogeny → Find sequences online (NCBI):** search nucleotide/protein records by organism,
+  marker/gene or accession. Choose a maximum record length (default 10,000), review the hits and tick **Use**.
+  Download up to 20 selected records; the workflow accepts at most 100,000 symbols per sequence and 500,000 total.
+- Save **FASTA**, **GenBank** and the **references CSV** locally. GenBank retains source annotations; metadata
+  include accession.version, organism, strain/isolate where reported, source URL and UTC access date.
+- **Use for alignment and phylogeny** loads the downloaded sequences into the existing local tools. Choose
+  homologous markers and suitable taxa before alignment; sequence similarity does not establish phenotype.
+- **Use as identification reference set** makes the downloaded FASTA available in **Identify sequences**.
+  Uploaded/path references take precedence. Online-reference hits include source URLs and citations.
+- Active sequence citations and downloaded reference sets are retained in saved **.jilfema** projects. The
+  active source-reference download is available while working through alignment and trees.
+- **Phenotype & observed effects**, available in both Ecotoxicology and Sequences & phylogeny, offers:
+  **PubChem assay observations** by compound CID, with text filtering and assay-description/protocol retrieval;
+  and **PubMed** organism/phenotype literature searches with PMID, DOI, paper metadata and references.
+- Select an **AID** and **SID** (assay and substance record) and choose **Fetch detailed reported assay readouts**
+  when summaries omit values. Endpoint/type, relation, value and units are retained as separate provider fields
+  in long format; numeric values, depositor IDs, study PMIDs/DOIs and raw JSON references are exported.
+- PubChem activity outcomes and strings/units are kept as reported, including qualifiers and missing entries.
+  Inspect assay context: enzyme/cell screens are not automatically organism phenotypes. Active/inactive does
+  not establish antibiotic resistance; activity values are not automatically EC50/LC50/MIC. Do not pool
+  different organisms, strains, endpoints or exposure durations without a justified study design.
+- **Use filtered observations as data table** loads that table for local review. Literature records identify
+  papers to read; the app does not infer observed effects from titles. Save protocol JSON and reference CSV
+  files for offline use. These observations remain separate from structure-based toxicity estimates.
+- Source references include database IDs, URLs and access timestamps. Cached answers can be up to 30 days old;
+  access time is not publication date. Only search terms/public IDs are sent, not loaded sample sequences.
+- NCBI requests are spaced to respect its no-key limit. Service/network errors are shown for retry.
+  Browser-worker lookups depend on service CORS/network support; physical iPad operation remains unverified.
+  Sequence processing requires Biopython; public lookup tables do not require RDKit.
+
+References: [NCBI E-utilities](https://www.ncbi.nlm.nih.gov/books/NBK25501/),
+[PubChem PUG REST](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest), and the downloaded record-specific references.
+
 ### Offline compounds and optional online discovery (1.0.10)
 
 - Your 26 primary compounds remain available. **Extended compounds (built in)** adds 68 compounds,
@@ -969,6 +1006,9 @@ Choose the **Function** at the top.
 8. **🗺️ Heat map of a data table:** samples × features (OTU/ASV counts, gene expression, metabolites,
    concentrations): log, relative abundance, z-score or CLR; most variable features; clustering of samples and
    features with dendrograms.
+
+9. **🌐 Find sequences online (NCBI):** retrieve accession-referenced public records for local alignment, trees or reference identification.
+10. **🌐 Phenotype & observed effects:** PubChem assay observations/protocols and PubMed literature, with source references.
 
 Guide for 16S rRNA (Yarza et al. 2014): ≥ 98.7 % identity — same species likely, ≥ 94.5 % — same genus. For
 publication-grade trees of divergent taxa, compare with a maximum-likelihood tree (IQ-TREE, RAxML).
