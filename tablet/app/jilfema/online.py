@@ -473,7 +473,7 @@ def parse_solubility(texts, mw):
 
 def pubchem_details(name=None, inchikey=None, mw=None, opener=None):
     """webchem-style record of one compound from PubChem: CID, CAS, category / use (MeSH pharmacological class or
-    use classification), measured pKa, log Kow and water solubility (mol/L) where PubChem has them, with the text
+    use classification), reported/predicted pKa, log Kow and water solubility (mol/L) where PubChem has them, with the text
     they came from. Only the name or InChIKey is sent."""
     path = f"compound/inchikey/{inchikey}" if inchikey else f"compound/name/{urllib.parse.quote(str(name).strip())}"
     try:

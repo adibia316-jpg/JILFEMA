@@ -24,4 +24,4 @@ The batch overview includes every planned non-Skip injection and compound, inclu
 
 These changes do not reproduce proprietary vendor integration algorithms. Numerical equivalence with MassLynx, Xcalibur, MassHunter or TraceFinder requires the same raw scans, channel, mass/RT windows, baseline and boundaries. Your large mzML acquisitions were unavailable for that comparison. Synthetic channel/completeness tests and screenshots demonstrate behaviour, not validation of your sample areas. Physical iPad execution remains unverified.
 
-See [vendor documentation references](vendor-workflow-review.md). Screenshots: [property evidence](progress/1.0.12-property-evidence.png), [target overview](progress/1.0.12-target-overview.png). Both use clearly labelled synthetic demonstrations.
+See [vendor documentation references](vendor-workflow-review.md). Screenshots: [property evidence](progress/1.0.12-property-evidence.png), [target overview](progress/1.0.12-target-overview.png). These use clearly labelled synthetic demonstrations. [Full target workspace](progress/1.0.12-target-workspace.png).
