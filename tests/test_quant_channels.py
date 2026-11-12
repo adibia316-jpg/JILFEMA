@@ -24,6 +24,23 @@ def test_channels():
     assert len(fallback[('U','quant')][1])==0
 
 
+def test_stored_transition_channels():
+    from jilfema.ms.io import Chromatogram
+    chroms=[Chromatogram('p','MRM',[1.],[10.],q1=200.,q3=100.,polarity='positive'),
+            Chromatogram('n','MRM',[1.],[90.],q1=200.,q3=100.,polarity='negative')]
+    m=Q.prepare_method(pd.DataFrame({'Compound':['P','N'],'Q1 (MRM/SIR)':[200.]*2,
+                                    'Q3 (MRM)':[100.]*2,'Polarity':['Positive','Negative']}))
+    out=Q.extract(SimpleNamespace(spectra=[],chromatograms=chroms),m)
+    np.testing.assert_allclose(out[('P','quant')][1],[10.])
+    np.testing.assert_allclose(out[('N','quant')][1],[90.])
+    # An unrelated documented channel cannot suppress an unknown-metadata target trace.
+    chroms=[Chromatogram('unknown','MRM',[1.],[7.],q1=200.,q3=100.),
+            Chromatogram('other','MRM',[1.],[10.],q1=400.,q3=300.,polarity='positive')]
+    m['Polarity']='From adduct';m['Adduct']='[M+H]+'
+    out=Q.extract(SimpleNamespace(spectra=[],chromatograms=chroms),m)
+    np.testing.assert_allclose(out[('P','quant')][1],[7.])
+
+
 def test_method_changes():
     m=Q.prepare_method(pd.DataFrame({'Compound':['A','B'],'m/z':[200.,300.]}))
     assert method_changes(m,m.iloc[::-1]).empty
@@ -53,4 +70,4 @@ def test_batch_completeness():
 
 
 if __name__=='__main__':
-    test_channels();test_method_changes();test_batch_completeness();print('passed: polarity and method-change regressions')
+    test_channels();test_stored_transition_channels();test_method_changes();test_batch_completeness();print('passed: polarity and method-change regressions')

@@ -295,7 +295,12 @@ def _transitions(source, method, extra=0.5):
         chroms = list(getattr(source, "chromatograms", []) or [])
     out = {}
     for _, r in rows.iterrows():
-        selected_chroms=_polarity_chroms(chroms,polarity_policy(r))
+        policy=polarity_policy(r)
+        quant_candidates=[c for c in chroms if _match_chromatogram([c], float(r["Q1 (MRM/SIR)"]),
+                           float(r["Q3 (MRM)"]) if pd.notna(r["Q3 (MRM)"]) else np.nan) is not None]
+        selected_quant=_polarity_chroms(quant_candidates,policy)
+        channel='*' if policy=='any' else _polarity(getattr(selected_quant[0],'polarity','')) if selected_quant else None
+        selected_chroms=chroms if channel=='*' else [c for c in chroms if _polarity(getattr(c,'polarity',''))==channel] if channel is not None else []
         lo, hi = (r["RT (min)"] - r["RT window (min)"] - extra, r["RT (min)"] + r["RT window (min)"] + extra) \
             if pd.notna(r["RT (min)"]) else (-np.inf, np.inf)
         for kind, q3 in (("quant", r["Q3 (MRM)"]), ("qual", r["Qualifier Q3 (MRM)"])):
