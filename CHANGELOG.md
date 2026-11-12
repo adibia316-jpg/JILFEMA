@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.8 · Chemical formula and decimal inputs
+
+- Accept Unicode subscript atom counts and whitespace in formula parsing; preserve strict rejection of unsupported isotope/charge notation.
+- Accept decimal commas in method numeric fields and report invalid explicit values instead of silently falling back.
+- Calculate exact ion mass from a blank m/z and formula/adduct; retain explicit masses and add advisory formula-mass and missing-RT checks.
+- Remove the misleading empty-compound prompt after an input validation error; update help, manuals and tablet bundle.
+
 ## 1.0.7 · Windows installation paths
 
 - Move Windows source-ZIP dependencies to a short per-user runtime path outside the extraction folder to avoid WinError 206 from nested ZIP names.

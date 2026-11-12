@@ -202,6 +202,8 @@ def _sample_box(names):
     S["qb_samples"] = cur
     counts = cur["Type"].value_counts()
     st.caption(" · ".join(f"{k}: {counts.get(k, 0)}" for k in Q.TYPES if counts.get(k, 0)))
+    st.caption("Standard/QC Level values are concentrations unless a level table maps them. "
+               "If 1, 2, … are level IDs, supply their actual concentrations in the level table.")
     return cur
 
 
@@ -240,6 +242,29 @@ def _method_box():
         st.error(str(e))
         return None
     st.caption(f"{len(meth)} compounds ({int(meth['Is internal standard'].sum())} internal standards).")
+    st.caption("Formulas accept ordinary or subscript digits (C15H12N2O or C₁₅H₁₂N₂O). Leave m/z blank to "
+               "calculate the exact ion mass from formula and adduct. Numeric fields accept a decimal dot or comma; "
+               "avoid thousands separators.")
+    mass_checks = []
+    for _, row in meth.iterrows():
+        if row["MS level"] != 1 or pd.notna(row["Q1 (MRM/SIR)"]):
+            continue
+        if not isinstance(row.get("Formula"), str) or not row["Formula"].strip():
+            continue
+        try:
+            expected = Q.target_mz(dict(row, **{"m/z": np.nan}))
+        except ValueError:
+            continue  # Formula-derived m/z validation already reports errors when it is required.
+        delta = (row["m/z"] - expected) / expected * 1e6
+        if abs(delta) > 5:
+            mass_checks.append(f"{row['Compound']}: {row['m/z']:.6f} entered; {expected:.6f} from formula/adduct ({delta:+.2f} ppm)")
+    if mass_checks:
+        st.warning("Formula/adduct cross-check differs by more than 5 ppm: " + "; ".join(mass_checks[:5]) +
+                   ". Check the ion assignment or leave m/z blank to calculate it. Your entered mass is retained.")
+    missing_rt = meth.loc[meth["RT (min)"].isna(), "Compound"].tolist()
+    if missing_rt:
+        st.warning("Expected RT is blank for " + ", ".join(missing_rt[:5]) +
+                   ". Automatic peak selection searches the entire extracted trace; enter the method RT to restrict it.")
     st.caption("Mass windows are ± half-widths. Fill Tolerance (Da) to override ppm; leave it blank to use ppm. "
                "If your vendor setting is a total width, divide it by two first. Reprocess after changing it.")
     with st.expander("Active mass windows · Da ↔ ppm"):
@@ -252,7 +277,7 @@ def _method_box():
         st.caption("The same Da half-width applies to each confirming ion; its ppm equivalent depends on its m/z. "
                    "An extraction window is not a claim of instrument mass accuracy. Stored MRM/SIR "
                    "chromatograms retain their acquisition windows; this setting cannot re-extract them.")
-    with st.expander("Level table (only if standards have different concentrations for different compounds)"):
+    with st.expander("Level table (map level IDs to concentrations, or set concentrations per compound)"):
         lv = S.get("qb_levels")
         up = st.file_uploader("Level table (rows = compounds, columns = level names)", type=["csv", "xlsx"],
                               key="qb_levels_up")
@@ -495,7 +520,9 @@ def render():
         names = list(S["qb_samples"]["File"]) if restored else _names(srcs)
         samples = _sample_box(names)
         meth = _method_box()
-        if meth is None or meth.empty:
+        if meth is None:
+            return  # The method editor has already shown its specific validation error.
+        if meth.empty:
             st.info("Add at least one compound.")
             return
         st.markdown("**4. Settings and processing**")
