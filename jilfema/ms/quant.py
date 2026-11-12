@@ -59,16 +59,37 @@ def _number(text):
     return m[-1].replace(",", ".") if m else ""
 
 
+def method_numbers(series, field):
+    """Parse method numbers with a dot or decimal comma; do not silently discard invalid entries."""
+    text = series.astype("string").str.strip()
+    blank = series.isna() | text.eq("").fillna(False)
+    normalized = text.str.replace(",", ".", regex=False)
+    values = pd.to_numeric(normalized, errors="coerce").astype(float)
+    invalid = ~blank & ~np.isfinite(values)
+    if invalid.any():
+        examples = ", ".join(repr(v) for v in series[invalid].head(3))
+        raise ValueError(f"{field}: invalid numeric value(s) {examples}. Use a dot or decimal comma, without thousands separators.")
+    return values
+
+
 def target_mz(row):
     """m/z of a compound: given, or from its formula and adduct."""
-    v = pd.to_numeric(pd.Series([row.get("m/z")]), errors="coerce").iloc[0]
-    if pd.notna(v) and v > 0:
+    raw = row.get("m/z")
+    v = method_numbers(pd.Series([raw]), "m/z").iloc[0] if isinstance(raw, str) else float(raw) if pd.notna(raw) else np.nan
+    if pd.notna(v):
+        if not np.isfinite(v) or v <= 0:
+            raise ValueError("m/z must be positive, or blank to calculate it from the formula.")
         return float(v)
     from jilfema.ms import chem
-    f = str(row.get("Formula") or "").strip()
+    formula = row.get("Formula")
+    f = str(formula).strip() if pd.notna(formula) else ""
     if not f:
         raise ValueError(f"{row.get('Compound')}: give an m/z or a formula.")
-    a = str(row.get("Adduct") or "[M+H]+")
+    adduct = row.get("Adduct")
+    a = str(adduct).strip().translate(str.maketrans("⁺⁻", "+-")) if pd.notna(adduct) else ""
+    a = a or "[M+H]+"
+    if a not in chem.ADDUCTS:
+        raise ValueError(f"Unknown adduct {a!r}; select an ion from the Adduct list.")
     return float(chem.ADDUCTS[a].mz(chem.monoisotopic_mass(chem.parse_formula(f))))
 
 
@@ -95,8 +116,13 @@ def prepare_method(method):
     if m["Compound"].duplicated().any():
         raise ValueError("Compound names must be unique: " + ", ".join(m.loc[m["Compound"].duplicated(),
                                                                                 "Compound"]))
-    for col in ("Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)"):
-        m[col] = pd.to_numeric(m[col], errors="coerce")
+    for col in ("m/z", "RT (min)", "RT window (min)", "Tolerance (ppm)", "Tolerance (Da)",
+                "Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)", "Qualifier m/z", "MS level",
+                "Function", "Precursor m/z", "Limit"):
+        m[col] = method_numbers(m[col], col)
+    m["Adduct"] = m["Adduct"].astype("string").fillna("").str.strip().str.translate(str.maketrans("⁺⁻", "+-"))
+    derive = m["m/z"].isna() & m["Q1 (MRM/SIR)"].isna()
+    m.loc[derive & m["Adduct"].eq(""), "Adduct"] = "[M+H]+"
     m["m/z"] = [(r["Q3 (MRM)"] if pd.notna(r["Q3 (MRM)"]) else r["Q1 (MRM/SIR)"]) if pd.notna(r["Q1 (MRM/SIR)"])
                 else target_mz(r) for _, r in m.iterrows()]
     m["RT window (min)"] = pd.to_numeric(m["RT window (min)"], errors="coerce").fillna(0.3)

@@ -1123,4 +1123,28 @@ SECTIONS = [('',
   'python windows_setup.py --python-path prints the runtime interpreter path without installing packages; use\n'
   'that full quoted path instead of the older .venv\\Scripts\\python commands. To rebuild a broken environment,\n'
   'close JILFEMA, remove or rename only that runtime directory, and launch again. macOS/Linux launchers continue\n'
-  'to use their existing in-app environment.')]
+  'to use their existing in-app environment.'),
+ ('1.0.8: formula and numeric entry',
+  '1.0.8: formula and numeric entry',
+  '### Formula and numeric entry (1.0.8)\n'
+  'Formulas accept ordinary digits and Unicode subscript counts copied from documents, for example C15H12N2O\n'
+  'or C₁₅H₁₂N₂O. Ordinary and Unicode whitespace is ignored. Superscript isotope labels and charges in a formula\n'
+  'are not silently converted into atom counts: use supported formula syntax and put the ion in Adduct.\n'
+  'Copied superscript +/− signs are normalized in the Adduct field.\n'
+  'For carbamazepine, C15H12N2O with [M+H]+ gives approximately m/z 237.102239. Leave m/z blank to calculate it\n'
+  'from the formula/adduct; an empty adduct then defaults explicitly to [M+H]+. Select the correct adduct for your\n'
+  'acquisition, especially negative mode. An explicitly entered m/z is retained, even if rounded. The compound\n'
+  'editor warns when its MS1 mass differs from the formula/adduct mass by more than 5 ppm. This is an advisory\n'
+  'cross-check, not a change to your chosen ppm or Da extraction window. For example, 237.1 differs by about\n'
+  '9.45 ppm and can miss the theoretical ion with a ±5 ppm window.\n'
+  'Method numeric fields accept a decimal dot or comma: 237.1022 / 237,1022; 0.5 / 0,5; 0.05 / 0,05.\n'
+  'Do not include thousands separators or unit suffixes in numeric cells. Ambiguous/malformed numeric text is\n'
+  'reported with its field name rather than silently replaced by a default or formula-derived mass. Blank optional\n'
+  'values retain their documented defaults. A missing expected RT is allowed, but warns that automatic selection\n'
+  'searches the entire extracted trace. Enter the method RT and RT window to restrict the peak search.\n'
+  'An invalid compound entry shows its specific error without the misleading additional Add at least one\n'
+  'compound message. The Windows short-path installation fix and both adjustable Da and ppm settings remain.\n'
+  'For More qualifier m/z lists, use decimal dots and semicolons between ions; that text-list field uses commas as '
+  'separators, not decimal marks. Standard/QC Level values are treated as concentrations unless a level table maps '
+  'their identifiers to actual concentrations. If your 9/10 entries are level IDs, supply their concentration '
+  'mapping rather than using those IDs as concentrations.')]

@@ -43,3 +43,7 @@ All samples shown are synthetic. The 10 GB setting was checked in the browser wi
 - [Predicted TP list used in feature annotation with evidence and provenance](15-tp-suspect-evidence.png)
 
 Both previews use production UI components with synthetic data, not the user's acquisitions. Candidate scores and predicted origins do not establish confirmed identification.
+
+## Chemical input handling (1.0.8)
+
+[Subscript formula accepted and exact ion mass calculated](16-chemical-inputs.png) — the production compound editor with illustrative carbamazepine settings. The RT is intentionally blank to demonstrate the new warning; this is not a sample measurement or an extraction-window recommendation.

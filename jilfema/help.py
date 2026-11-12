@@ -89,6 +89,28 @@ TraceFinder. See docs/vendor-workflow-review.md for official sources, implemente
 JILFEMA does not reproduce proprietary vendor algorithms; numerical agreement needs representative raw-data
 validation. Da and ppm extraction options remain available and unchanged by these screening improvements.
 
+### Formula and numeric entry (1.0.8)
+Formulas accept ordinary digits and Unicode subscript counts copied from documents, for example C15H12N2O
+or C₁₅H₁₂N₂O. Ordinary and Unicode whitespace is ignored. Superscript isotope labels and charges in a formula
+are not silently converted into atom counts: use supported formula syntax and put the ion in Adduct.
+Copied superscript +/− signs are normalized in the Adduct field.
+
+For carbamazepine, C15H12N2O with [M+H]+ gives approximately m/z 237.102239. Leave m/z blank to calculate it
+from the formula/adduct; an empty adduct then defaults explicitly to [M+H]+. Select the correct adduct for your
+acquisition, especially negative mode. An explicitly entered m/z is retained, even if rounded. The compound
+editor warns when its MS1 mass differs from the formula/adduct mass by more than 5 ppm. This is an advisory
+cross-check, not a change to your chosen ppm or Da extraction window. For example, 237.1 differs by about
+9.45 ppm and can miss the theoretical ion with a ±5 ppm window.
+
+Method numeric fields accept a decimal dot or comma: 237.1022 / 237,1022; 0.5 / 0,5; 0.05 / 0,05.
+Do not include thousands separators or unit suffixes in numeric cells. Ambiguous/malformed numeric text is
+reported with its field name rather than silently replaced by a default or formula-derived mass. Blank optional
+values retain their documented defaults. A missing expected RT is allowed, but warns that automatic selection
+searches the entire extracted trace. Enter the method RT and RT window to restrict the peak search.
+For More qualifier m/z lists, use decimal dots and semicolons between ions; that text-list field uses commas as separators, not decimal marks. Standard/QC Level values are treated as concentrations unless a level table maps their identifiers to actual concentrations. If your 9/10 entries are level IDs, supply their concentration mapping rather than using those IDs as concentrations.
+An invalid compound entry shows its specific error without the misleading additional Add at least one
+compound message. The Windows short-path installation fix and both adjustable Da and ppm settings remain.
+
 ### Keep ppm and compare Da extraction windows (1.0.5)
 The compound list retains Tolerance (ppm), with the existing default ±5 ppm. The optional Tolerance (Da)
 column adds a symmetric ±Da half-width. Leave Da blank to use ppm; a positive Da value takes precedence

@@ -34,7 +34,9 @@ _TOKEN = re.compile(r"([A-Z][a-z]?)(\d*)|(\()|(\))(\d*)")
 
 def parse_formula(text):
     """'C8H10N4O2', 'CH3COO', 'C2H3(OH)2' → {'C': 8, ...}. Raises ValueError on unknown elements."""
-    text = text.replace(" ", "")
+    # Clipboard formulas often use typographic atom counts. Do not normalize superscript
+    # isotope labels or charge notation into a different molecular composition.
+    text = re.sub(r"\s+", "", str(text).translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")))
     stack = [{}]
     pos = 0
     for m in _TOKEN.finditer(text):

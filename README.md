@@ -27,6 +27,10 @@ now preview matching metadata, validate ambiguous entries and handle Windows pat
 Compound-list imports have explicit retention-time units. See in-app Help → MS identification for acquisition limits,
 scan-time behaviour, candidate evidence and detailed import instructions.
 
+## Chemical input improvements · 1.0.8
+
+Compound formulas accept ordinary or subscript digits. Method numbers accept decimal dots or commas. Leave m/z blank to calculate the exact ion mass from formula and adduct; explicit masses remain unchanged. The editor warns about formula-mass differences and missing RT, and identifies malformed numeric fields. Both Da and ppm options and the Windows short-path launcher are retained.
+
 ## Review and screening evidence · 1.0.6
 
 Target review adds exception filters and counts. Suspect/non-target and TP workflows gain explicit survey selection, conservative confidence labels and a predicted-TP-to-annotation handoff. See [vendor workflow review](docs/vendor-workflow-review.md) for references to Waters, Thermo and Agilent documentation, implemented changes and remaining validation work. Both Da and ppm extraction options are retained.
