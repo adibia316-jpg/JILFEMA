@@ -48,6 +48,12 @@ def test_input_guards():
             raise AssertionError('Invalid data accepted')
 
 
+def test_rank_methods_allow_constant_group_responses():
+    table, _ = e.noec_continuous([0, 0, 0, 1, 1, 1], [10, 10, 10, 2, 2, 2], method='Dunn (Holm)')
+    assert np.isfinite(table['p (one-sided)'].iloc[1])
+    assert table['Significant'].iloc[1]
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):

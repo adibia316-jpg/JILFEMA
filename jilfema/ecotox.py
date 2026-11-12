@@ -428,8 +428,8 @@ def noec_continuous(x, y, direction="decrease", method="Dunnett", alpha=0.05):
     resid = d["y"] - d.groupby("x")["y"].transform("mean")
     df_e = len(d) - len(concs)
     mse = float(np.sum(resid ** 2) / df_e) if df_e > 0 else np.nan
-    if not np.isfinite(mse) or mse <= 0:
-        raise ValueError("NOEC tests need within-group response variation.")
+    if (method == "Dunnett" or method.startswith("Williams")) and (not np.isfinite(mse) or mse <= 0):
+        raise ValueError("Dunnett and Williams tests need within-group response variation.")
     if method == "Welch (Holm)" and any(ctrl.var(ddof=1) + g.var(ddof=1) <= 0 for g in groups):
         raise ValueError("Welch comparisons need variance in at least one group of each comparison.")
     extra = {}
