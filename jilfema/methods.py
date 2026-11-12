@@ -182,6 +182,8 @@ REFS = {
 
 NOEC_NAMES = {"Dunnett": "Dunnett's test", "Williams (step-down)": "the step-down Williams test",
               "Jonckheere-Terpstra (step-down)": "the step-down Jonckheere-Terpstra test",
+              "Dunn (Holm)": "Dunn many-to-control rank tests with tie correction and Holm adjustment",
+              "Welch (Holm)": "Welch many-to-control t-tests with Holm adjustment",
               "Mann-Whitney (Holm)": "Mann-Whitney tests with Holm correction"}
 
 
