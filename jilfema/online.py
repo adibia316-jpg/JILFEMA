@@ -437,7 +437,7 @@ def parse_pka(texts):
     """pKa values in PubChem 'Dissociation Constants' texts (e.g. 'pKa = 4.15', 'pKa1 = 2.4; pKa2 = 7.4')."""
     vals = []
     for t in texts:
-        for m in re.finditer(r"pK[ab]?\s*\d?\s*(?:\([^)]*\))?\s*[=:≈~]?\s*" + _NUM, t, flags=re.I):
+        for m in re.finditer(r"pKa?(?![A-Za-z])\s*\d?\s*(?:\([^)]*\))?\s*[=:≈~]?\s*" + _NUM, t, flags=re.I):
             v = float(m.group(1))
             if -2 < v < 16:
                 vals.append(v)

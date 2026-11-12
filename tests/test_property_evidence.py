@@ -9,6 +9,11 @@ from jilfema import property_evidence as E,online
 from jilfema.ms import props as P
 
 
+def test_pka_does_not_mislabel_pkb():
+    assert online.parse_pka(['pKb = 4.2'])==[]
+    assert online.parse_pka(['pKa1 = 2.4; pKa2 = 7.4'])==[2.4,7.4]
+
+
 def base():
     return pd.DataFrame([P.properties('Synthetic benzene example','c1ccccc1',7,[])])
 

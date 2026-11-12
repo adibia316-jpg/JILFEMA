@@ -1041,7 +1041,7 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
             "Confirm", "Start", "End", "Points", "Peaks in window", "Fit R²", "Measured m/z", "Mass error (ppm)",
             "m/z spread (ppm)", "m/z trend (ppm)", "FWHM (min)", "Width 5% (min)", "Tailing (USP)", "Asymmetry (10%)",
             "Plates", "Resolution", "Purity (qualifier r)", "Manual", "Flags",
-            "Detection status", "Trace points", "Points", "Points in RT window", "Maximum XIC intensity"]
+            "Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity"]
     return cal, d[[k for k in keep if k in d]].reset_index(drop=True), fits
 
 

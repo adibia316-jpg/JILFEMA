@@ -33,6 +33,10 @@ def test_method_changes():
     assert method_changes(m,new).empty  # full-run cache can be narrowed
     assert not method_changes(new,m).empty
     assert not method_changes(m,m.iloc[:1]).empty
+    runs,samples,method,truth=Q.simulate_batch(n_samples=1,n_compounds=2)
+    x,_=Q.extract_many(runs,method)
+    _,results,_=Q.quantify(Q.peaks(x,method),samples,method)
+    assert results.columns.is_unique and 'Points' in results
 
 
 def test_batch_completeness():
