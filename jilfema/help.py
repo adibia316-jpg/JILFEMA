@@ -1,6 +1,11 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### Referenced properties and target review (1.0.12)
+Choose a preferred online provider; fallback providers fill gaps. In Compound properties or Effect concentration prediction, expand Property evidence to review values, citations, conditions and units, import other referenced parameters or save compounds for offline reuse. Alternative values are retained, not averaged. ECHA, EPI/ECOSAR and QSAR Toolbox are reference/import workflows.
+
+Target methods now include Polarity. From adduct keeps acquisition channels separate; Positive/Negative require matching metadata, and Any deliberately allows mixing. Changed extraction settings show a reprocessing report. The batch overview includes failed/unprocessed injections and missing traces without inventing measurements. See docs/property-source-workflow.md for details and validation limits.
+
 ### Starting JILFEMA
 - **Windows:** double-click `start_windows.bat`.
 - **Mac:** double-click `start_mac.command`. The first time, right-click it → **Open** → **Open**.

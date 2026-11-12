@@ -38,3 +38,11 @@ This review uses official vendor documentation as design references. JILFEMA doe
 - [Thermo TraceFinder User Guide, 5.2](https://docs.thermofisher.com/api/khub/documents/qgRICSvfOIi09qTFqKhhZg/content).
 - [Waters MassLynx high-resolution applications / MetaboLynx](https://www.waters.com/waters/en_US/MassLynx-High-Resolution-Applications/nav.htm?cid=513803&locale=101).
 - [Schymanski et al., 2014: communicating identification confidence](https://doi.org/10.1021/es5002105).
+
+## 1.0.12 follow-up: Xcalibur, MassHunter, TraceFinder and MZmine
+
+The follow-up adds acquisition-polarity separation, a keyed extraction-change report and a complete planned-injection/target overview. These support the method/result distinction in Xcalibur and exception-oriented batch review in MassHunter/TraceFinder. MZmine informs explicit targeted mass/RT windows and scan filters; chemical identities are not merged merely because windows overlap. Existing manual integration audit remains in use. See [implementation and limits](property-source-workflow.md).
+
+- [MZmine targeted feature detection](https://mzmine.github.io/mzmine_documentation/latest/module_docs/lc-ms_featdet/targeted_featdet/targeted-featdet.html).
+- [MZmine local minimum resolver](https://mzmine.github.io/mzmine_documentation/latest/module_docs/featdet_resolver_local_minimum/local-minimum-resolver.html).
+- [Agilent quantitative analysis](https://www.agilent.com/en/p/software-informatics/mass-spectrometry/quantitative-analysis).

@@ -1,5 +1,5 @@
 {
- "version": "3325e58be59f",
+ "version": "8ccd81a8d829",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -82,6 +82,7 @@
   "jilfema/modules/nontarget_page.py",
   "jilfema/modules/plate_page.py",
   "jilfema/modules/power_page.py",
+  "jilfema/modules/property_sources.py",
   "jilfema/modules/props_page.py",
   "jilfema/modules/qc.py",
   "jilfema/modules/quant_page.py",
@@ -119,6 +120,7 @@
   "jilfema/ms/qaqc.py",
   "jilfema/ms/qcstats.py",
   "jilfema/ms/quant.py",
+  "jilfema/ms/quant_review.py",
   "jilfema/ms/review.py",
   "jilfema/ms/rtpredict.py",
   "jilfema/ms/sample_report.py",
@@ -137,7 +139,9 @@
   "jilfema/plotkit.py",
   "jilfema/power.py",
   "jilfema/project.py",
+  "jilfema/property_evidence.py",
   "jilfema/pt.py",
+  "jilfema/reference_sites.py",
   "jilfema/report.py",
   "jilfema/security.py",
   "jilfema/seq.py",

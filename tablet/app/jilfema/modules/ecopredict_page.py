@@ -71,12 +71,14 @@ def page(df=None):
             S["ep_base"] = base
             S["ep_missing"] = [m for m in S["ep_missing"] if m not in set(found["Query"])] + still
             S["ep_ver"] = S.get("ep_ver", 0) + 1
+    from jilfema.modules.property_sources import preferences
+    preferred,alternatives=preferences('ep_lookup')
     from jilfema import online
     if online.enabled() and st.button("🌐 Complete from the internet (measured pKa, log Kow, solubility, CAS, use)",
                                       key="ep_full"):
         bar = st.progress(0.0)
         meas = base[E.MEASURED].copy()
-        base, msgs = P.enrich_online(base, ph, fragments=False, progress=lambda f, n: bar.progress(f, text=n))
+        base, msgs = P.enrich_online(base, ph, fragments=False, preferred=preferred, alternatives=alternatives, progress=lambda f, n: bar.progress(f, text=n))
         bar.empty()
         for col in E.MEASURED:
             base[col] = meas[col].values
@@ -94,22 +96,28 @@ def page(df=None):
         ed = st.data_editor(base[["Compound"] + EDIT], hide_index=True, disabled=["Compound"],
                             key=f"ep_ed_{S.get('ep_ver', 0)}",
                             column_config={c: st.column_config.NumberColumn(format="%.4g") for c in EDIT})
-        for col in EDIT:
-            base[col] = ed[col].values
-        S["ep_base"] = base
+        from jilfema.property_evidence import capture_edits
+        base = capture_edits(base,ed,EDIT)
+        S['ep_base'] = base
         st.caption("Log Kow and pKa change speciation, log D, Koc, BCF and the predicted toxicity; measured L(E)C50 "
                    "values replace the predicted ones in the lowest value, GHS class, PNEC and the T criterion.")
+    from jilfema.modules.property_sources import panel as evidence_panel
+    base=evidence_panel(base,ph,'ep_sources')
+    S['ep_base']=base
+    if S.pop('ep_sources_needs_rerun',False):
+        S['ep_ver']=S.get('ep_ver',0)+1
+        st.rerun()
     res = _predict(base, ph, use_logd)
     S["ep_result"] = res
 
     allc = [X.STRUCT] + E.COLUMNS + [c for c in E.EXTRA + E.MEASURED if c not in E.COLUMNS]
     c = st.columns([5, 1, 1])
-    cols = c[0].multiselect("Columns (in this order; remove ✕ or add any)", allc, default=E.COLUMNS + ["Reference"], key="ep_cols")
+    cols = c[0].multiselect("Columns (in this order; remove ✕ or add any)", allc, default=E.COLUMNS + ["Reference", "Property sources"], key="ep_cols")
     if c[1].button("All", key="ep_all", use_container_width=True):
         S["ep_cols"] = allc
         st.rerun()
     if c[2].button("Default", key="ep_def", use_container_width=True):
-        S["ep_cols"] = list(E.COLUMNS) + ["Reference"]
+        S["ep_cols"] = list(E.COLUMNS) + ["Reference", "Property sources"]
         st.rerun()
     shown = [x for x in cols if x != X.STRUCT and x in res.columns]
     ren = {"Log D (pH)": f"Log D (pH {ph:g})", "Speciation (pH)": f"Speciation (pH {ph:g})"}

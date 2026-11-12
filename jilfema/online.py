@@ -19,6 +19,7 @@ import re
 import os
 import time
 import sys
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -33,9 +34,12 @@ TIMEOUT = 30
 PUBCHEM = "https://pubchem.ncbi.nlm.nih.gov/rest/pug"
 EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
 MASSBANK = "https://massbank.eu/MassBank-api"
-COMPTOX = "https://api-ccte.epa.gov"
+COMPTOX = "https://comptox.epa.gov/ctx-api"
 GNPS_MASST = "https://fasst.gnps2.org/fastsearch/"
 PROPS = "Title,MolecularFormula,MonoisotopicMass,SMILES,InChIKey,XLogP"
+_RATE_LOCK = threading.Lock()
+_RATE_LAST = {}
+
 PROPS_OLD = "Title,MolecularFormula,MonoisotopicMass,CanonicalSMILES,InChIKey,XLogP"
 
 DEFAULTS = {"lookups": False, "updates": False, "maps": False, "limits": False, "comptox_key": "",
@@ -91,6 +95,14 @@ def fetch(url, data=None, headers=None, what="lookups", cache_days=30, opener=No
             return json.load(fh)
     h = {"User-Agent": "JILFEMA (open-source lab software)", "Accept": "text/plain" if response_format == "text" else "application/json"}
     h.update(headers or {})
+    if opener is None:
+        host=urllib.parse.urlparse(url).hostname
+        interval=0.25 if host=='pubchem.ncbi.nlm.nih.gov' else 0.4 if host=='eutils.ncbi.nlm.nih.gov' else 0
+        if interval:
+            with _RATE_LOCK:
+                pause=interval-(time.monotonic()-_RATE_LAST.get(host,0))
+                if pause>0:time.sleep(pause)
+                _RATE_LAST[host]=time.monotonic()
     req = urllib.request.Request(url, data=data, headers=h)
     op = opener or urllib.request.build_opener(security._SafeRedirect)
     try:
@@ -278,11 +290,12 @@ def candidates(formula=None, mass=None, ppm=5.0, services=("PubChem",), opener=N
 _CAS = re.compile(r"^\d{2,7}-\d{2}-\d$")
 
 
-def pubchem_cas(name, opener=None):
+def pubchem_cas(name, opener=None, cid=None):
     """The CAS number of a compound name from PubChem's synonyms (first with a valid check digit), or ''."""
     from jilfema.ms.props import cas_ok
     try:
-        js = fetch(f"{PUBCHEM}/compound/name/{urllib.parse.quote(str(name).strip())}/synonyms/JSON", opener=opener)
+        path=f"compound/cid/{int(cid)}" if cid is not None else "compound/name/"+urllib.parse.quote(str(name).strip())
+        js = fetch(f"{PUBCHEM}/{path}/synonyms/JSON", opener=opener)
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return ""
@@ -295,37 +308,63 @@ def pubchem_cas(name, opener=None):
 
 
 def comptox_properties(name, opener=None):
-    """CompTox (CTX API, own key) physical-chemical properties of a compound name: DTXSID, CAS and, where present,
-    water solubility (mol/L), log Kow and pKa (acidic / basic), experimental values preferred over predicted (OPERA).
-    Returns a dict ('' / None where missing)."""
+    """EPA CTX experimental/predicted records, retaining individual values and citations.
+
+    API schema: USEPA/ccte-api-docs chemical.json. Solubility units are explicitly
+    normalized; unknown units are not silently assumed to be mol/L. Requires an EPA key.
+    """
+    from jilfema.property_evidence import normalized, finite
     key = settings().get("comptox_key", "")
     if not key:
-        raise ValueError("CompTox needs a free API key (US EPA), entered in ⚙️ Online services.")
+        raise ValueError("CompTox needs your EPA API key in Online services.")
     hdr = {"x-api-key": key}
-    hits = fetch(f"{COMPTOX}/chemical/search/equal/{urllib.parse.quote(str(name).strip())}", headers=hdr,
-                 opener=opener) or []
-    if isinstance(hits, dict):
-        hits = [hits]
-    if not hits:
-        return {}
-    dtxsid = hits[0].get("dtxsid", "")
-    out = {"DTXSID": dtxsid, "CAS": hits[0].get("casrn", ""), "Name": hits[0].get("preferredName", "")}
-    props = fetch(f"{COMPTOX}/chemical/property/search/by-dtxsid/{dtxsid}", headers=hdr, opener=opener) or []
-    best = {}
-    for p in props:
-        nm = str(p.get("name", "")).lower()
-        kind = str(p.get("propType", "")).lower()  # experimental / predicted
-        val = p.get("value")
-        for field, words in (("Water solubility (mol/L)", ("water solubility",)), ("Log Kow", ("logkow", "octanol")),
-                             ("pKa (acid)", ("pka acidic", "pkaa", "acidic pka")),
-                             ("pKa (base)", ("pka basic", "pkab", "basic pka"))):
-            if any(w in nm for w in words) and val is not None:
-                rank = 0 if kind.startswith("exp") else 1
-                if field not in best or rank < best[field][0]:
-                    best[field] = (rank, float(val), "experimental" if rank == 0 else "predicted (OPERA)")
-    for field, (_, v, how) in best.items():
-        out[field] = v
-        out[field + " source"] = f"CompTox {how}"
+    hits = fetch(f"{COMPTOX}/chemical/search/equal/{urllib.parse.quote(str(name).strip())}", headers=hdr, opener=opener) or []
+    if isinstance(hits, dict): hits = [hits]
+    if not hits: return {}
+    unique = {str(r.get('dtxsid','')):r for r in hits if r.get('dtxsid')}
+    if len(unique) != 1:
+        raise ValueError("CompTox returned ambiguous identities; use a unique CAS number or DTXSID.")
+    sid, hit = next(iter(unique.items()))
+    out = {'DTXSID':sid,'CAS':hit.get('casrn',''),'Name':hit.get('preferredName',''),
+           'SMILES':hit.get('smiles',''),'Property observations':[],'Warnings':[]}
+    mw = None
+    try:
+        from rdkit import Chem
+        from rdkit.Chem import Descriptors
+        mol = Chem.MolFromSmiles(out['SMILES']) if out['SMILES'] else None
+        if mol is not None: mw = Descriptors.MolWt(mol)
+    except ImportError: pass
+    for kind in ('experimental','predicted'):
+        try:
+            items = fetch(f"{COMPTOX}/chemical/property/{kind}/search/by-dtxsid/{sid}",headers=hdr,opener=opener) or []
+        except urllib.error.HTTPError as exc:
+            if exc.code in (401,403):raise
+            out['Warnings'].append(f'{kind} endpoint unavailable: {exc}');continue
+        for record in items:
+            raw_name = str(record.get('propName',''))
+            n = re.sub(r'[^a-z0-9]','',raw_name.lower())
+            unit = record.get('propUnit') or ''
+            prop = None
+            if n in ('logkow','logp','logpow') or ('octanol' in n and 'log' in str(unit).lower()): prop='Log Kow'
+            elif 'watersolubility' in n: prop='Water solubility (mol/L)'
+            elif 'pka' in n and ('acid' in n or 'pkaa' in n): prop='pKa (acid)'
+            elif 'pka' in n and ('basic' in n or 'base' in n or 'pkab' in n): prop='pKa (base)'
+            if prop is None or not finite(record.get('propValue')): continue
+            try: value = normalized(prop, record['propValue'], unit, mw)
+            except ValueError as exc:
+                out['Warnings'].append(f"{raw_name}: {exc}"); continue
+            text = record.get('propValueText') or record.get('propValueString') or record.get('propValueOriginal') or ''
+            qualifier = next((q for q in ('<=','>=','<','>') if str(text).lstrip().startswith(q)), '=')
+            citation = '; '.join(str(record.get(k) or '') for k in ('sourceName','publicSourceName','lsCitation','lsDoi','briefCitation') if record.get(k))
+            details = json.dumps({k:record.get(k) for k in ('propValue','propUnit','propValueOriginal','propValueText',
+                'expDetailsTemperatureC','expDetailsPh','adConclusion','adReasoning') if record.get(k) is not None}, ensure_ascii=False)
+            entry = {'Property':prop,'Value':value,'Evidence type':'Experimental (reported)' if kind=='experimental' else 'Predicted',
+                     'Record URL':record.get('directUrl') or record.get('publicSourceUrl') or f'https://comptox.epa.gov/dashboard/chemical/details/{sid}',
+                     'Reference':citation,'Conditions / original text':details,'Qualifier':qualifier,
+                     'Model / version':str(record.get('modelName') or '')+' '+str(record.get('modelId') or '')}
+            out['Property observations'].append(entry)
+            if prop not in out and qualifier=='=':
+                out[prop]=value; out[prop+' source']='CompTox '+kind
     return out
 
 
@@ -361,6 +400,38 @@ def _pug_view(cid, heading, opener=None):
         raise
     return [s for s in _strings(js.get("Record", {})) if s.strip()]
 
+
+
+def _pug_observations(cid, heading, opener=None):
+    try:
+        js = fetch(f"{PUG_VIEW}/{int(cid)}/JSON?heading={urllib.parse.quote(heading)}", opener=opener)
+    except urllib.error.HTTPError as exc:
+        if exc.code in (400,404): return []
+        raise
+    record = js.get('Record',{})
+    refs = {r.get('ReferenceNumber'):r for r in record.get('Reference',[])}
+    rows=[]
+    def walk(node,path=()):
+        if not isinstance(node,dict):return
+        path=path+(str(node.get('TOCHeading','')),)
+        for info in node.get('Information',[]):
+            texts = _strings(info.get('Value',{}))
+            if not texts:continue
+            number=info.get('ReferenceNumber')
+            numbers=number if isinstance(number,list) else [number]
+            references=[refs.get(n,{}) for n in numbers]
+            reference=references[0] if references else {}
+            url=reference.get('URL') or f'https://pubchem.ncbi.nlm.nih.gov/compound/{cid}'
+            context=' / '.join(path)
+            kind='Experimental (reported)' if 'Experimental Properties' in context else 'Predicted' if 'Computed Properties' in context else 'Reported (review)'
+            for reference in references or [{}]:
+                url=reference.get('URL') or f'https://pubchem.ncbi.nlm.nih.gov/compound/{cid}'
+                rows.append({'texts':texts,'Record URL':url,'Evidence type':kind,
+                             'Reference':json.dumps(reference,ensure_ascii=False) if reference else f'PubChem CID {cid}',
+                             'Conditions / original text':' | '.join(texts)})
+        for child in node.get('Section',[]):walk(child,path)
+    walk(record)
+    return rows
 
 def parse_pka(texts):
     """pKa values in PubChem 'Dissociation Constants' texts (e.g. 'pKa = 4.15', 'pKa1 = 2.4; pKa2 = 7.4')."""
@@ -416,28 +487,49 @@ def pubchem_details(name=None, inchikey=None, mw=None, opener=None):
         return {}
     cid = cids[0]
     out = {"CID": cid, "Link": f"https://pubchem.ncbi.nlm.nih.gov/compound/{cid}"}
+    out['Warnings']=[]
+    def view(heading):
+        try:return _pug_view(cid,heading,opener)
+        except Exception as exc:
+            out['Warnings'].append(f'{heading}: {exc}');return []
     try:
-        out["CAS"] = pubchem_cas(name, opener=opener) if name else ""
+        out["CAS"] = pubchem_cas(name or "", opener=opener, cid=cid)
     except Exception:  # noqa: BLE001
         out["CAS"] = ""
     if not out["CAS"]:
         from jilfema.ms.props import cas_ok
-        out["CAS"] = next((s for s in _pug_view(cid, "CAS", opener) if _CAS.match(s) and cas_ok(s)), "")
-    cls = _pug_view(cid, "MeSH Pharmacological Classification", opener)
+        out["CAS"] = next((s for s in view("CAS") if _CAS.match(s) and cas_ok(s)), "")
+    cls = view("MeSH Pharmacological Classification")
     if not cls:
-        cls = _pug_view(cid, "Use Classification", opener)
+        cls = view("Use Classification")
     terms = [c for c in cls if len(c) < 80 and not c.lower().startswith(("http", "a ", "an ", "the "))]
     if terms:
         out["Category/Use"] = "; ".join(dict.fromkeys(terms[:3]))
-    pk = parse_pka(_pug_view(cid, "Dissociation Constants", opener))
+    pk = parse_pka(view("Dissociation Constants"))
     if pk:
         out["pKa values"] = pk
-    lp, txt = parse_logp(_pug_view(cid, "LogP", opener))
+    lp, txt = parse_logp(view("LogP"))
     if lp is not None:
         out["Log Kow"], out["Log Kow text"] = lp, txt
-    s, txt = parse_solubility(_pug_view(cid, "Solubility", opener), mw)
+    s, txt = parse_solubility(view("Solubility"), mw)
     if s is not None:
         out["Water solubility (mol/L)"], out["Solubility text"] = s, txt
+    observations=[]
+    for heading,prop in [('LogP','Log Kow'),('Solubility','Water solubility (mol/L)'),('Dissociation Constants','pKa')]:
+        try:entries=_pug_observations(cid,heading,opener)
+        except Exception as exc:
+            out['Warnings'].append(f'{heading} evidence: {exc}');continue
+        for entry in entries:
+            if prop=='Log Kow': values=[parse_logp(entry['texts'])[0]]
+            elif prop=='Water solubility (mol/L)': values=[parse_solubility(entry['texts'],mw)[0]]
+            else: values=parse_pka(entry['texts'])
+            text=' | '.join(entry['texts']).lstrip()
+            bound=re.search(r'(<=|>=|<|>)\s*[-+]?\d',text)
+            qualifier=bound.group(1) if bound else '='
+            for value in values:
+                if value is not None:
+                    observations.append({k:v for k,v in entry.items() if k!='texts'} | {'Property':prop,'Value':value,'Qualifier':qualifier})
+    out['Property observations']=observations
     return out
 
 

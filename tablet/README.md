@@ -97,3 +97,5 @@ tablet is online.
   by Python's worker are stored for offline use.
 - Not yet tested: a full start with Pyodide's packages, because the build environment could not reach the
   Pyodide CDN (`cdn.jsdelivr.net`). Test on the tablet before relying on it.
+
+Version 1.0.12 adds the shared source-evidence review/import and target polarity/completeness updates. Public online requests remain subject to provider/browser support; authenticated CompTox automation requires desktop transport. Reference portals remain available. Physical iPad execution has not been verified.

@@ -1108,6 +1108,8 @@ def growth_endpoints(df):
 def render(df):
     st.header("Ecotoxicology — effect concentrations, PNEC, risk and EQS")
     fn = function_picker("Function", FUNCTIONS, "et_function", GUIDE)
+    from jilfema.reference_sites import panel as reference_panel
+    reference_panel('ecotox','ecotox_reference_sites')
     if fn == "🌐 Phenotype & observed effects":
         from jilfema.modules.biology_online import phenotype_page
         phenotype_page()

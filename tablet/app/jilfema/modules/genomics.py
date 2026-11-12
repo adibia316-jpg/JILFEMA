@@ -637,6 +637,8 @@ def table_heatmap_page(df):
 def render(df):
     st.header("Sequences & phylogeny")
     fn = function_picker("Function", FUNCTIONS, "seq_function", GUIDE)
+    from jilfema.reference_sites import panel as reference_panel
+    reference_panel('biology','genomics_reference_sites')
     st.divider()
     if S.get("seq_source_metadata"):
         with st.expander("Active sequence source records and references"):

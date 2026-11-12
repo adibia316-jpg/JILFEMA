@@ -1556,6 +1556,8 @@ def _rt_page():
 
 def render(df):
     st.header("MS identification")
+    from jilfema.reference_sites import panel as reference_panel
+    reference_panel('ms','ms_reference_sites')
     fn = _choose_tool()
     if COMING:
         st.caption(COMING)
