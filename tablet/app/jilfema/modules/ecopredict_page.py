@@ -38,7 +38,7 @@ def page(df=None):
     use_logd = c[1].checkbox("Ionised compounds: use log D", True, key="ep_logd",
                              help="Sorption, bioconcentration and narcosis depend on the neutral form; log D at the "
                                   "chosen pH is used for compounds that are mostly ionised.")
-    if c[2].button(f"🔮 Predict ({len(names)} compound(s))", key="ep_go", type="primary", disabled=not names,
+    if c[2].button(f"🔮 Predict ({len(names)} compound(s))", key="ep_go", type="primary", disabled=len(names) == 0,
                    use_container_width=True):
         bar = st.progress(0.0)
         base, missing = P.table(names, ph, [], progress=lambda f, n: bar.progress(f, text=n))
@@ -51,6 +51,14 @@ def page(df=None):
     if base is None or base.empty:
         if S.get("ep_missing"):
             st.warning("Not found: " + ", ".join(S["ep_missing"]))
+            found = PP.find_missing_online(S["ep_missing"], "ep_web_initial")
+            if found is not None:
+                more, still = P.table(found, ph, [])
+                for col in E.MEASURED:
+                    more[col] = np.nan
+                S["ep_base"], S["ep_missing"] = more, still
+                S["ep_ver"] = S.get("ep_ver", 0) + 1
+                st.rerun()
         return
     if S.get("ep_missing"):
         st.warning("Not found: " + ", ".join(S["ep_missing"]) + " — give the SMILES instead.")
@@ -96,12 +104,12 @@ def page(df=None):
 
     allc = [X.STRUCT] + E.COLUMNS + [c for c in E.EXTRA + E.MEASURED if c not in E.COLUMNS]
     c = st.columns([5, 1, 1])
-    cols = c[0].multiselect("Columns (in this order; remove ✕ or add any)", allc, default=E.COLUMNS, key="ep_cols")
+    cols = c[0].multiselect("Columns (in this order; remove ✕ or add any)", allc, default=E.COLUMNS + ["Reference"], key="ep_cols")
     if c[1].button("All", key="ep_all", use_container_width=True):
         S["ep_cols"] = allc
         st.rerun()
     if c[2].button("Default", key="ep_def", use_container_width=True):
-        S["ep_cols"] = list(E.COLUMNS)
+        S["ep_cols"] = list(E.COLUMNS) + ["Reference"]
         st.rerun()
     shown = [x for x in cols if x != X.STRUCT and x in res.columns]
     ren = {"Log D (pH)": f"Log D (pH {ph:g})", "Speciation (pH)": f"Speciation (pH {ph:g})"}

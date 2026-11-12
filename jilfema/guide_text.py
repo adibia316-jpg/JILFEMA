@@ -1154,4 +1154,13 @@ SECTIONS = [('',
   'unequal-variance t-tests. Both compare each treatment with the lowest concentration as control, in the selected '
   'one-sided direction. Confirm control identity and use independent biological replicates. MDD is calculated for '
   'Dunnett only. See docs/pmcmrplus-reference.md for assumptions, references and validation limits; R is not '
-  'required.')]
+  'required.'),
+ ('1.0.10: Offline compounds and optional online discovery',
+  '1.0.10: Offline compounds and optional online discovery',
+  'The primary library is retained and 68 source-referenced compounds are added, including 36 antibiotics across 12 '
+  'classes. All offline compounds and Saved compound list inputs support class filtering. Find compounds online is '
+  'available in MS, ecotoxicology and property/prediction input: explicitly search names, CAS, CID, formula, neutral '
+  'mass or bounded random examples after enabling Online look-ups. Save selected identities for offline reuse in '
+  'MS/suspect screening, transformation products and prediction. Reference, source URL and UTC access time are '
+  'retained alongside calculated-method sources. Compound identity is not measured toxicity or confirmation of a '
+  'detected peak. See docs/compound-discovery.md and the bundled CSV for references and validation limits.')]

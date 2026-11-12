@@ -115,6 +115,8 @@ def _loggable(url):
 
 # ------------------------------------------------------------------------------------------------ PubChem
 def _pubchem_rows(js):
+    from datetime import datetime, timezone
+    accessed = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rows = []
     for p in js.get("PropertyTable", {}).get("Properties", []):
         smi = p.get("SMILES") or p.get("IsomericSMILES") or p.get("CanonicalSMILES") or \
@@ -122,7 +124,10 @@ def _pubchem_rows(js):
         rows.append({"Name": p.get("Title", ""), "Formula": p.get("MolecularFormula", ""),
                      "Mass": float(p.get("MonoisotopicMass") or "nan"), "SMILES": smi,
                      "InChIKey": p.get("InChIKey", ""), "XLogP": p.get("XLogP"),
-                     "Identifier": f"PubChem CID {p.get('CID', '')}", "Source": "PubChem"})
+                     "Identifier": f"PubChem CID {p.get('CID', '')}", "Source": "PubChem",
+                     "Source URL": f"https://pubchem.ncbi.nlm.nih.gov/compound/{p.get('CID', '')}",
+                     "Accessed (UTC)": accessed,
+                     "Reference": f"PubChem, CID {p.get('CID', '')}. https://pubchem.ncbi.nlm.nih.gov/compound/{p.get('CID', '')}. Accessed {accessed}."})
     return rows
 
 

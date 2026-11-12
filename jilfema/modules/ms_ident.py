@@ -21,6 +21,7 @@ FUNCTIONS = ["📂 Import & convert files", "🖥️ Chromatogram workspace (int
              "🧪 Non-target screening (many samples)", "⏱️ Retention-time prediction", "🧮 Formula calculator",
              "🔬 Mass defect & homologues", "🔍 Fragment & neutral-loss search (MassQL)",
              "🧬 Structure similarity & clustering", "📏 GC-MS retention index & SIM ions", "📋 Compound property table"]
+FUNCTIONS.append("🌐 Find compounds online")
 COMING = ""
 # the tools in three steps of a usual workflow (simpler than one long list)
 STEPS = {
@@ -36,7 +37,9 @@ STEPS = {
                                          "🔬 Mass defect & homologues", "🧬 Transformation products & metabolites",
                                          "📋 Compound property table"],
 }
+STEPS["3 · Identify unknowns & suspects"].append("🌐 Find compounds online")
 TOOL_HELP = {
+    "🌐 Find compounds online": "Search PubChem and save candidates for MS, suspect screening, transformation products and prediction.",
     "📂 Import & convert files": "Open mzML, mzXML, MGF, Waters .raw, Thermo .raw … and convert between formats.",
     "🖥️ Chromatogram workspace (interactive)": "TIC/BPC/EIC, hover for m/z, click a peak for its spectrum and "
                                                "fragments, overlay files, print EICs.",
@@ -1558,7 +1561,8 @@ def render(df):
         st.caption(COMING)
     st.divider()
     from jilfema.ms.lazy import DamagedScan
-    pages = {"📂 Import & convert files": import_page, "📈 Data viewer": viewer_page,
+    from jilfema.modules.compound_finder import render as find_compounds
+    pages = {"🌐 Find compounds online": find_compounds,"📂 Import & convert files": import_page, "📈 Data viewer": viewer_page,
      "🔎 Peak explorer (click a peak)": _peak_explorer, "🧩 Fragments of a peak": fragments_page,
      "🧬 Transformation products & metabolites": _tp_page, "📚 Spectral library search": library_page,
      "📋 Compound property table": _props_page,

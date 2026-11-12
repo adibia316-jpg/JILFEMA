@@ -25,7 +25,7 @@ def _names_from_text(text):
 
 
 def _input():
-    how = st.radio("Compounds", ["Type or paste names", "Upload a list (CSV / Excel)", "All primary compounds"],
+    how = st.radio("Compounds", ["Type or paste names", "Upload a list (CSV / Excel)", "All primary compounds", "Find compounds online", "Saved compound list", "All offline compounds"],
                    horizontal=True, key="pp_how",
                    help="Names (any spelling close to the real one is found), abbreviations such as EE2, CAS numbers or "
                         "SMILES. Each line one compound (commas also separate).")
@@ -52,6 +52,24 @@ def _input():
         if smi != "(none)":
             names = [s if isinstance(s, str) and s.strip() else n for n, s in zip(df[ncol].astype(str), df[smi])]
             extra = df.set_index(pd.Series(names))
+    elif how in ("Saved compound list", "All offline compounds"):
+        from jilfema.ms import compounds as mc
+        lists = mc.builtin_lists() + mc.installed()
+        chosen = st.selectbox("Compound list", lists, key="pp_saved_list") if how == "Saved compound list" else "All offline compounds"
+        frame = mc.load(chosen) if how == "Saved compound list" else pd.concat([mc.load(n) for n in lists], ignore_index=True).drop_duplicates(["Name", "SMILES"])
+        if "Category" in frame:
+            categories = sorted(set(frame["Category"].fillna("").astype(str)) - {""})
+            category = st.selectbox("Compound class", ["All classes"] + categories, key="pp_class")
+            if category != "All classes":
+                frame = frame.loc[frame["Category"] == category]
+        records = frame.fillna("").to_dict("records")
+        st.caption(f"{len(records)} compounds from {chosen}. Calculations use locally saved structures.")
+        from jilfema.compound_search import resolved_frame
+        return resolved_frame(records), None
+    elif how == "Find compounds online":
+        from jilfema.modules.compound_finder import picker
+        from jilfema.compound_search import resolved_frame
+        return resolved_frame(picker("pp_online")), None
     else:
         from jilfema.ms import compounds as mc
         names = mc.primary_compounds()["Name"].tolist()
@@ -76,13 +94,16 @@ def find_missing_online(missing, key):
     with st.spinner("Asking PubChem…"):
         for q in names:
             try:
-                hit = online.pubchem_name(q)
+                from jilfema.compound_search import search
+                hit, _ = search(q)
             except Exception as e:  # noqa: BLE001
                 st.warning(f"{q}: {e}")
                 continue
             if hit and hit[0].get("SMILES"):
-                rows.append({"Query": q, "Name": hit[0]["Name"] or q, "SMILES": hit[0]["SMILES"],
-                             "Formula": hit[0].get("Formula"), "Matched as": "PubChem"})
+                from jilfema.compound_search import resolved_frame
+                record = resolved_frame(hit).iloc[0].to_dict()
+                record['Query'] = q
+                rows.append(record)
     if not rows:
         st.warning("PubChem found none of them.")
         return None
@@ -187,7 +208,7 @@ def render():
     use_libs = c[1].multiselect("Spectral libraries for the fragments", libs, default=libs, key="pp_libs",
                                 help="Quantifier / qualifier ions from library spectra of the compound when available")
     if c[2].button(f"📋 Make the table ({len(names)} compound(s))", key="pp_go", type="primary",
-                   disabled=not names, use_container_width=True):
+                   disabled=len(names) == 0, use_container_width=True):
         bar = st.progress(0.0)
         t, missing = P.table(names, ph, use_libs, progress=lambda f, n: bar.progress(f, text=n))
         bar.empty()
@@ -197,6 +218,11 @@ def render():
     if t is None or t.empty:
         if S.get("pp_missing"):
             st.warning("Not found: " + ", ".join(S["pp_missing"]))
+            found = find_missing_online(S["pp_missing"], "pp_web_initial")
+            if found is not None:
+                S["pp_table"], S["pp_missing"] = P.table(found, ph, use_libs)
+                S["pp_ver"] = S.get("pp_ver", 0) + 1
+                st.rerun()
         return
     if abs(ph - S.get("pp_ph_used", ph)) > 1e-9:
         t = _refresh(t, ph)
