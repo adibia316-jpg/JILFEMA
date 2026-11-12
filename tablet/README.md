@@ -9,6 +9,14 @@ the browser) run Python and the scientific packages on the tablet itself.
   60–100 MB) and keeps them. After that, JILFEMA starts without internet, even in flight mode.
 - **Installs like an app** with its own icon on the home screen.
 
+## Offline compounds and optional online search
+
+Version 1.0.10 includes the extended offline compound library and shared PubChem
+finder. Online access requires internet and browser/service compatibility; physical
+iPad online operation is not yet verified. Structure prediction still requires RDKit.
+Saved identities include PubChem URLs and access timestamps; computed toxicity is
+labelled as a model estimate, not a downloaded experimental result.
+
 ## What is different from the computer version
 
 | Works on the tablet | Limited or missing |

@@ -46,7 +46,7 @@ COLUMNS = ["Compound", "Log Kow", "Log D (pH)", "Water solubility (mg/L)", "Log 
 MEASURED = [f"{ep} measured (mg/L)" for ep in ENDPOINTS]
 EXTRA = ["CAS No", "Chemical formula", "Molecular weight (g/mol)", "pKa", "Speciation (pH)", "Neutral fraction",
          "Water solubility ESOL (mol/L)", "Water solubility Kow-regression (mol/L)", "Koc (L/kg)",
-         "Biodegradation features", "Sources", "SMILES"]
+         "Biodegradation features", "Sources", "SMILES", "Source", "Source URL", "Accessed (UTC)", "Reference"]
 
 _FASTER = [("ester", "[CX3](=O)[OX2][#6]"), ("amide", "[CX3](=O)[NX3]"), ("hydroxyl", "[OX2H][CX4]"),
            ("carboxylic acid", "[CX3](=O)[OX2H1]"), ("aldehyde", "[CX3H1](=O)[#6]"),
@@ -200,6 +200,8 @@ def table(prop_table, use_logd=True):
         out = dict(r)
         try:
             out.update(predict(r, use_logd))
+            if r.get("Sources"):
+                out["Sources"] = str(r["Sources"]) + "; " + out.get("Sources", "")
         except Exception as e:  # noqa: BLE001
             out["Flags"] = f"not predicted: {e}"
         rows.append(out)

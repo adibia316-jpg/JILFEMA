@@ -104,7 +104,8 @@ def standardise(df, name_hint=""):
         out["RT"] = pd.to_numeric(df.loc[out.index, cols["RT"]], errors="coerce")
         cols_out.append("RT")
     for extra in ("Reference standard verified", "Formula verified", "Candidate origin",
-                  "Parent", "Generation", "Formed by", "Likelihood"):
+                  "Parent", "Generation", "Formed by", "Likelihood", "Source", "Source URL", "Accessed (UTC)",
+                  "Reference", "Record type"):
         if extra in df:
             out[extra] = df.loc[out.index, extra]
             cols_out.append(extra)
@@ -141,6 +142,8 @@ def remove(name):
 
 
 def load(name):
+    if name == EXTENDED_NAME:
+        return extended_compounds()
     if name == EXAMPLE_NAME:
         return example_suspects()
     if name == PRIMARY_NAME:
@@ -302,9 +305,18 @@ def primary_compounds():
                                                     "References"]].reset_index(drop=True)
 
 
+EXTENDED_NAME = "Extended compounds (built in)"
+
+
+def extended_compounds():
+    """Source-referenced structures from PubChem, bundled for offline use."""
+    path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'assets', 'offline_compounds.csv')
+    return standardise(pd.read_csv(path, keep_default_na=False), EXTENDED_NAME)
+
+
 def builtin_lists():
     """The compound lists that ship with JILFEMA (always offline)."""
-    return [PRIMARY_NAME, EXAMPLE_NAME]
+    return [PRIMARY_NAME, EXAMPLE_NAME, EXTENDED_NAME]
 
 
 def example_suspects():
@@ -349,7 +361,8 @@ def rank_compounds(formulas, dbs, fragments=None, precursor_mz=None, polarity=1,
             rows.append({"Name": c["Name"], "Formula": f["Formula"], "Adduct": f["Adduct"], "SMILES": c["SMILES"],
                          "InChIKey": c["InChIKey"], "Identifier": c["Identifier"], "References": c["References"],
                          "Formula probability (%)": f["Probability (%)"], "In-silico score": np.nan,
-                         "Library score": np.nan, "Library match": ""})
+                         "Library score": np.nan, "Library match": "",
+                         **{col: c.get(col, "") for col in ("Source", "Source URL", "Accessed (UTC)", "Reference")}})
     if lib is not None:  # library hits whose formula is a candidate (or that have no formula)
         for _, h in lib.iterrows():
             hf = _canon(h.get("Formula", "")) if h.get("Formula") else None

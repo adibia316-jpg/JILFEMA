@@ -89,6 +89,34 @@ TraceFinder. See docs/vendor-workflow-review.md for official sources, implemente
 JILFEMA does not reproduce proprietary vendor algorithms; numerical agreement needs representative raw-data
 validation. Da and ppm extraction options remain available and unchanged by these screening improvements.
 
+### Offline compounds and optional online discovery (1.0.10)
+
+- Your 26 primary compounds remain available. **Extended compounds (built in)** adds 68 compounds,
+  including 36 antibiotics across 12 classes, plus other pharmaceuticals, hormones and pesticides.
+  Together with Example suspects, 124 distinct named structures are bundled offline.
+- In **Compound property table** or **Fate & toxicity prediction**, choose **All offline compounds** or
+  **Saved compound list** and filter by class. No internet is needed for those stored structures.
+- **MS identification → Find compounds online** and **Ecotoxicology → Find compounds online** share a PubChem finder.
+  Enable **Online look-ups** in Online services, then explicitly search names/CAS (one per line), **CID 2519**,
+  a formula, or a **neutral monoisotopic mass** and ppm tolerance. Ion m/z needs conversion to neutral mass.
+- **Find compounds online** is also an input choice directly in property and toxicity prediction pages.
+  Tick the compounds to use, then run the calculation. Results are not restricted to the primary list.
+- **Save selected to shared Online compounds list** keeps structures and citations locally. Select that database
+  in Peak explorer / non-target annotation, select saved names as TP parents, or use it as an offline input list.
+  The CSV download provides portable identities and references. Saving updates same-name entries in this list.
+- Random examples sample CID integers **1–1,000,000**, with at most three attempts per requested entry.
+  Missing entries are skipped. This is exploratory and is not representative of PubChem or environmental samples.
+- Source, identifier, **Source URL**, **Accessed (UTC)** and **Reference** are retained in saved records.
+  Reference is shown by default in property/prediction output; source fields are available in the column selector.
+  PubChem responses may use the existing 30-day cache: the timestamp records access, not upstream publication date.
+- PubChem supplies compound identities, not measured effects for these predictions. Calculated log Kow,
+  solubility, toxicity and PNEC remain estimates with their own methods in Sources. Check model applicability,
+  especially for antibiotics and other specifically acting chemicals; a structure alone does not validate toxicity.
+- Target quantitation still requires a validated formula/adduct, RT, extraction method and calibration standards.
+  A downloaded structure is neither a spectral-library match nor confirmation that a compound is in a sample.
+- Tablet online access needs an internet connection and browser support for the service. Structure predictions
+  additionally require RDKit in that browser runtime; saved data do not remove that requirement.
+
 ### Formula and numeric entry (1.0.8)
 Formulas accept ordinary digits and Unicode subscript counts copied from documents, for example C15H12N2O
 or C₁₅H₁₂N₂O. Ordinary and Unicode whitespace is ignored. Superscript isotope labels and charges in a formula

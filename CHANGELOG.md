@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.10 · Offline compound coverage and optional online discovery
+
+- Bundle 68 additional source-referenced compounds, including 36 antibiotics across 12 classes; preserve the original primary and example lists.
+- Add a shared opt-in PubChem finder in MS and ecotoxicology, with name/CAS/CID, formula, neutral-mass and bounded random-example searches.
+- Select online results directly for property/toxicity calculations, save them locally for MS/suspect/TP reuse, and filter offline input by chemical class.
+- Preserve compound source URLs, access timestamps and references through saved libraries, candidate tables and prediction/property exports; retain calculated-method provenance.
+- Prefer imported metadata when resolving local compound names; update help, manuals and tablet bundle.
+
+
 ## 1.0.9 · PMCMRplus-informed ecotoxicology comparisons
 
 - Add one-sided Dunn many-to-control tests with tie correction and Welch unequal-variance comparisons, both Holm adjusted.

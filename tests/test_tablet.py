@@ -15,7 +15,7 @@ def test_tablet_copy_is_up_to_date():
         assert filecmp.cmp(os.path.join(ROOT, f), os.path.join(TABLET, "app", f), shallow=False), \
             f"tablet/app/{f} is out of date: run python tablet/build.py"
     source = {os.path.relpath(os.path.join(d, f), ROOT).replace(os.sep, "/")
-              for d, _, fs in os.walk(os.path.join(ROOT, "jilfema")) for f in fs if f.endswith((".py", ".json"))}
+              for d, _, fs in os.walk(os.path.join(ROOT, "jilfema")) for f in fs if f.endswith((".py", ".json", ".csv"))}
     missing = source - set(manifest["files"])
     assert not missing, f"not in the tablet copy: {sorted(missing)}: run python tablet/build.py"
 

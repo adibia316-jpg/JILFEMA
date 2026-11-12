@@ -208,6 +208,8 @@ def _sample_box(names):
 
 
 def _method_box():
+    st.caption("Need a compound outside your list? MS identification → Find compounds online can search PubChem "
+               "and save identities with source references. Enter the verified formula/adduct and your method RT here.")
     st.markdown("**3. Compounds** — name, formula (or m/z), adduct, retention time and window, tolerance; optional "
                 "qualifier ion, internal standard, and the scans to use (MS level, function, precursor)")
     m = S.get("qb_method")

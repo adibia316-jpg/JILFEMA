@@ -144,7 +144,7 @@ def _parent_by_name(col):
         row = hits.iloc[k]
         if row["List"] == "PubChem" and col.button(f"💾 Keep “{row['Name']}” in *{mscomp.MY_LIST}*",
                                                     key="tp_keep_web"):
-            mscomp.add_compounds([{"Name": row["Name"], "SMILES": row["SMILES"], "Formula": row["Formula"]}])
+            mscomp.add_compounds([row.to_dict()])
             col.success(f"Saved in *{mscomp.MY_LIST}* — found offline from now on.")
         return row["SMILES"], str(row["Name"])
     if not key:
@@ -156,13 +156,13 @@ def _parent_by_name(col):
         if col.button(f"🌐 Find “{q}” on PubChem", key="tp_web_go", help="Only the name is sent (HTTPS); the "
                                                                           "answer is kept for 30 days."):
             try:
-                hit = online.pubchem_name(q)
+                from jilfema.compound_search import search
+                hit, _ = search(q)
             except Exception as e:  # noqa: BLE001 — network problems are shown, never fatal
                 col.error(f"PubChem could not be reached: {e}")
                 return None
             if hit and hit[0].get("SMILES"):
-                web[key] = {"Name": hit[0]["Name"] or q, "Formula": hit[0]["Formula"], "SMILES": hit[0]["SMILES"],
-                            "List": "PubChem"}
+                web[key] = {**hit[0], "Name": hit[0]["Name"] or q, "List": "PubChem"}
                 st.rerun()
             col.warning(f"PubChem does not know “{q}”. Check the spelling or use the SMILES.")
     else:
@@ -222,7 +222,7 @@ def page():
                    key="tp_how", index=0 if tp.available() else 2,
                    help="Name: searched in every compound list (built-in examples, your own lists, imported "
                         "suspect lists such as NORMAN SusDat or PubChemLite) and, if you allow it, on PubChem.")
-    known = pd.concat([mscomp.primary_compounds(), mscomp.example_suspects()], ignore_index=True)
+    known = pd.concat([mscomp.load(db) for db in mscomp.builtin_lists() + mscomp.installed()], ignore_index=True)
     if how.startswith("Many"):
         _suspect_list_builder(known)
         return

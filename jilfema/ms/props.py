@@ -66,8 +66,8 @@ COLUMNS = ["ESI", "Compound", "Category/Use", "CAS No", "Chemical formula", "Mol
            "Speciation (pH)", "Log Kow", "Log D (pH)", "Quantifier ion (m/z)", "Qualifier ion (m/z)"]
 EXTRA = ["Fragment source", "pKa (acid)", "pKa (base)", "Neutral fraction", "[M+Na]+", "[M+NH4]+", "[M+HCOO]-",
          "M+1 (%)", "M+2 (%)", "Cl/Br", "RDBE", "H-bond donors", "H-bond acceptors", "TPSA (Å²)", "Rotatable bonds",
-         "SMILES", "InChIKey", "Matched as", "Sources"]
-DEFAULT_SHOW = COLUMNS
+         "SMILES", "InChIKey", "Matched as", "Sources", "Source", "Source URL", "Accessed (UTC)", "Reference"]
+DEFAULT_SHOW = COLUMNS + ["Reference"]
 
 
 # ------------------------------------------------------------------------------------------------ name resolution
@@ -88,10 +88,17 @@ def resolve(names, extra_lists=True):
     brackets (EE2), the CAS number, then a close spelling (amoxicilen → Amoxicillin). Returns a DataFrame Query, Name,
     SMILES, Formula, Matched as ('' = not found)."""
     from jilfema.ms import compounds as mc
-    tables = [mc.load(db) for db in (mc.builtin_lists() + (mc.installed() if extra_lists else []))]
+    tables = [mc.load(db) for db in ((mc.installed() if extra_lists else []) + mc.builtin_lists())]
+    provenance = {}
+    meta = ('Source', 'Source URL', 'Accessed (UTC)', 'Reference')
+    for t in tables:
+        if any(col in t for col in meta):
+            for record in t.reindex(columns=['Name', 'SMILES', *meta]).to_dict('records'):
+                provenance.setdefault((record['Name'], record['SMILES']), {col: record[col] for col in meta})
     allc = pd.concat([t.reindex(columns=["Name", "SMILES", "Formula", "CAS", "Category"]) for t in tables],
                      ignore_index=True)
     allc = allc[allc["SMILES"].astype(str).str.len() > 0]
+    LIST_INFO.clear()  # Rebuild from current lists; imported metadata takes priority over bundled examples.
     for n, cas, cat in allc[["Name", "CAS", "Category"]].itertuples(index=False):  # CAS / use from imported lists
         if n in INFO:
             continue
@@ -135,7 +142,10 @@ def resolve(names, extra_lists=True):
                          "Matched as": how})
         else:
             rows.append({"Query": q, "Name": q, "SMILES": "", "Formula": None, "Matched as": ""})
-    return pd.DataFrame(rows, columns=["Query", "Name", "SMILES", "Formula", "Matched as"])
+    result = pd.DataFrame(rows, columns=["Query", "Name", "SMILES", "Formula", "Matched as"])
+    for col in ('Source', 'Source URL', 'Accessed (UTC)', 'Reference'):
+        result[col] = [provenance.get((r['Name'], r['SMILES']), {}).get(col, '') for r in rows]
+    return result
 
 
 def _as_smiles(text):
@@ -475,6 +485,17 @@ def table(names_or_frame, ph=PH_DEFAULT, libraries=None, progress=None):
             missing.append(f"{r.Query} ({e})")
             continue
         row["Matched as"] = r._4 if r._4 not in ("name",) else ""
+        if str(r._4).startswith("PubChem CID "):
+            row["Sources"] = str(row.get("Sources", "")) + "; structure identity: " + str(r._4)
+        for col in ('Source', 'Source URL', 'Accessed (UTC)', 'Reference'):
+            if col in res:
+                row[col] = res.iloc[k].get(col, '')
+        for col, target in [('Category', 'Category/Use'), ('CAS', 'CAS No')]:
+            value = res.iloc[k].get(col, '')
+            if pd.notna(value) and str(value).strip():
+                row[target] = str(value)
+        if row.get('Reference') and pd.notna(row['Reference']):
+            row['Sources'] = str(row.get('Sources', '')) + '; structure identity: ' + str(row['Reference'])
         rows.append(row)
     return pd.DataFrame(rows), missing
 
@@ -501,6 +522,18 @@ def enrich_online(t, ph=PH_DEFAULT, fragments=True, opener=None, progress=None):
             d = {}
         src = [str(r.get("Sources", ""))]
         if d:
+            from datetime import datetime, timezone
+            accessed = datetime.now(timezone.utc).isoformat(timespec='seconds')
+            link = d.get('Link') or f"https://pubchem.ncbi.nlm.nih.gov/compound/{d['CID']}"
+            reference = f"PubChem, CID {d['CID']}. {link}. Accessed {accessed}."
+            src.append('Property data: ' + reference)
+            for col, value in {'Source': 'PubChem', 'Source URL': link,
+                               'Accessed (UTC)': accessed, 'Reference': reference}.items():
+                if col not in t:
+                    t[col] = ''
+                old = t.at[i, col]
+                if pd.isna(old) or not str(old).strip():
+                    t.at[i, col] = value
             src.append(f"PubChem CID {d['CID']}")
             if d.get("CAS") and not str(r.get("CAS No") or "").strip():
                 t.at[i, "CAS No"] = d["CAS"]

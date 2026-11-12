@@ -1348,7 +1348,7 @@ def test_tp_parent_from_any_list_pubchem_or_own_compounds():
     tmp = home()
     MC.DB_DIR = str(tmp / "compounds")
     assert MC.search_all("carbamazepine")["List"].iloc[0] == MC.PRIMARY_NAME
-    assert MC.search_all("atenolol").empty
+    assert MC.EXTENDED_NAME in set(MC.search_all("atenolol")["List"])
     n = MC.add_compounds([{"Name": "Atenolol", "SMILES": "CC(C)NCC(O)COc1ccc(CC(N)=O)cc1"}])
     assert n == 1 and MC.search_all("atenol").iloc[0]["Formula"] == "C14H22N2O3"
     assert MC.add_compounds([{"Name": "atenolol", "SMILES": "CC(C)NCC(O)COc1ccc(CC(N)=O)cc1"}]) == 1
@@ -1375,19 +1375,19 @@ def test_tp_parent_from_any_list_pubchem_or_own_compounds():
     at.select_slider(key="tp_view").set_value("50 %").run()
     assert not at.exception, at.exception
     # not in any list, online off: a hint, no request
-    at.text_input(key="tp_q").input("Metronidazole").run()
+    at.text_input(key="tp_q").input("Secnidazole").run()
     assert any("Online look-ups" in x.value for x in at.caption) and not at.exception
     # online on: PubChem gives the structure (stubbed here; only the name would be sent)
     real = online.pubchem_name
-    online.pubchem_name = lambda q, opener=None: [{"Name": "Metronidazole", "Formula": "C6H9N3O3",
-                                                   "SMILES": "Cc1ncc([N+](=O)[O-])n1CCO"}]
+    online.pubchem_name = lambda q, opener=None: [{"Name": "Secnidazole", "Formula": "C7H11N3O3",
+                                                   "SMILES": "Cc1ncc([N+](=O)[O-])n1CC(C)O"}]
     try:
         at.toggle(key="os_lookups").set_value(True).run()
         at.button(key="tp_web_go").click().run()
         assert not at.exception, at.exception
         assert any("predicted TP" in x.value for x in at.success)
         at.button(key="tp_keep_web").click().run()
-        assert "Metronidazole" in set(MC.search_all("metronid")["Name"])
+        assert "Secnidazole" in set(MC.search_all("secnid")["Name"])
     finally:
         online.pubchem_name = real
 

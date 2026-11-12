@@ -18,7 +18,9 @@ FUNCTIONS = ["📉 Dose-response (EC10, EC50)", "🧫 96-well plate test (random
              "⏳ Survival over time (LT50, GUTS)", "🐟 Species sensitivity (SSD, HC5)",
              "🛡️ PNEC from assessment factors", "⚠️ Risk quotients & mixtures", "🇪🇺 EQS compliance (WFD)",
              "📏 Calibration (signal → amount)", "🔮 Fate & toxicity prediction (EPI Suite-style)"]
+FUNCTIONS.append("🌐 Find compounds online")
 GUIDE = {
+    "🌐 Find compounds online": ("Find new compounds on PubChem for structure-based prediction.", ["Search", "Select", "Save / predict"]),
     FUNCTIONS[0]: ("EC10/EC50 from a concentration–response test, several models compared (drc-like).",
                    ["Columns", "Models & ECx", "Curves & ECx table", "Report"]),
     FUNCTIONS[1]: ("Plan a randomised 96-well plate, read it, correct for blanks, check the plate and fit the EC.",
@@ -1104,6 +1106,10 @@ def growth_endpoints(df):
 def render(df):
     st.header("Ecotoxicology — effect concentrations, PNEC, risk and EQS")
     fn = function_picker("Function", FUNCTIONS, "et_function", GUIDE)
+    if fn == "🌐 Find compounds online":
+        from jilfema.modules.compound_finder import render
+        render()
+        return
     if fn == "🛡️ PNEC from assessment factors":
         pnec_page(df)
         return
