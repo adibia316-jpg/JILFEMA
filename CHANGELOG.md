@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.9 · PMCMRplus-informed ecotoxicology comparisons
+
+- Add one-sided Dunn many-to-control tests with tie correction and Welch unequal-variance comparisons, both Holm adjusted.
+- Validate continuous NOEC inputs, disclose the selected control and p-value procedure, and restrict Dunnett MDD to Dunnett results.
+- Update method reports, help and reference documentation; add independent analytic regression checks.
+
+
 ## 1.0.8 · Chemical formula and decimal inputs
 
 - Accept Unicode subscript atom counts and whitespace in formula parsing; preserve strict rejection of unsupported isotope/charge notation.

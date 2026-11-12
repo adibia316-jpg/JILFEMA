@@ -1147,4 +1147,11 @@ SECTIONS = [('',
   'For More qualifier m/z lists, use decimal dots and semicolons between ions; that text-list field uses commas as '
   'separators, not decimal marks. Standard/QC Level values are treated as concentrations unless a level table maps '
   'their identifiers to actual concentrations. If your 9/10 entries are level IDs, supply their concentration '
-  'mapping rather than using those IDs as concentrations.')]
+  'mapping rather than using those IDs as concentrations.'),
+ ('1.0.9: PMCMRplus-informed comparisons',
+  '1.0.9: PMCMRplus-informed comparisons',
+  'Continuous NOEC/LOEC now offers Dunn (Holm), using pooled ranks with tie correction, and Welch (Holm), using '
+  'unequal-variance t-tests. Both compare each treatment with the lowest concentration as control, in the selected '
+  'one-sided direction. Confirm control identity and use independent biological replicates. MDD is calculated for '
+  'Dunnett only. See docs/pmcmrplus-reference.md for assumptions, references and validation limits; R is not '
+  'required.')]

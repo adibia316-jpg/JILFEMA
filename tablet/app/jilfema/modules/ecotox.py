@@ -424,6 +424,7 @@ def noec_page(df):
         method = c1.selectbox("Test", e.NOEC_TESTS, key="nc_method",
                               help="OECD 54: for a monotone response prefer the step-down Williams test (normal "
                                    "data) or Jonckheere-Terpstra (non-normal); Dunnett when monotonicity is doubtful. "
+                                   "Welch (Holm) allows unequal variances; Dunn (Holm) compares pooled ranks with tie correction. "
                                    "Mann-Whitney with Holm has little power with 3 replicates.")
         direction = c2.radio("Effect looked for", ["decrease", "increase"], key="nc_dir", horizontal=True)
     for grp in sorted(d["group"].unique()):
@@ -434,7 +435,11 @@ def noec_page(df):
             table, info = e.noec_quantal(d["x"][m], d["r"][m], d["n"][m], alpha, method)
         else:
             with st.spinner("Simulating Williams critical values…") if method.startswith("Williams") else st.empty():
-                table, info = e.noec_continuous(d["x"][m], d["y"][m], direction, method, alpha)
+                try:
+                    table, info = e.noec_continuous(d["x"][m], d["y"][m], direction, method, alpha)
+                except ValueError as exc:
+                    st.warning(str(exc))
+                    continue
         k = st.columns(3)
         k[0].metric(f"NOEC ({d['unit']})", _fmt(info["NOEC"]))
         k[1].metric(f"LOEC ({d['unit']})", _fmt(info["LOEC"]))
@@ -447,13 +452,19 @@ def noec_page(df):
         if info.get("non_monotonic"):
             notes.append("Not every concentration above the LOEC is significant: check for a non-monotonic response.")
         if not d["quantal"]:
+            notes.append(f"Control concentration: {info['control_concentration']:g} (lowest supplied concentration). "
+                         f"One-sided p-values: {info['p_adjustment']} procedure.")
+            if info['control_concentration'] != 0:
+                notes.append("No zero-concentration control was supplied; confirm that the lowest group is the intended control.")
             if info["shapiro_p"] < 0.05:
-                notes.append(f"Residuals not normal (Shapiro-Wilk p = {info['shapiro_p']:.3f}): consider Mann-Whitney.")
+                notes.append(f"Residuals not normal (Shapiro-Wilk p = {info['shapiro_p']:.3f}): consider rank methods such as Dunn or Mann-Whitney.")
             if info["levene_p"] < 0.05:
-                notes.append(f"Unequal variances (Levene p = {info['levene_p']:.3f}).")
-            notes.append(f"MDD (%) = minimum detectable difference relative to the control, from the exact one-sided "
-                         f"Dunnett critical value ({info['dunnett_critical']:.3f}). OECD 54 regards an NOEC with a "
-                         "large MDD as unreliable.")
+                notes.append(f"Unequal variances (Levene p = {info['levene_p']:.3f}): consider Welch (Holm).")
+            if method == "Dunnett":
+                notes.append(f"MDD (%) uses a one-sided Dunnett critical value ({info['dunnett_critical']:.3f}); "
+                             "a large MDD limits interpretation of a nonsignificant result.")
+            else:
+                notes.append("MDD is not calculated for this method; the Dunnett formula does not describe its detection limit.")
             if method.startswith("Williams"):
                 notes.append(f"Williams critical values: Monte-Carlo simulation ({'50 000' if IS_BROWSER else '200 000'} runs) "
                              "for these group sizes; "

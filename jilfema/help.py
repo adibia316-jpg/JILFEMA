@@ -486,7 +486,15 @@ Functions:
      data — and kept for tab 2 the same way.
    - Tab *2 · Growth*: readings → cells/mL, growth rates, yield, % inhibition and the OECD 201 validity criteria
      (16-fold growth, CV limits). **Use growth rates … for Dose-response** gives ErC10/ErC50.
-4. **🧪 NOEC / LOEC:** Dunnett, Williams, step-down Jonckheere, Mann-Whitney, Fisher, Cochran-Armitage
+4. **🧪 NOEC / LOEC:** Dunnett, Williams, step-down Jonckheere, Mann-Whitney, Dunn (Holm), Welch (Holm), Fisher, Cochran-Armitage
+   - Welch (Holm): normally distributed responses with unequal group variances; each treatment vs control.
+   - Dunn (Holm): pooled ranks across all groups, tie-corrected normal approximation, each treatment vs control.
+   - Both use one-sided tests in the selected effect direction and Holm familywise adjustment.
+     They follow the methods documented by [PMCMRplus](https://CRAN.R-project.org/package=PMCMRplus);
+     R is not required. Small samples limit rank-test power; assumptions need scientific assessment.
+   - The lowest supplied concentration is the control: confirm it is the intended control. Supply at least
+     two independent replicates per group. Technical repeated readings are not independent replicates.
+   - MDD is provided for Dunnett only; a nonsignificant result does not establish absence of an effect.
    (OECD 54).
 - **🔮 Fate & toxicity prediction (EPI Suite-style):** a list of compounds (names, CAS, SMILES; or all primary
   compounds) → log Kow, water solubility, log D at the water pH, log Koc (Sabljic 1995), BCF (Meylan 1999), fish /

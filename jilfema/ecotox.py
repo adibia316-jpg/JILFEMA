@@ -390,7 +390,7 @@ def cochran_armitage(r, n, scores=None):
     return z, float(stats.norm.sf(z))
 
 
-NOEC_TESTS = ["Dunnett", "Williams (step-down)", "Jonckheere-Terpstra (step-down)", "Mann-Whitney (Holm)"]
+NOEC_TESTS = ["Dunnett", "Williams (step-down)", "Jonckheere-Terpstra (step-down)", "Mann-Whitney (Holm)", "Dunn (Holm)", "Welch (Holm)"]
 NOEC_TESTS_QUANTAL = ["Fisher exact (Holm)", "Cochran-Armitage (step-down)"]
 
 
@@ -410,14 +410,28 @@ def noec_continuous(x, y, direction="decrease", method="Dunnett", alpha=0.05):
     """Each concentration against the control (lowest concentration, normally 0), one-sided, by Dunnett,
     Williams or Jonckheere-Terpstra (both step-down, for monotone responses) or Mann-Whitney with Holm.
     Returns (table, info) with LOEC, NOEC, MATC and assumption checks (OECD 2006, No. 54)."""
+    if method not in NOEC_TESTS:
+        raise ValueError(f"Unknown continuous NOEC test: {method}")
+    if direction not in ("decrease", "increase") or not 0 < alpha < 1:
+        raise ValueError("Choose decrease/increase and an alpha between 0 and 1.")
     d = pd.DataFrame({"x": np.asarray(x, float), "y": np.asarray(y, float)}).dropna()
+    if not np.isfinite(d.to_numpy()).all() or len(d) == 0:
+        raise ValueError("NOEC analysis needs finite concentrations and responses.")
     concs = np.sort(d["x"].unique())
+    if len(concs) < 2 or concs[0] < 0:
+        raise ValueError("Include a control and at least one higher, nonnegative concentration.")
+    if d.groupby("x").size().min() < 2:
+        raise ValueError("Include at least two independent replicates per concentration, including control.")
     ctrl = d.loc[d["x"] == concs[0], "y"].to_numpy()
     groups = [d.loc[d["x"] == c, "y"].to_numpy() for c in concs[1:]]
     alt = "less" if direction == "decrease" else "greater"
     resid = d["y"] - d.groupby("x")["y"].transform("mean")
     df_e = len(d) - len(concs)
     mse = float(np.sum(resid ** 2) / df_e) if df_e > 0 else np.nan
+    if not np.isfinite(mse) or mse <= 0:
+        raise ValueError("NOEC tests need within-group response variation.")
+    if method == "Welch (Holm)" and any(ctrl.var(ddof=1) + g.var(ddof=1) <= 0 for g in groups):
+        raise ValueError("Welch comparisons need variance in at least one group of each comparison.")
     extra = {}
     if method == "Dunnett":
         p = stats.dunnett(*groups, control=ctrl, alternative=alt).pvalue
@@ -430,11 +444,32 @@ def noec_continuous(x, y, direction="decrease", method="Dunnett", alpha=0.05):
         trend = "increasing" if direction == "increase" else "decreasing"
         p = np.array([jonckheere([ctrl, *groups[:i + 1]], trend)[1] for i in range(len(groups))])
         sig = _step_down(p, alpha)
+    elif method == "Welch (Holm)":
+        # PMCMRplus::welchManyOneTTest, p.adjust.method="holm": independent
+        # Welch comparisons sharing the control, with familywise Holm correction.
+        p = holm([stats.ttest_ind(g, ctrl, equal_var=False, alternative=alt).pvalue for g in groups])
+        sig = p < alpha
+    elif method == "Dunn (Holm)":
+        # PMCMRplus::kwManyOneDunnTest: rank ALL groups together, correct
+        # the pooled rank variance for ties, then adjust one-sided normal p-values.
+        all_groups = [ctrl, *groups]
+        values = np.concatenate(all_groups)
+        ranks = stats.rankdata(values)
+        counts = np.unique(values, return_counts=True)[1]
+        n = len(values)
+        variance = n * (n + 1) / 12 - np.sum(counts**3 - counts) / (12 * (n - 1))
+        if variance <= 0:
+            raise ValueError("Dunn comparisons need variation in the responses.")
+        means = [a.mean() for a in np.split(ranks, np.cumsum([len(g) for g in all_groups])[:-1])]
+        z = np.array([(means[i + 1] - means[0]) / np.sqrt(variance * (1 / len(ctrl) + 1 / len(g)))
+                      for i, g in enumerate(groups)])
+        p = holm(stats.norm.cdf(z) if alt == "less" else stats.norm.sf(z))
+        sig = p < alpha
     else:  # Mann-Whitney U for each concentration, Holm-adjusted
         p = holm([stats.mannwhitneyu(g, ctrl, alternative=alt).pvalue for g in groups])
         sig = p < alpha
     try:  # exact one-sided Dunnett critical value for the minimum detectable difference
-        tcrit = dunnett_critical(ctrl.size, [g.size for g in groups], df_e, alpha) if df_e > 0 else np.nan
+        tcrit = dunnett_critical(ctrl.size, [g.size for g in groups], df_e, alpha) if df_e > 0 and method == "Dunnett" else np.nan
     except (ValueError, RuntimeError):
         tcrit = stats.t.ppf(1 - alpha / max(len(groups), 1), df_e) if df_e > 0 else np.nan
     cm = ctrl.mean()
@@ -443,8 +478,8 @@ def noec_continuous(x, y, direction="decrease", method="Dunnett", alpha=0.05):
     for i, (c, g, pv, sg) in enumerate(zip(concs[1:], groups, p, sig)):
         mdd = tcrit * np.sqrt(mse * (1 / ctrl.size + 1 / g.size))
         row = {"Concentration": c, "n": g.size, "Mean": g.mean(), "SD": g.std(ddof=1) if g.size > 1 else np.nan,
-               "Effect vs control (%)": 100 * (cm - g.mean()) / cm * (1 if direction == "decrease" else -1),
-               "p (one-sided)": pv, "Significant": bool(sg), "MDD (%)": 100 * mdd / abs(cm)}
+               "Effect vs control (%)": 100 * (cm - g.mean()) / abs(cm) * (1 if direction == "decrease" else -1) if cm != 0 else np.nan,
+               "p (one-sided)": pv, "Significant": bool(sg), "MDD (%)": 100 * mdd / abs(cm) if cm != 0 else np.nan}
         for k, v in extra.items():
             row[k] = v[i]
         rows.append(row)
@@ -453,6 +488,8 @@ def noec_continuous(x, y, direction="decrease", method="Dunnett", alpha=0.05):
     info["shapiro_p"] = float(stats.shapiro(resid).pvalue) if len(resid) >= 3 else np.nan
     info["levene_p"] = float(stats.levene(ctrl, *groups).pvalue) if all(g.size > 1 for g in [ctrl, *groups]) else np.nan
     info["dunnett_critical"] = tcrit
+    info["control_concentration"] = float(concs[0])
+    info["p_adjustment"] = "Holm" if "(Holm)" in method else ("Dunnett simultaneous" if method == "Dunnett" else "step-down")
     return table, info
 
 
