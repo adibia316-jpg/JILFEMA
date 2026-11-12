@@ -66,3 +66,19 @@ jobs:
           python-version: "3.12"
       - name: Check short paths, install retries and a real Windows environment
         run: python tests/test_windows_launcher.py
+      - name: Install and import Streamlit in the short runtime
+        shell: python
+        run: |
+          import subprocess
+          import sys
+          import tempfile
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd()))
+          import windows_setup
+          with tempfile.TemporaryDirectory(prefix="jilfema-") as folder:
+              app = Path(folder) / "App with spaces"
+              app.mkdir()
+              (app / "requirements.txt").write_text("streamlit>=1.45\n")
+              python = windows_setup.ensure_runtime(app)
+              assert not (app / ".venv").exists()
+              subprocess.run([str(python), "-c", "import streamlit; print(streamlit.__version__)"], check=True)
