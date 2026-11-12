@@ -26,7 +26,7 @@ WEIGHTS = ["None", "1/x", "1/x²", "1/y", "1/y²"]
 ORIGINS = ["Include intercept", "Force through zero", "Include origin as a point"]
 MS_EXT = (".mzml", ".mzxml")
 
-METHOD_COLUMNS = ["Compound", "Formula", "Adduct", "m/z", "RT (min)", "RT window (min)", "Tolerance (ppm)",
+METHOD_COLUMNS = ["Compound", "Formula", "Adduct", "m/z", "RT (min)", "RT window (min)", "Tolerance (ppm)", "Tolerance (Da)",
                   "Qualifier m/z", "Internal standard", "Is internal standard", "MS level", "Function",
                   "Precursor m/z", "Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)", "More qualifier m/z", "Group", "Limit"]
 MRM_TOL = 0.5  # Da: unit-resolution matching of stored MRM / SIR chromatograms
@@ -72,6 +72,17 @@ def target_mz(row):
     return float(chem.ADDUCTS[a].mz(chem.monoisotopic_mass(chem.parse_formula(f))))
 
 
+def mass_half_width(mz, ppm=5.0, da=np.nan):
+    """Symmetric extraction half-width in Da. Explicit Da overrides ppm for each ion."""
+    mz = float(mz)
+    if not np.isfinite(mz) or mz <= 0:
+        raise ValueError("Extraction m/z must be finite and positive.")
+    width = float(da) if pd.notna(da) else mz * float(ppm) * 1e-6
+    if not np.isfinite(width) or width <= 0:
+        raise ValueError("Mass tolerance must be finite and positive (a ± half-width).")
+    return width
+
+
 def prepare_method(method):
     """Clean the compound table: m/z computed, defaults filled, duplicates refused."""
     m = method.copy()
@@ -89,7 +100,16 @@ def prepare_method(method):
     m["m/z"] = [(r["Q3 (MRM)"] if pd.notna(r["Q3 (MRM)"]) else r["Q1 (MRM/SIR)"]) if pd.notna(r["Q1 (MRM/SIR)"])
                 else target_mz(r) for _, r in m.iterrows()]
     m["RT window (min)"] = pd.to_numeric(m["RT window (min)"], errors="coerce").fillna(0.3)
+    da = m["Tolerance (Da)"]
+    given = da.notna() & da.astype("string").str.strip().ne("")
+    m["Tolerance (Da)"] = pd.to_numeric(da, errors="coerce")
+    if (given & (~np.isfinite(m["Tolerance (Da)"]) | (m["Tolerance (Da)"] <= 0))).any():
+        raise ValueError("Tolerance (Da) must be a positive finite ± half-width; leave it blank to use ppm.")
     m["Tolerance (ppm)"] = pd.to_numeric(m["Tolerance (ppm)"], errors="coerce").fillna(5.0)
+    widths = [mass_half_width(mz, ppm, da) for mz, ppm, da in
+              zip(m["m/z"], m["Tolerance (ppm)"], m["Tolerance (Da)"])]
+    # Mirror the quantifier's active window in ppm for reporting and existing consumers.
+    m["Tolerance (ppm)"] = np.asarray(widths) / m["m/z"].to_numpy(float) * 1e6
     m["RT (min)"] = pd.to_numeric(m["RT (min)"], errors="coerce")
     m["Qualifier m/z"] = pd.to_numeric(m["Qualifier m/z"], errors="coerce")
     m["Is internal standard"] = m["Is internal standard"].fillna(False).astype(bool)
@@ -122,7 +142,7 @@ def _windows(method, extra=0.5):
                float(r["Precursor m/z"]) if pd.notna(r.get("Precursor m/z", np.nan)) else None)
         for kind, mz in (("quant", r["m/z"]), ("qual", r["Qualifier m/z"])) + tuple(extra_qualifiers(r)):
             if pd.notna(mz):
-                rows.append((r["Compound"], kind, float(mz), float(mz) * r["Tolerance (ppm)"] * 1e-6, lo, hi, sel))
+                rows.append((r["Compound"], kind, float(mz), mass_half_width(mz, r["Tolerance (ppm)"], r.get("Tolerance (Da)", np.nan)), lo, hi, sel))
     return rows
 
 

@@ -211,6 +211,9 @@ def _method_box():
     m = S.get("qb_method")
     if m is None:
         m = pd.DataFrame(columns=Q.METHOD_COLUMNS)
+    if "Tolerance (Da)" not in m:
+        m = m.copy()
+        m["Tolerance (Da)"] = np.nan
     with st.expander("Load or save the compound list · method templates"):
         up = st.file_uploader("Compound or mass list (CSV/TXT/Excel — any column names: you map them below)",
                               type=["csv", "xlsx", "txt", "tsv"], key="qb_method_up")
@@ -237,6 +240,18 @@ def _method_box():
         st.error(str(e))
         return None
     st.caption(f"{len(meth)} compounds ({int(meth['Is internal standard'].sum())} internal standards).")
+    st.caption("Mass windows are ± half-widths. Fill Tolerance (Da) to override ppm; leave it blank to use ppm. "
+               "If your vendor setting is a total width, divide it by two first. Reprocess after changing it.")
+    with st.expander("Active mass windows · Da ↔ ppm"):
+        widths = [Q.mass_half_width(mz, ppm, da) for mz, ppm, da in
+                  zip(meth["m/z"], meth["Tolerance (ppm)"], meth["Tolerance (Da)"])]
+        preview = pd.DataFrame({"Compound": meth["Compound"], "m/z": meth["m/z"],
+                                "± Da": widths, "± ppm": meth["Tolerance (ppm)"],
+                                "Lower m/z": meth["m/z"] - widths, "Upper m/z": meth["m/z"] + widths})
+        st.dataframe(preview, hide_index=True, width="stretch")
+        st.caption("The same Da half-width applies to each confirming ion; its ppm equivalent depends on its m/z. "
+                   "An extraction window is not a claim of instrument mass accuracy. Stored MRM/SIR "
+                   "chromatograms retain their acquisition windows; this setting cannot re-extract them.")
     with st.expander("Level table (only if standards have different concentrations for different compounds)"):
         lv = S.get("qb_levels")
         up = st.file_uploader("Level table (rows = compounds, columns = level names)", type=["csv", "xlsx"],
@@ -257,7 +272,8 @@ def _method_box():
 MAP_FIELDS = {"Compound": ["compound", "compound name", "analyte", "name", "peak label", "target"],
               "Formula": ["formula"], "Adduct": ["adduct", "ion type", "precursor type"],
               "m/z": ["m/z", "mz", "mass", "precursor m/z", "exact mass"], "RT (min)": ["rt", "retention", "time"],
-              "RT window (min)": ["window"], "Tolerance (ppm)": ["ppm", "tolerance"],
+              "RT window (min)": ["window"], "Tolerance (ppm)": ["ppm"],
+              "Tolerance (Da)": ["tolerance (da)", "tolerance da", "da tolerance"],
               "Qualifier m/z": ["qualifier", "confirming", "qual"], "More qualifier m/z": ["more qual"],
               "Internal standard": ["internal standard", "istd", "is name"],
               "Is internal standard": ["is internal", "type"], "Q1 (MRM/SIR)": ["q1", "precursor (q1)", "parent"],
@@ -357,9 +373,11 @@ def _needs_reprocess(used, meth):
     """True when the traces must be read again: other m/z, tolerance or a window / RT moved by more than the 0.5 min
     margin extracted around each window (small RT updates work on the traces already read)."""
     a, b = used.set_index("Compound"), meth.set_index("Compound")
-    for col in ("m/z", "Tolerance (ppm)", "Qualifier m/z", "MS level", "Function", "Precursor m/z",
+    for col in ("m/z", "Tolerance (ppm)", "Tolerance (Da)", "Qualifier m/z", "MS level", "Function", "Precursor m/z",
                 "Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)"):
-        if not np.allclose(a[col].astype(float), b[col].astype(float), rtol=0, atol=0, equal_nan=True):
+        av = a.get(col, pd.Series(np.nan, index=a.index)).astype(float)
+        bv = b.get(col, pd.Series(np.nan, index=b.index)).astype(float)
+        if not np.allclose(av, bv, rtol=0, atol=0, equal_nan=True):
             return True
     if not a["More qualifier m/z"].fillna("").equals(b["More qualifier m/z"].fillna("")):
         return True

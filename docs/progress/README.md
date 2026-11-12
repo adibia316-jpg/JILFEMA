@@ -32,3 +32,7 @@ All samples shown are synthetic. The 10 GB setting was checked in the browser wi
 ## Peak detection diagnostics (1.0.5)
 
 [Per-injection detection reasons and measured area](12-peak-detection-diagnostics.png) — a synthetic demonstration using the production quantitation, review table and peak chart functions. It is not a measurement of the user's diclo samples.
+
+## Da and ppm extraction windows (1.0.5)
+
+[Both tolerance fields and active-window conversion](13-da-ppm-windows.png) — the production compound editor with synthetic alternative settings for m/z 296.0240. A blank Da field retains ppm; explicit Da overrides it and is mirrored in the active-window preview.

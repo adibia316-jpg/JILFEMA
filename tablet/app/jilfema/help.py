@@ -29,6 +29,26 @@ uploaded anywhere, and after the first start no internet is needed.
 
 LC-MS files are loaded separately, under **🧬 MS identification → 📂 Import & convert files**.
 
+### Keep ppm and compare Da extraction windows (1.0.5)
+The compound list retains Tolerance (ppm), with the existing default ±5 ppm. The optional Tolerance (Da)
+column adds a symmetric ±Da half-width. Leave Da blank to use ppm; a positive Da value takes precedence
+while preserving the original ppm entry in the editable compound list. Clear Da to return to that entry.
+The Active mass windows → Da ↔ ppm preview shows the active quantifier window in both units and its
+lower/upper m/z. The effective prepared/exported method reports the active equivalent ppm.
+
+Formula: ppm half-width = Da half-width / target m/z × 1,000,000. At m/z 296.0240,
+±0.10 Da = ±337.81 ppm; ±0.09 Da = ±304.03 ppm; ±0.05 Da = ±168.91 ppm.
+If the vendor's setting denotes total width, divide it by two first: total 0.10 Da means ±0.05 Da.
+An extraction window is not instrument mass accuracy. A wide window can include interfering ions;
+compare chromatograms, blanks, standards, qualifiers and measured masses before accepting a method.
+
+For MSᴱ, select the actual low-energy function used for quantification (Function 1 in the user's method),
+plus the MS level recorded in the imported file. Do not infer MS level solely from function number.
+Reprocess original files after changing the mass window. In Da mode each confirming ion uses the same
+Da half-width; in ppm mode each uses the same ppm half-width, so a single ppm conversion only matches
+the Da window at the quantifier's mass. Stored MRM/SIR chromatograms retain their acquisition windows.
+Existing ppm-only methods remain usable; no Da value is added automatically to them.
+
 ### Target peak detection and response diagnostics (1.0.5)
 The target workflow selects one quantification peak per compound per injection; it does not label every
 chromatographic peak as that compound. Review co-eluting candidates, mass accuracy, qualifiers and spectra.

@@ -1046,4 +1046,23 @@ SECTIONS = [('',
   'validation compare representative low standards, blanks and real acquisitions against your validated method.\n'
   'After installing this update, process the batch again from the original files. Previously saved traces cannot\n'
   'recover intensity already lost during extraction. The improvements have synthetic regression coverage;\n'
-  "agreement with the user's MassLynx areas has not yet been established.")]
+  "agreement with the user's MassLynx areas has not yet been established."),
+ ('1.0.5: ppm and Da extraction windows',
+  '1.0.5: ppm and Da extraction windows',
+  '### Keep ppm and compare Da extraction windows (1.0.5)\n'
+  'The compound list retains Tolerance (ppm), with the existing default ±5 ppm. The optional Tolerance (Da)\n'
+  'column adds a symmetric ±Da half-width. Leave Da blank to use ppm; a positive Da value takes precedence\n'
+  'while preserving the original ppm entry in the editable compound list. Clear Da to return to that entry.\n'
+  'The Active mass windows → Da ↔ ppm preview shows the active quantifier window in both units and its\n'
+  'lower/upper m/z. The effective prepared/exported method reports the active equivalent ppm.\n'
+  'Formula: ppm half-width = Da half-width / target m/z × 1,000,000. At m/z 296.0240,\n'
+  '±0.10 Da = ±337.81 ppm; ±0.09 Da = ±304.03 ppm; ±0.05 Da = ±168.91 ppm.\n'
+  "If the vendor's setting denotes total width, divide it by two first: total 0.10 Da means ±0.05 Da.\n"
+  'An extraction window is not instrument mass accuracy. A wide window can include interfering ions;\n'
+  'compare chromatograms, blanks, standards, qualifiers and measured masses before accepting a method.\n'
+  "For MSᴱ, select the actual low-energy function used for quantification (Function 1 in the user's method),\n"
+  'plus the MS level recorded in the imported file. Do not infer MS level solely from function number.\n'
+  'Reprocess original files after changing the mass window. In Da mode each confirming ion uses the same\n'
+  'Da half-width; in ppm mode each uses the same ppm half-width, so a single ppm conversion only matches\n'
+  "the Da window at the quantifier's mass. Stored MRM/SIR chromatograms retain their acquisition windows.\n"
+  'Existing ppm-only methods remain usable; no Da value is added automatically to them.')]

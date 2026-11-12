@@ -2,6 +2,8 @@
 
 ## 1.0.5 · Peak detection and quantitation review fixes
 
+- Retain ppm extraction and add optional Da half-widths with active Da/ppm/bounds preview. Blank Da keeps existing ppm methods; explicit Da overrides and mirrors its quantifier ppm equivalent. Mass-window changes invalidate extraction.
+
 - Add per-injection peak-detection diagnostics and more area/response display precision. Fix stale RT integration caches and invalidate extraction when acquisition selectors or confirming ions change.
 - Protect weak-ion extraction sums from cancellation; keep extracted intensities in float64. Remove the fixed-intensity S/N fallback and flag unavailable noise estimates for review. Correct the qualifier fallback RT window.
 
