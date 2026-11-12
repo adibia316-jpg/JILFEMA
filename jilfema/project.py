@@ -24,7 +24,7 @@ STORE = "_jilfema_kept_widgets"
 PAGE_OF = "_jilfema_key_page"
 # session values saved besides the kept widget settings (all plain text/numbers)
 EXTRA_KEYS = ["nav_page", "data_name", "rep_title", "rep_author", "rep_project", "rep_summary", "help_chat",
-              "help_chat_ctx"]
+              "help_chat_ctx", "seq_source_metadata", "seq_online_reference_fasta", "seq_online_reference_metadata"]
 
 
 # ------------------------------------------------------------------------------------------------ encoding
@@ -177,7 +177,8 @@ def read(data):
 def apply(S, proj):
     """Put an opened project into the session-state mapping S (replacing the current session's work)."""
     from jilfema import activity
-    for k in (STORE, "report_items", "built", "mi_result", "seq_tree_result", "seq_ident", "_help_memory"):
+    for k in (STORE, "report_items", "built", "mi_result", "seq_tree_result", "seq_ident", "_help_memory",
+              "seq_source_metadata", "seq_online_reference_fasta", "seq_online_reference_metadata", "seq_records", "seq_aln"):
         if k in S:
             del S[k]
     kept = proj["settings"].get("kept", {})

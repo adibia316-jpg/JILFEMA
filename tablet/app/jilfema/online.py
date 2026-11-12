@@ -1,6 +1,6 @@
 """Optional online look-ups (off by default; the user switches them on in ⚙️ Settings → Online services).
 
-What is sent: only a formula, a neutral mass with its tolerance, a compound name, or a list of fragment m/z and
+What is sent: only a formula, a neutral mass with its tolerance, a compound name, public sequence/literature query or accession IDs, or a list of fragment m/z and
 intensities — never sample names, files, raw data, results or anything that identifies the user. Every request is
 HTTPS to a site on the approved list (jilfema.security), with certificate checks, a time limit and a size limit,
 and is written to ~/.jilfema/online_log.txt. Answers are cached on disk (~/.jilfema/cache/online) so the same
@@ -18,6 +18,7 @@ import json
 import re
 import os
 import time
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -72,31 +73,38 @@ def _cache_path(key):
     return os.path.join(CACHE, hashlib.sha256(key.encode()).hexdigest()[:32] + ".json")
 
 
-def fetch(url, data=None, headers=None, what="lookups", cache_days=30, opener=None):
-    """GET (or POST data) url and return the decoded JSON. Refuses when the feature is off or the site is not
+def fetch(url, data=None, headers=None, what="lookups", cache_days=30, opener=None, response_format="json"):
+    """GET (or POST data) url and return JSON or explicitly requested UTF-8 text. Refuses when the feature is off or the site is not
     approved. opener can be replaced in tests."""
+    if response_format not in ("json", "text"):
+        raise ValueError("Response format must be json or text.")
     if not enabled(what):
         raise OnlineOff("Online look-ups are switched off (⚙️ Settings → Online services).")
     if not security.host_allowed(url):
         raise security.DownloadRefused(f"Not an approved site: {url}")
     key = url + "|" + (data.decode() if isinstance(data, bytes) else str(data or ""))
+    if response_format == "text":
+        key += "|text"
     cp = _cache_path(key)
     if cache_days and os.path.exists(cp) and time.time() - os.path.getmtime(cp) < cache_days * 86400:
         with open(cp, encoding="utf-8") as fh:
             return json.load(fh)
-    h = {"User-Agent": "JILFEMA (open-source lab software)", "Accept": "application/json"}
+    h = {"User-Agent": "JILFEMA (open-source lab software)", "Accept": "text/plain" if response_format == "text" else "application/json"}
     h.update(headers or {})
     req = urllib.request.Request(url, data=data, headers=h)
     op = opener or urllib.request.build_opener(security._SafeRedirect)
     try:
-        with op.open(req, timeout=TIMEOUT) as r:
-            body = r.read(MAX_BYTES + 1)
+        if sys.platform == "emscripten" and opener is None:
+            body = _browser_read(url, data, h)
+        else:
+            with op.open(req, timeout=TIMEOUT) as r:
+                body = r.read(MAX_BYTES + 1)
     except Exception:
         security.log("lookup-failed", url=_loggable(url))
         raise
     if len(body) > MAX_BYTES:
         raise security.DownloadRefused("Answer too large.")
-    out = json.loads(body.decode("utf-8"))
+    out = body.decode("utf-8") if response_format == "text" else json.loads(body.decode("utf-8"))
     security.log("lookup", url=_loggable(url), bytes=len(body))
     if cache_days:
         os.makedirs(CACHE, exist_ok=True)
@@ -104,6 +112,28 @@ def fetch(url, data=None, headers=None, what="lookups", cache_days=30, opener=No
             json.dump(out, fh)
     return out
 
+
+
+def _browser_read(url, data, headers):
+    """Public HTTPS lookup in Pyodide's worker, subject to browser CORS rules."""
+    if any(k.lower() in ("authorization", "x-api-key", "cookie") for k in headers):
+        raise security.DownloadRefused("Authenticated lookups require the desktop transport.")
+    from js import XMLHttpRequest
+    request = XMLHttpRequest.new()
+    request.open("POST" if data is not None else "GET", url, False)
+    request.timeout = TIMEOUT * 1000
+    for key, value in headers.items():
+        if key.lower() not in ("user-agent", "host", "content-length"):
+            request.setRequestHeader(key, value)
+    request.send(data.decode("utf-8") if isinstance(data, bytes) else data)
+    if not security.host_allowed(str(request.responseURL or url)):
+        raise security.DownloadRefused("Browser redirected to an unapproved service.")
+    status = int(request.status)
+    if status == 0:
+        raise OSError("Browser could not reach this service; check network access and browser CORS support.")
+    if not 200 <= status < 300:
+        raise urllib.error.HTTPError(url, status, str(request.statusText), {}, None)
+    return str(request.responseText).encode("utf-8")
 
 def _loggable(url):
     """The URL without query values that could hold a key."""

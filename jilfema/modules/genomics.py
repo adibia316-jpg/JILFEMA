@@ -15,7 +15,10 @@ from jilfema.platform import IS_BROWSER
 FUNCTIONS = ["📂 Sequences (load & check)", "🧩 Alignment", "🔥 Identity / distance heat map", "🌳 Phylogenetic tree",
              "🔎 Identify sequences (reference set)", "🌲 Draw a tree file (IQ-TREE, MEGA, RAxML …)",
              "🧮 Diversity (alpha & beta, PCoA, PERMANOVA)", "🗺️ Heat map of a data table"]
+FUNCTIONS += ["🌐 Find sequences online (NCBI)", "🌐 Phenotype & observed effects"]
 GUIDE = {
+    "🌐 Find sequences online (NCBI)": ("Retrieve public sequences with accession references for local phylogeny.", ["Search", "Select", "Download", "Use locally"]),
+    "🌐 Phenotype & observed effects": ("Search assay observations and phenotype literature with references.", ["Search", "Review context", "Save locally"]),
     FUNCTIONS[0]: ("Load FASTA / GenBank sequences and check them (length, ambiguous bases, duplicates).",
                    ["Load", "Check", "Keep"]),
     FUNCTIONS[1]: ("Align the loaded sequences.", ["Sequences", "Align", "View & download"]),
@@ -49,6 +52,7 @@ def _records():
 
 def _set_records(recs, name):
     S["seq_records"], S["seq_name"] = recs, name
+    S.pop("seq_source_metadata", None)
     for k in ("seq_aln", "seq_tree_result", "seq_ident"):
         S.pop(k, None)
 
@@ -96,7 +100,10 @@ def load_page():
                           key=f"seq_keep_{len(recs)}")
     c1, c2 = st.columns(2)
     if c1.button("Keep only these", key="seq_keep_go", disabled=len(keep) == len(recs)):
+        sources = S.get("seq_source_metadata", [])
         _set_records([r for r in recs if r[0] in keep], S.get("seq_name", "") + " (subset)")
+        if sources:
+            S["seq_source_metadata"] = [r for r in sources if r.get("Accession") in keep]
         st.rerun()
     c2.download_button("Download as FASTA", seq.to_fasta(recs), "sequences.fasta", "text/plain", key="seq_dl")
     if (tab["Flags"] != "").any():
@@ -396,10 +403,12 @@ def identify_page():
                           key="seq_ref_up")
     path = "" if IS_BROWSER else c2.text_input("…or path to a large reference FASTA on this computer",
                                                key="seq_ref_path")
+    use_online = st.checkbox("Use downloaded online reference set", True, key="seq_use_online_refs") if S.get("seq_online_reference_fasta") else False
     top = c2.number_input("Hits per query", 1, 20, 5, key="seq_ref_top")
     if st.button("🔎 Identify", type="primary", key="seq_id_go"):
         try:
             import gzip
+            reference_meta = []
             if up is not None:
                 data = up.getvalue()
                 data = gzip.decompress(data) if up.name.endswith(".gz") else data
@@ -407,13 +416,21 @@ def identify_page():
                 p = path.strip().strip('"')
                 with (gzip.open(p, "rb") if p.endswith(".gz") else open(p, "rb")) as fh:
                     data = fh.read()
+            elif use_online:
+                data = S["seq_online_reference_fasta"]
+                reference_meta = S.get("seq_online_reference_metadata", [])
             else:
-                raise ValueError("Give a reference FASTA.")
+                raise ValueError("Give a reference FASTA or download an online reference set.")
             refs = seq.parse(data)
             kind = seq.summary(_records())[1]
             bar = st.progress(0.0, text="Comparing…")
             S["seq_ident"] = seq.identify(_records(), refs, kind, int(top),
                                           progress=lambda f: bar.progress(f, text="Comparing…"))
+            if reference_meta and not S["seq_ident"].empty:
+                by_id = {r['Accession']: r for r in reference_meta}
+                for source, target in [('Source URL', 'Source URL'), ('Accessed (UTC)', 'Accessed (UTC)'),
+                                       ('Reference', 'Source reference')]:
+                    S['seq_ident'][target] = S['seq_ident']['Reference'].map(lambda v: by_id.get(v, {}).get(source, ''))
             S["seq_ident_n"] = len(refs)
             bar.empty()
         except Exception as e:  # noqa: BLE001
@@ -621,11 +638,22 @@ def render(df):
     st.header("Sequences & phylogeny")
     fn = function_picker("Function", FUNCTIONS, "seq_function", GUIDE)
     st.divider()
+    if S.get("seq_source_metadata"):
+        with st.expander("Active sequence source records and references"):
+            download_df(pd.DataFrame(S["seq_source_metadata"]), "sequence_source_references", key="seq_sources_dl")
     if fn == "🗺️ Heat map of a data table":
         table_heatmap_page(df)
         return
     if fn.startswith("🧮"):
         diversity_page(df)
+        return
+    if fn == "🌐 Find sequences online (NCBI)":
+        from jilfema.modules.biology_online import sequences_page
+        sequences_page()
+        return
+    if fn == "🌐 Phenotype & observed effects":
+        from jilfema.modules.biology_online import phenotype_page
+        phenotype_page()
         return
     if not _bio_ok():
         return

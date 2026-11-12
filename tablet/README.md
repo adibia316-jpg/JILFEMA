@@ -9,6 +9,14 @@ the browser) run Python and the scientific packages on the tablet itself.
   60–100 MB) and keeps them. After that, JILFEMA starts without internet, even in flight mode.
 - **Installs like an app** with its own icon on the home screen.
 
+## Online biology workflows
+
+Version 1.0.11 adds public NCBI sequence retrieval, PubChem assay observations and
+PubMed phenotype literature, with references and local export. Browser-worker
+requests use the service's CORS permissions; physical iPad operation is not yet
+verified. Sequence parsing/analysis needs Biopython. Download FASTA/GenBank and source
+CSV files for later offline use; observed assay data remain separate from predictions.
+
 ## Offline compounds and optional online search
 
 Version 1.0.10 includes the extended offline compound library and shared PubChem

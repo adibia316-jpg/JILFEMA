@@ -1,5 +1,5 @@
 {
- "version": "0fdbc845de2d",
+ "version": "3325e58be59f",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -9,6 +9,7 @@
   "jilfema/assets/offline_compounds.csv",
   "jilfema/assistant.py",
   "jilfema/batch.py",
+  "jilfema/bio_online.py",
   "jilfema/calibkit.py",
   "jilfema/chemometrics.py",
   "jilfema/common.py",
@@ -54,6 +55,7 @@
   "jilfema/modules/__init__.py",
   "jilfema/modules/acquisition_controls.py",
   "jilfema/modules/batch_page.py",
+  "jilfema/modules/biology_online.py",
   "jilfema/modules/calib_panel.py",
   "jilfema/modules/calibration.py",
   "jilfema/modules/charts.py",
