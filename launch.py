@@ -152,10 +152,12 @@ def check_packages(repair=True):
     print("\nJILFEMA cannot start because these packages still do not work:")
     for pkg, err in still.items():
         print(f"   {pkg}: {err}")
+    environment = sys.prefix if sys.prefix != sys.base_prefix else os.path.join(root_dir(), ".venv")
     print(f"""
+Python environment: {environment}
 What to do (Python {sys.version.split()[0]}):
-  1. Close this window, delete the folder ".venv" inside the JILFEMA folder, and start JILFEMA again
-     (everything is installed fresh).
+  1. Close JILFEMA, delete or rename the Python environment folder shown above, and use the launcher again
+     (packages are installed fresh).
   2. If your antivirus reported or quarantined a file, allow the JILFEMA folder and repeat step 1.
   3. Use Python 3.11, 3.12 or 3.13 from https://www.python.org/downloads/ (the newest Python versions sometimes
      have no ready-made scientific packages yet), then repeat step 1.

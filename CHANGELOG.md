@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.7 · Windows installation paths
+
+- Move Windows source-ZIP dependencies to a short per-user runtime path outside the extraction folder to avoid WinError 206 from nested ZIP names.
+- Key environments by Python/requirements, retain explicit install-success markers, retry partial installs and support an absolute custom runtime path.
+- Print the actual interpreter path for diagnostics and update repair instructions. Add portable bootstrap regression checks and a native Windows CI job.
+
 ## 1.0.6 · Vendor-informed review and screening evidence
 
 - Distinguish detected peaks with unavailable S/N as review required in screening, rather than not found; withhold identification until the detection criterion is supported. Update in-house library regression to require explicit standard verification.

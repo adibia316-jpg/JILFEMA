@@ -51,10 +51,14 @@ def test_server_listens_on_this_computer_only():
 
 
 def test_launchers_use_the_secure_launcher():
-    for f in ("start_windows.bat", "start_mac.command", "start_mac_linux.sh"):
+    for f in ("start_mac.command", "start_mac_linux.sh"):
         with open(os.path.join(ROOT, f), encoding="utf-8") as fh:
             text = fh.read()
         assert "launch.py --browser" in text and "streamlit run" not in text, f
+    with open(os.path.join(ROOT, "start_windows.bat"), encoding="utf-8") as fh:
+        windows = fh.read()
+    assert "python windows_setup.py" in windows and "streamlit run" not in windows
+    # The Windows bootstrap's executable/arguments are exercised by test_windows_launcher.py.
 
 
 if __name__ == "__main__":
