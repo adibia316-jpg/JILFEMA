@@ -45,6 +45,10 @@ Calibration no longer alters non-monotonic point-to-point standards, refuses amb
 handles very small curvature stably. Growth analysis rejects duplicate replicate times and unusable controls.
 Updated instructions are available in Help → MS identification, Calibration & validation, and Ecotoxicology.
 
+## Windows path-length fix · 1.0.7
+
+`start_windows.bat` installs dependencies under `%LOCALAPPDATA%\JILFEMA\v\<id>` to avoid WinError 206 from long ZIP-folder paths. It reuses successful installations and retries incomplete ones. For an older ZIP, extract directly into `C:\JILFEMA`, remove its partially created `.venv`, then launch again. See in-app help for the optional `JILFEMA_VENV` override and runtime diagnostic command.
+
 ## Getting started
 
 1. Install **Python 3.10 or newer** from <https://www.python.org/downloads/>

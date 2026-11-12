@@ -54,3 +54,15 @@ jobs:
       - name: The tablet copy is up to date
         if: runner.os == 'Linux'
         run: python tablet/build.py --no-download && git diff --exit-code -- tablet/app tablet/app.json
+
+  windows_launcher:
+    name: Windows launcher
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check short paths, install retries and a real Windows environment
+        run: python tests/test_windows_launcher.py

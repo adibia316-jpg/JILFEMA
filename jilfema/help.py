@@ -11,6 +11,28 @@ GETTING_STARTED = """
 JILFEMA opens in your web browser at `http://localhost:8501`. It runs only on your computer: your data are not
 uploaded anywhere, and after the first start no internet is needed.
 
+### Windows installation and long paths (1.0.7)
+WinError 206 during pip installation means a package path is too long for Windows. Deeply nested ZIP
+folders can trigger it. The Windows launcher now creates its Python environment under
+%LOCALAPPDATA%\\JILFEMA\\v\\<id>, independently of the ZIP folder. The ID depends on the Python interpreter
+and requirements. The application source and scientific data can stay in their existing locations.
+Python 3.10+ and internet are required for initial package installation. Later launches reuse the environment;
+a changed Python interpreter or requirements creates a separate environment. A failed installation is retried
+on the next launch and is never marked complete. The launcher does not modify the Windows registry.
+
+For an older ZIP: move the app so start_windows.bat is directly in C:\\JILFEMA, delete its partially installed
+.venv directory, then launch again. Moving an existing virtual environment does not reliably repair it.
+The new launcher ignores the old in-app .venv; it does not delete it automatically. Avoid extracting the same
+long ZIP-name folder inside another copy of itself.
+
+An optional JILFEMA_VENV environment variable selects an absolute custom runtime folder, such as
+C:\\JILFEMA_env. Set it in Command Prompt with set "JILFEMA_VENV=C:\\JILFEMA_env", then run the launcher in
+that same Command Prompt. The launcher prints the actual environment path. For diagnostics or running tests,
+python windows_setup.py --python-path prints the runtime interpreter path without installing packages; use
+that full quoted path instead of the older .venv\\Scripts\\python commands. To rebuild a broken environment,
+close JILFEMA, remove or rename only that runtime directory, and launch again. macOS/Linux launchers continue
+to use their existing in-app environment.
+
 ### The screen
 - **Left sidebar:** choose a **Workflow**, then its **Analysis**. Related analyses are grouped under Start & data,
   MS · targets & screening, Statistics & modelling, Method development & QC, Chemical & biological analysis, Charts & reporting, and
@@ -1636,7 +1658,7 @@ FAQ = [
      "**start_windows_webassembly.bat** (JILFEMA runs inside Edge/Chrome, not blocked), or turn Smart App Control "
      "off (Windows Security → App & browser control; on some versions it cannot be switched on again without "
      "reinstalling Windows), or ask IT on a managed computer. A damaged install (interrupted first start) is "
-     "repaired by the launcher automatically; if not, delete the .venv folder and start again."),
+     "repaired by the launcher automatically; if not, recreate the Python environment printed by the Windows launcher (or the in-app .venv on macOS/Linux) and start again."),
     ("Can I print several EICs at once?", "🧬 MS identification",
      "Yes: **🖨️ Print EICs** in the quantitation batch (choose compounds and injections) or in the chromatogram "
      "workspace (a list of m/z × files): one EIC per page, a grid of 4–15 per A4 page, or overlays, as a PDF or PNG "
