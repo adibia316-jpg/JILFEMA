@@ -211,6 +211,9 @@ def _method_box():
     m = S.get("qb_method")
     if m is None:
         m = pd.DataFrame(columns=Q.METHOD_COLUMNS)
+    if "Tolerance (Da)" not in m:
+        m = m.copy()
+        m["Tolerance (Da)"] = np.nan
     with st.expander("Load or save the compound list · method templates"):
         up = st.file_uploader("Compound or mass list (CSV/TXT/Excel — any column names: you map them below)",
                               type=["csv", "xlsx", "txt", "tsv"], key="qb_method_up")
@@ -237,6 +240,18 @@ def _method_box():
         st.error(str(e))
         return None
     st.caption(f"{len(meth)} compounds ({int(meth['Is internal standard'].sum())} internal standards).")
+    st.caption("Mass windows are ± half-widths. Fill Tolerance (Da) to override ppm; leave it blank to use ppm. "
+               "If your vendor setting is a total width, divide it by two first. Reprocess after changing it.")
+    with st.expander("Active mass windows · Da ↔ ppm"):
+        widths = [Q.mass_half_width(mz, ppm, da) for mz, ppm, da in
+                  zip(meth["m/z"], meth["Tolerance (ppm)"], meth["Tolerance (Da)"])]
+        preview = pd.DataFrame({"Compound": meth["Compound"], "m/z": meth["m/z"],
+                                "± Da": widths, "± ppm": meth["Tolerance (ppm)"],
+                                "Lower m/z": meth["m/z"] - widths, "Upper m/z": meth["m/z"] + widths})
+        st.dataframe(preview, hide_index=True, width="stretch")
+        st.caption("The same Da half-width applies to each confirming ion; its ppm equivalent depends on its m/z. "
+                   "An extraction window is not a claim of instrument mass accuracy. Stored MRM/SIR "
+                   "chromatograms retain their acquisition windows; this setting cannot re-extract them.")
     with st.expander("Level table (only if standards have different concentrations for different compounds)"):
         lv = S.get("qb_levels")
         up = st.file_uploader("Level table (rows = compounds, columns = level names)", type=["csv", "xlsx"],
@@ -257,7 +272,8 @@ def _method_box():
 MAP_FIELDS = {"Compound": ["compound", "compound name", "analyte", "name", "peak label", "target"],
               "Formula": ["formula"], "Adduct": ["adduct", "ion type", "precursor type"],
               "m/z": ["m/z", "mz", "mass", "precursor m/z", "exact mass"], "RT (min)": ["rt", "retention", "time"],
-              "RT window (min)": ["window"], "Tolerance (ppm)": ["ppm", "tolerance"],
+              "RT window (min)": ["window"], "Tolerance (ppm)": ["ppm"],
+              "Tolerance (Da)": ["tolerance (da)", "tolerance da", "da tolerance"],
               "Qualifier m/z": ["qualifier", "confirming", "qual"], "More qualifier m/z": ["more qual"],
               "Internal standard": ["internal standard", "istd", "is name"],
               "Is internal standard": ["is internal", "type"], "Q1 (MRM/SIR)": ["q1", "precursor (q1)", "parent"],
@@ -357,14 +373,20 @@ def _needs_reprocess(used, meth):
     """True when the traces must be read again: other m/z, tolerance or a window / RT moved by more than the 0.5 min
     margin extracted around each window (small RT updates work on the traces already read)."""
     a, b = used.set_index("Compound"), meth.set_index("Compound")
-    for col in ("m/z", "Tolerance (ppm)"):
-        if not np.allclose(a[col].astype(float).fillna(-1), b[col].astype(float).fillna(-1)):
+    for col in ("m/z", "Tolerance (ppm)", "Tolerance (Da)", "Qualifier m/z", "MS level", "Function", "Precursor m/z",
+                "Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)"):
+        av = a.get(col, pd.Series(np.nan, index=a.index)).astype(float)
+        bv = b.get(col, pd.Series(np.nan, index=b.index)).astype(float)
+        if not np.allclose(av, bv, rtol=0, atol=0, equal_nan=True):
             return True
+    if not a["More qualifier m/z"].fillna("").equals(b["More qualifier m/z"].fillna("")):
+        return True
     lo_a = a["RT (min)"] - a["RT window (min)"]
     hi_a = a["RT (min)"] + a["RT window (min)"]
     lo_b = b["RT (min)"] - b["RT window (min)"]
     hi_b = b["RT (min)"] + b["RT window (min)"]
     moved = ((lo_b < lo_a - 0.5) | (hi_b > hi_a + 0.5)).fillna(a["RT (min)"].isna() != b["RT (min)"].isna())
+    moved |= a["RT (min)"].notna() & b["RT (min)"].isna()
     return bool(moved.any())
 
 
@@ -433,7 +455,7 @@ def _process(srcs, meth, workers):
 def _peak_table(meth, samples, smooth, min_sn, baseline=Q.BASELINES[0], model=Q.PEAK_MODELS[0],
                 pick=Q.PEAK_PICKS[0]):
     ov = S.setdefault("qb_override", {})
-    key = (id(S.get("qb_xics")), smooth, min_sn, tuple(sorted(ov.items())), tuple(meth["Compound"]),
+    key = (id(S.get("qb_xics")), smooth, min_sn, tuple(sorted(ov.items())), meth.to_json(orient="split", date_format="iso"),
            tuple(samples["File"]), baseline, model, pick)
     if S.get("qb_pk_key") != key:
         S["qb_pk"] = Q.peaks(S["qb_xics"], meth, samples, ov, smooth, min_sn, baseline, model, pick)
@@ -735,8 +757,10 @@ def calibration_fig(c, fit, res, small=False, is_used=None, highlight=None):
     std = d[(d["Type"] == "Standard") & d["Nominal"].notna()]
     excl = S.get("qb_excl", set())
     fig = go.Figure()
-    used = std[~std["File"].map(lambda f: (f, c) in excl)]
-    off = std[std["File"].map(lambda f: (f, c) in excl)]
+    # An empty object-typed mask is interpreted as column selection by pandas.
+    excluded = std["File"].map(lambda f: (f, c) in excl).astype(bool)
+    used = std.loc[~excluded]
+    off = std.loc[excluded]
     fig.add_scatter(x=used["Nominal"], y=used["Response"], mode="markers", name="Standards",
                     marker=dict(color=TYPE_COLOURS["Standard"], size=6 if small else 9),
                     text=used["Sample name"], hovertemplate="%{text}<br>x %{x:.4g}<br>y %{y:.4g}<extra></extra>")
@@ -776,6 +800,9 @@ def calibration_fig(c, fit, res, small=False, is_used=None, highlight=None):
             fig.add_annotation(text="<br>".join(txt), xref="paper", yref="paper", x=0.02, y=0.98, showarrow=False,
                                xanchor="left", yanchor="top", align="left", bgcolor="rgba(255,255,255,0.8)",
                                font=dict(size=10 if small else 13))
+    if not fit and used.empty:
+        fig.add_annotation(text="No usable standards for calibration. Check sample roles and nominal levels.",
+                           xref="paper", yref="paper", x=0.5, y=0.5, showarrow=False)
     if highlight is not None:
         h = d[d["File"] == highlight]
         if len(h) and np.isfinite(h["Response"].iloc[0]):
@@ -1017,8 +1044,18 @@ def calibration_summary(cal, res, fits, analytes):
         lambda v: "background-color: #fde2e1" if isinstance(v, float) and v < 0.99 else "", subset=["R²"])
         if "R²" in show else show[cols], hide_index=True, height=360)
     st.caption("R² below 0.99 in red.")
-    n = st.slider("Curves to draw", 5, max(5, len(analytes)), min(20, max(5, len(analytes))), 5, key="qb_cal_n")
-    ncol = 5
+    count = len(analytes)
+    if count == 0:
+        st.info("No analyte calibration curves to display.")
+        return
+    if count <= 5:
+        n = count
+        st.caption(f"Showing all {count} analyte calibration curve(s).")
+    else:
+        if "qb_cal_n" in S:
+            S["qb_cal_n"] = min(count, max(1, int(S["qb_cal_n"])))
+        n = st.slider("Curves to draw", 1, count, min(20, count), 1, key="qb_cal_n")
+    ncol = min(5, n)
     comps = analytes[:n]
     nrow = int(np.ceil(len(comps) / ncol))
     figs = make_subplots(rows=nrow, cols=ncol, subplot_titles=comps,
@@ -1276,6 +1313,9 @@ def is_view(pk, use, meth, res, analytes, kw, is_ov):
                 "its mean in the standards (50–150 % is a common acceptance range)")
     stab = Q.is_stability(res, meth)
     if len(stab):
+        if stab["% of standards"].isna().any():
+            st.info("Some internal-standard percentages are unavailable: check for numeric responses and a "
+                    "positive mean response in Standard injections for each internal standard.")
         fig = go.Figure()
         order = {f: i for i, f in enumerate(use["File"])}
         for k, g in stab.groupby("Compound", sort=False):
@@ -1615,11 +1655,14 @@ def _dr_table(d, c):
                       "Confirm": d["Confirm"].values if "Confirm" in d else "",
                       "Ion ratio": d.get("Ion ratio", np.nan), "Flags": d["Flags"].values})
     # %CV of the replicate injections at the same level (standards and QCs)
-    lv = d["Level"].astype(str) if "Level" in d else pd.Series("", index=d.index)
-    key = d["Type"].astype(str) + "|" + lv
+    lv = d["Level"].astype("string").fillna("") if "Level" in d else pd.Series("", index=d.index)
+    key = d["Type"].astype("string").fillna("") + "|" + lv
     with np.errstate(all="ignore"):
-        cv = d.groupby(key)["Response"].transform(
+        cv = d.groupby(key, dropna=False)["Response"].transform(
             lambda v: 100 * v.std(ddof=1) / v.mean() if len(v) > 1 and v.mean() > 0 else np.nan)
+    for col in ("Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity"):
+        if col in d:
+            t[col] = d[col].to_numpy()
     t.insert(9, "%CV", np.where(d["Type"].isin(["Standard", "QC"]), cv.values, np.nan))
     if "Blank subtracted" in d and d["Blank subtracted"].notna().any():
         k = list(t.columns).index("Calculated")
@@ -1786,12 +1829,23 @@ def data_review(meth, cal, res, fits, analytes):
     bar = st.columns([3, 3, 1, 1])
     types = bar[0].multiselect("Show", ["Standard", "QC", "Blank", "Sample"], ["Standard", "QC", "Blank", "Sample"],
                                key="qb_dr_types")
+    from jilfema.ms import review as R
+    mode = bar[1].selectbox("Review filter", R.FILTERS, key="qb_dr_review_filter")
+    subset = res[res["Type"].isin(types)]
+    available = subset[R.mask(subset, mode)]
+    bar[2].metric("Results", len(available))
+    bar[3].metric("Need review", int(R.mask(subset, "Needs review").sum()))
     left, right = st.columns([1, 5])
     with left:
         comps = pd.DataFrame({"Compound": list(meth["Compound"]),
                               "RT": meth["RT (min)"].round(2).values,
                               "R²": [cal.set_index("Compound")["R²"].get(x, np.nan) if "R²" in cal else np.nan
                                      for x in meth["Compound"]]})
+        if mode != "All results":
+            comps = comps[comps["Compound"].isin(available["Compound"])]
+        if comps.empty:
+            st.info("No compounds match this review filter.")
+            return
         st.markdown("**Compounds**")
         ev = st.dataframe(comps.style.format({"RT": "{:.2f}", "R²": "{:.4f}"}, na_rep=""), hide_index=True,
                           on_select="rerun", selection_mode="single-row", key="qb_dr_cmps", height=280)
@@ -1799,13 +1853,13 @@ def data_review(meth, cal, res, fits, analytes):
         if rows:
             S["qb_dr_cmp"] = comps.iloc[rows[0]]["Compound"]
     c = S.get("qb_dr_cmp")
-    if c not in set(meth["Compound"]):
-        c = analytes[0] if analytes else meth["Compound"].iloc[0]
+    if c not in set(comps["Compound"]):
+        c = comps["Compound"].iloc[0]
     with left:
         with st.expander("Compound settings"):
             _role_box(c, meth)
     is_is = bool(mi.at[c, "Is internal standard"])
-    d = res[(res["Compound"] == c) & res["Type"].isin(types)].reset_index(drop=True)
+    d = available[available["Compound"] == c].reset_index(drop=True)
     if d.empty:
         right.info("No injections of these types.")
         return
@@ -1837,8 +1891,8 @@ def data_review(meth, cal, res, fits, analytes):
                            "ISTD": st.column_config.SelectboxColumn(
                                options=is_opts, help="Internal standard for this compound in this injection"),
                            "Excluded": st.column_config.CheckboxColumn(help="Leave this standard out of the curve"),
-                           "Area": st.column_config.NumberColumn(format="%.4g"),
-                           "Response": st.column_config.NumberColumn(format="%.4g"),
+                           "Area": st.column_config.NumberColumn(format="%.8g", help="Baseline-corrected integrated intensity × seconds; not normalized to 100%."),
+                           "Response": st.column_config.NumberColumn(format="%.8g", help="Accepted area or height, divided by the internal-standard response if assigned. Rejected detections contribute zero raw response."),
                            "Actual RT": st.column_config.NumberColumn(format="%.2f"),
                            "%CV": st.column_config.NumberColumn(format="%.2f"),
                            "Nominal": st.column_config.NumberColumn(format="%.4g"),
@@ -1898,7 +1952,7 @@ def data_review(meth, cal, res, fits, analytes):
         if nav[1].button("▶", key="qb_dr_next", use_container_width=True, disabled=i == len(files) - 1):
             S["qb_dr_file"], S["qb_dr_ver"] = files[i + 1], ver + 1
             st.rerun()
-        nav[2].caption("🟢 fine · 🟡 check (< LOQ, several peaks …) · 🔴 problem (not found, out of range, ion ratio, "
+        nav[2].caption("🟢 no configured flags · 🟡 check (< LOQ, several peaks …) · 🔴 problem (not found, out of range, ion ratio, "
                        "RT shift, accuracy) · ⚪ excluded. Tick ▶ to show an injection, *Excluded* to drop a "
                        "standard from the curve.")
     row = _injection_row(res, c, sel)
@@ -2197,7 +2251,7 @@ def _weighting_table(c, res, iu):
     if iu is not None and "IS used" in d:
         d = d[d["IS used"] == iu]
     excl = S.get("qb_excl", set())
-    d = d[~d["File"].map(lambda f: (f, c) in excl)]
+    d = d.loc[~d["File"].map(lambda f: (f, c) in excl).astype(bool)]
     rows = []
     x, y = d["Nominal"].to_numpy(float), d["Response"].to_numpy(float)
     for m in Q.MODELS:

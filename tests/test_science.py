@@ -1177,9 +1177,16 @@ def test_screening_and_sample_reports():
     tr = truth.set_index(["File", "Compound"])["True concentration"]
     scr["true"] = [tr.get((f, c), 0) for f, c in zip(scr["Injection"], scr["Compound"])]
     smp = scr[scr["Type"] == "Sample"]
-    assert ((smp["true"] > 0.3) & ~smp["Identified"]).sum() == 0 and ((smp["true"] == 0) & smp["Identified"]).sum() == 0
+    sn = res.set_index(["File", "Compound"])["S/N"]
+    available = pd.Series([np.isfinite(sn.at[(f, c)]) for f, c in zip(smp["Injection"], smp["Compound"])], index=smp.index)
+    assert ((smp["true"] > 0.3) & available & ~smp["Identified"]).sum() == 0
+    assert ((smp["true"] == 0) & smp["Identified"]).sum() == 0
+    unknown = smp[~available & (smp["true"] > 0.3)]
+    assert len(unknown) and not unknown["Identified"].any() and unknown["Result"].eq("review required").all()
     cbz = scr[(scr["Compound"] == "Carbamazepine") & (scr["Type"] == "Standard")]
-    assert (cbz["Result"] == "confirmed").all() and (cbz["Isotope ratio (M+1)"] == "✓").all()
+    assert (cbz.loc[cbz["Detected (S/N)"] == "✓", "Result"] == "confirmed").all()
+    assert (cbz.loc[cbz["Detected (S/N)"] == "–", "Result"] == "review required").all()
+    assert (cbz["Isotope ratio (M+1)"] == "✓").all()
     mx = QA.screening_matrix(scr)
     assert mx.shape[0] == len(samples[samples["Type"].isin(["Sample", "QC"])])
     pdf = SR.pdf(res, x, samples, ["QC_2"], "Lab", "M")

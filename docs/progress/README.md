@@ -28,3 +28,18 @@ These screenshots use the production review components with synthetic scans and 
 - [Linked files ready for target analysis](11-linked-target-batch.png)
 
 All samples shown are synthetic. The 10 GB setting was checked in the browser without transferring a physical 10 GB file.
+
+## Peak detection diagnostics (1.0.5)
+
+[Per-injection detection reasons and measured area](12-peak-detection-diagnostics.png) — a synthetic demonstration using the production quantitation, review table and peak chart functions. It is not a measurement of the user's diclo samples.
+
+## Da and ppm extraction windows (1.0.5)
+
+[Both tolerance fields and active-window conversion](13-da-ppm-windows.png) — the production compound editor with synthetic alternative settings for m/z 296.0240. A blank Da field retains ppm; explicit Da overrides it and is mirrored in the active-window preview.
+
+## Review and screening evidence (1.0.6)
+
+- [Linked target review filtered to results needing attention](14-vendor-review-filter.png)
+- [Predicted TP list used in feature annotation with evidence and provenance](15-tp-suspect-evidence.png)
+
+Both previews use production UI components with synthetic data, not the user's acquisitions. Candidate scores and predicted origins do not establish confirmed identification.

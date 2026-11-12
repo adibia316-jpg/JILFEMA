@@ -196,10 +196,15 @@ class LazyRun(Run):
         return self.table["rt"].to_numpy()[idx], self.table[col].to_numpy()[idx]
 
     def xic(self, mz, tol_ppm=5.0, ms_level=1, function=None, exact=False, tol_abs=None, precursor=None,
-            prec_tol=0.5):
+            prec_tol=0.5, polarity=None, rt_range=None):
         """Extracted-ion chromatogram: summed intensity within ±tol_ppm (or ±tol_abs Da) of mz. With `precursor`,
         only MS/MS scans of that precursor (product-ion chromatogram); these are always read from the file."""
         idx = self._select(ms_level, function)
+        if rt_range is not None:
+            times = self.table["rt"].to_numpy()[idx]
+            idx = idx[(times >= rt_range[0]) & (times <= rt_range[1])]
+        if polarity is not None:
+            idx = np.array([i for i in idx if self.spectra[i].polarity == polarity], int)
         if precursor is not None:
             idx = np.array([i for i in idx if selects_precursor(self.spectra[i], precursor, prec_tol)], int)
             exact = True

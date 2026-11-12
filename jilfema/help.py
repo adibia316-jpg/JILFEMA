@@ -29,6 +29,97 @@ uploaded anywhere, and after the first start no internet is needed.
 
 LC-MS files are loaded separately, under **🧬 MS identification → 📂 Import & convert files**.
 
+### Batch review, suspect / non-target screening and TPs (1.0.6)
+Target screening shows review required when a peak is present but S/N cannot be estimated. The S/N criterion
+is unavailable (–), identification is withheld, and the screening matrix shows ?. This is distinct from not found.
+
+Target Data review now has a Review filter: All results, Needs review, Not found, or Manual integrations.
+The compound list and sample table follow that filter, with result and review counts. An expected missing
+peak in a blank is not queued by itself as a problem. No configured flags does not mean confirmed identity.
+Vendor report parsing keeps IS Area, Primary Flags, S/N, Quan Trace, IS# and standard concentration for review.
+
+In Non-target screening, use Survey function selection and Survey polarity to restrict feature detection and
+raw gap filling consistently. Indexed gap filling loads exact intensities only inside the feature RT window.
+TP adducts are screened in their matching polarity, and a flat baseline is not a candidate peak. For your MSᴱ acquisition choose the low-energy survey channel from the actual
+method; function number alone does not establish collision energy. Explicit polarity separates mixed-polarity
+scans. Feature detection remains threshold-dependent and does not guarantee every chemical is detected.
+Opening an aligned feature in the workspace converts aligned RT to its estimated raw RT and preserves an
+explicitly selected survey function. Verify its raw apex. Rebuilding the table clears previous annotations.
+
+Suspect mass matches are level 5 candidates, not identified structures. Annotation shows candidate origin,
+parent/generation when available, RT source, evidence and confidence notes. A library score plus database RT
+can support a candidate but cannot automatically establish level 1. To record a genuine reference-standard
+comparison in your own suspect CSV, supply Reference standard verified = true, with measured RT and spectral
+evidence. Level 4 likewise requires Formula verified = true with isotope support; one formula in the database
+is insufficient. These flags record your verification, not an independently audited identification.
+
+In Transformation products, Use this TP list in suspect / non-target annotation sends the current parent and
+predicted products to Annotation & scores. Tick Include predicted TP suspect list there and Annotate. Parent,
+generation, reaction and heuristic prior are retained where available. Predicted likelihood is not measured
+presence or an identification probability. TP search offers explicit survey function/polarity and labels
+mass-window peaks as unconfirmed; unavailable S/N remains unavailable. Change the list/files/settings and
+search again to refresh. A new candidate list or annotation settings likewise requires Annotate again.
+Automatic annotation uses precursor-linked MS2; MSᴱ high-energy MS1-labelled fragments require acquisition-role
+and co-elution review in the workspace. Neither mass matching nor a predicted reaction confirms a TP.
+
+The design review references MassLynx/TargetLynx, Xcalibur Quan Browser, MassHunter Quantitative/Qualitative and
+TraceFinder. See docs/vendor-workflow-review.md for official sources, implemented changes and remaining work.
+JILFEMA does not reproduce proprietary vendor algorithms; numerical agreement needs representative raw-data
+validation. Da and ppm extraction options remain available and unchanged by these screening improvements.
+
+### Keep ppm and compare Da extraction windows (1.0.5)
+The compound list retains Tolerance (ppm), with the existing default ±5 ppm. The optional Tolerance (Da)
+column adds a symmetric ±Da half-width. Leave Da blank to use ppm; a positive Da value takes precedence
+while preserving the original ppm entry in the editable compound list. Clear Da to return to that entry.
+The Active mass windows → Da ↔ ppm preview shows the active quantifier window in both units and its
+lower/upper m/z. The effective prepared/exported method reports the active equivalent ppm.
+
+Formula: ppm half-width = Da half-width / target m/z × 1,000,000. At m/z 296.0240,
+±0.10 Da = ±337.81 ppm; ±0.09 Da = ±304.03 ppm; ±0.05 Da = ±168.91 ppm.
+If the vendor's setting denotes total width, divide it by two first: total 0.10 Da means ±0.05 Da.
+An extraction window is not instrument mass accuracy. A wide window can include interfering ions;
+compare chromatograms, blanks, standards, qualifiers and measured masses before accepting a method.
+
+For MSᴱ, select the actual low-energy function used for quantification (Function 1 in the user's method),
+plus the MS level recorded in the imported file. Do not infer MS level solely from function number.
+Reprocess original files after changing the mass window. In Da mode each confirming ion uses the same
+Da half-width; in ppm mode each uses the same ppm half-width, so a single ppm conversion only matches
+the Da window at the quantifier's mass. Stored MRM/SIR chromatograms retain their acquisition windows.
+Existing ppm-only methods remain usable; no Da value is added automatically to them.
+
+### Target peak detection and response diagnostics (1.0.5)
+The target workflow selects one quantification peak per compound per injection; it does not label every
+chromatographic peak as that compound. Review co-eluting candidates, mass accuracy, qualifiers and spectra.
+Each result now includes Detection status, finite trace-point count, points in the expected RT window and
+maximum extracted intensity. These distinguish no extracted trace, no positive XIC, insufficient RT coverage,
+no positive integrated peak and rejection below minimum S/N. Missing MS data are not proof of absence.
+
+Area is integrated original XIC intensity × seconds after the selected baseline correction. Vendor software
+may report intensity × minutes or apply different baseline, smoothing and peak boundaries; compare identical
+ions, functions, time units and boundaries. Area is not normalized to a base peak of 100. Response uses the
+accepted area or height and is divided by the internal-standard response when assigned. A measured candidate
+area may remain visible even when S/N rejection makes its quantification response zero.
+
+RT edits now invalidate cached integration results. Changes in scan function, MS level, precursor, confirming
+ions or mass tolerance require reprocessing and cannot reuse the old extracted trace. Weak mass-window sums
+are protected from numerical cancellation by very intense unrelated ions. No fixed intensity floor is used
+for S/N: without a measurable noise estimate S/N is unavailable and the peak is flagged for review rather
+than assigned a fabricated value. This flag does not establish detection or quantification limits. For method
+validation compare representative low standards, blanks and real acquisitions against your validated method.
+After installing this update, process the batch again from the original files. Previously saved traces cannot
+recover intensity already lost during extraction. The improvements have synthetic regression coverage;
+agreement with the user's MassLynx areas has not yet been established.
+
+### Calibration and internal-standard review fixes (1.0.5)
+Internal-standard stability now explicitly uses numeric responses and reference means, including empty string-typed tables. Missing, nonnumeric, nonfinite or zero-reference responses produce unavailable percentages rather than a division crash. Check that each internal standard has numeric responses and a positive mean in Standard injections; unavailable values are not a stability pass.
+
+A batch may contain samples but no standards with assigned nominal concentrations. The calibration chart
+now stays open and displays “No usable standards” instead of raising KeyError: Nominal. The model/weighting
+comparison also handles this case. Check that calibration injections have Type = Standard, that their
+Level values match the per-compound concentration table, and that standards have not all been excluded.
+This fix does not assign concentrations automatically or create a calibration from unknown samples.
+Calibration summary also handles batches with zero to five analytes: it shows all available curves without a slider, or an explanation when no analytes are present. Larger batches offer a valid curve-count slider that adjusts when batch size changes.
+
 ### Linked sample lists and large imports (1.0.4)
 On desktop, open **MS identification → Import & convert files → Sample list → linked data files**.
 Enter the local path of an exported CSV, TXT, TSV or XLSX sample list. Native MassLynx `.spl` and
@@ -676,8 +767,8 @@ library can use the **consensus** of all MS/MS scans across the peak.
    kept in the project file and reopens instantly without the raw files.
 8. **📚 In-house library:** from the standards, the retention time and MS/MS spectrum of every compound (DDA/PRM
    scans, or MSᴱ / All-ions high energy cleaned of co-eluting ions) → **Install**: a spectral library and a
-   compound list with retention times, used by library search and non-target annotation (level 1 with matching
-   RT and spectrum).
+   compound list with retention times, used by library search and non-target annotation (level 1 additionally requires an explicitly verified reference-standard
+   comparison, with matching RT and spectrum).
 Flags: not found, < LOD, < LOQ, above range, RT shift, ion ratio (±30 %, SANTE), IS < 50 % of the standards,
 accuracy outside ±20 % for standards and QCs.
 
