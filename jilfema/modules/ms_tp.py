@@ -116,10 +116,13 @@ def _suspect_list_builder(known):
     k[3].metric("Phase II (incl. I + II)", int(sl["Type"].isin(["phase II", "phase I + II"]).sum()))
     st.dataframe(sl, hide_index=True, height=420)
     download_df(sl, "metabolite_suspect_list", key="tp_many_dl")
+    if st.button("Use this TP list in suspect / non-target annotation", key="tp_many_to_annotation"):
+        S["tp_annotation_suspects"] = tp.annotation_suspects(sl)
+        st.success("TP suspects are ready in Non-target screening → Annotation & scores.")
     c = st.columns(2)
     nm = c[0].text_input("Save as a compound list named", "Predicted metabolite suspects", key="tp_many_name")
     if c[1].button("💾 Save (used in non-target screening and the Peak explorer)", key="tp_many_save"):
-        n = mscomp.import_db(sl[["Name", "Formula", "SMILES"]], nm)
+        n = mscomp.import_db(tp.annotation_suspects(sl), nm)
         st.success(f"Saved {n} suspects as “{nm}”.")
 
 
@@ -327,12 +330,16 @@ def page():
             "(phase I + II, machine learning; de Bruyn Kops et al. 2021), "
             "[SyGMa](https://github.com/3D-e-Chem/sygma) (Python, GPL; Ridder & Wagener 2008), and the US EPA "
             "[Chemical Transformation Simulator](https://qed.epa.gov/cts/).\n"
-            "- **Confidence**: a predicted TP found in the data at the right m/z is a suspect (level 4–5). MS/MS "
+            "- **Confidence**: a predicted TP found in the data at the right m/z is a mass-only suspect (level 5). MS/MS "
             "evidence that matches the predicted structure → level 3; library or diagnostic evidence → level 2; a "
             "reference standard → level 1 (Schymanski et al. 2014).")
 
 
 def _screen_ui(table, adducts):
+    if st.button("Use this TP list in suspect / non-target annotation", key="tp_to_annotation"):
+        st.session_state["tp_annotation_suspects"] = tp.annotation_suspects(table)
+        st.success("TP list is ready. In Non-target screening → Annotation & scores, tick Include predicted TP suspect list.")
+    st.caption("Predictions and rule likelihoods prioritize candidates; they do not establish presence or identity.")
     if not ui.runs():
         st.info("Load LC-MS files under *Import & convert files* to search them for the predicted TPs.")
         return
@@ -341,17 +348,25 @@ def _screen_ui(table, adducts):
         tol, tol_u = ui.tolerance_input(st, "Mass tolerance", "tp_tol", default=5.0)
     sn = c2.number_input("Minimum S/N", 1.0, 1000.0, 10.0, key="tp_sn")
     files = c3.multiselect("Files", list(ui.runs()), default=list(ui.runs()), key="tp_files")
+    from jilfema.modules.acquisition_controls import survey_selection
+    survey, pol = survey_selection("tp_survey")
+    signature = (table.to_json(orient="split"), tuple(adducts), tol, tol_u, sn, tuple(files),
+                 tuple(id(ui.runs()[f]) for f in files), survey, pol)
     if st.button("🔍 Search the files for the parent and its TPs", type="primary", key="tp_screen"):
         with st.spinner("Extracting ion chromatograms…"):
-            res = tp.screen({k: ui.runs()[k] for k in files}, table, adducts, tol, tol_u, sn)
+            res = tp.screen({k: ui.runs()[k] for k in files}, table, adducts, tol, tol_u, sn, function=survey, polarity=pol)
         st.session_state["tp_screen_res"] = res
+        st.session_state["tp_screen_signature"] = signature
     res = st.session_state.get("tp_screen_res")
     if res is None:
         return
-    if not len(res):
-        st.info("None of the predicted ions has a peak above the S/N threshold.")
+    if st.session_state.get("tp_screen_signature") != signature:
+        st.info("The TP list, files or extraction settings changed. Search again to refresh the results.")
         return
-    st.write(f"**{res['ID'].nunique()}** of {len(table)} compounds found ({len(res)} peaks). Click a row, then open it "
+    if not len(res):
+        st.info("No candidate peaks were found with these extraction settings.")
+        return
+    st.write(f"**{res['ID'].nunique()}** of {len(table)} candidate ions with peaks ({len(res)} results; identities unconfirmed). Click a row, then open it "
              "in the Peak explorer to check its fragments and formula.")
     ev = st.dataframe(res.style.format({"m/z": "{:.5f}", "Apex RT": "{:.2f}", "Height": "{:.3g}",
                                         "Area (×min)": "{:.3g}", "S/N": "{:.0f}", "Likelihood": "{:.3f}"}),

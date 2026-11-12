@@ -29,6 +29,41 @@ uploaded anywhere, and after the first start no internet is needed.
 
 LC-MS files are loaded separately, under **🧬 MS identification → 📂 Import & convert files**.
 
+### Batch review, suspect / non-target screening and TPs (1.0.6)
+Target Data review now has a Review filter: All results, Needs review, Not found, or Manual integrations.
+The compound list and sample table follow that filter, with result and review counts. An expected missing
+peak in a blank is not queued by itself as a problem. No configured flags does not mean confirmed identity.
+Vendor report parsing keeps IS Area, Primary Flags, S/N, Quan Trace, IS# and standard concentration for review.
+
+In Non-target screening, use Survey function selection and Survey polarity to restrict feature detection and
+raw gap filling consistently. Indexed gap filling loads exact intensities only inside the feature RT window.
+TP adducts are screened in their matching polarity, and a flat baseline is not a candidate peak. For your MSᴱ acquisition choose the low-energy survey channel from the actual
+method; function number alone does not establish collision energy. Explicit polarity separates mixed-polarity
+scans. Feature detection remains threshold-dependent and does not guarantee every chemical is detected.
+Opening an aligned feature in the workspace converts aligned RT to its estimated raw RT and preserves an
+explicitly selected survey function. Verify its raw apex. Rebuilding the table clears previous annotations.
+
+Suspect mass matches are level 5 candidates, not identified structures. Annotation shows candidate origin,
+parent/generation when available, RT source, evidence and confidence notes. A library score plus database RT
+can support a candidate but cannot automatically establish level 1. To record a genuine reference-standard
+comparison in your own suspect CSV, supply Reference standard verified = true, with measured RT and spectral
+evidence. Level 4 likewise requires Formula verified = true with isotope support; one formula in the database
+is insufficient. These flags record your verification, not an independently audited identification.
+
+In Transformation products, Use this TP list in suspect / non-target annotation sends the current parent and
+predicted products to Annotation & scores. Tick Include predicted TP suspect list there and Annotate. Parent,
+generation, reaction and heuristic prior are retained where available. Predicted likelihood is not measured
+presence or an identification probability. TP search offers explicit survey function/polarity and labels
+mass-window peaks as unconfirmed; unavailable S/N remains unavailable. Change the list/files/settings and
+search again to refresh. A new candidate list or annotation settings likewise requires Annotate again.
+Automatic annotation uses precursor-linked MS2; MSᴱ high-energy MS1-labelled fragments require acquisition-role
+and co-elution review in the workspace. Neither mass matching nor a predicted reaction confirms a TP.
+
+The design review references MassLynx/TargetLynx, Xcalibur Quan Browser, MassHunter Quantitative/Qualitative and
+TraceFinder. See docs/vendor-workflow-review.md for official sources, implemented changes and remaining work.
+JILFEMA does not reproduce proprietary vendor algorithms; numerical agreement needs representative raw-data
+validation. Da and ppm extraction options remain available and unchanged by these screening improvements.
+
 ### Keep ppm and compare Da extraction windows (1.0.5)
 The compound list retains Tolerance (ppm), with the existing default ±5 ppm. The optional Tolerance (Da)
 column adds a symmetric ±Da half-width. Leave Da blank to use ppm; a positive Da value takes precedence
@@ -729,8 +764,8 @@ library can use the **consensus** of all MS/MS scans across the peak.
    kept in the project file and reopens instantly without the raw files.
 8. **📚 In-house library:** from the standards, the retention time and MS/MS spectrum of every compound (DDA/PRM
    scans, or MSᴱ / All-ions high energy cleaned of co-eluting ions) → **Install**: a spectral library and a
-   compound list with retention times, used by library search and non-target annotation (level 1 with matching
-   RT and spectrum).
+   compound list with retention times, used by library search and non-target annotation (level 1 additionally requires an explicitly verified reference-standard
+   comparison, with matching RT and spectrum).
 Flags: not found, < LOD, < LOQ, above range, RT shift, ion ratio (±30 %, SANTE), IS < 50 % of the standards,
 accuracy outside ±20 % for standards and QCs.
 

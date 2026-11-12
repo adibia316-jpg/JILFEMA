@@ -104,7 +104,7 @@ def _load_example():
 
 
 def render():
-    st.caption("Finds every peak (feature: m/z × retention time) in all your samples, lines them up across samples "
+    st.caption("Detects candidate features (m/z × retention time) across your samples, lines them up across samples "
                "(with retention-time correction), fills in missing values from the raw data, and flags features "
                "that are in the blanks, unstable in the QCs or rare. The result is one feature table for PCA, a "
                "volcano plot and suspect screening — as XCMS or MZmine. Uses centroided MS1 scans.")
@@ -183,13 +183,15 @@ def render():
         from jilfema.ms import quant as Q
         if Q.can_use_processes():
             workers = st.number_input("Files processed in parallel", 1, 32, Q.default_workers(), key="nt_workers")
-    params = (tuple(use["Sample"]), ppm, min_h, sn, min_scans, ppm_al, rt_tol, corr, fill, id(runs), pmeth)
+    from jilfema.modules.acquisition_controls import survey_selection
+    survey, survey_pol = survey_selection("nt_survey")
+    params = (survey, survey_pol, tuple(use["Sample"]), ppm, min_h, sn, min_scans, ppm_al, rt_tol, corr, fill, id(runs), pmeth)
     if st.button("▶️ Build the feature table", type="primary", key="nt_go"):
         bar = st.progress(0.0, text="Detecting features…")
         try:
             per, errs = F.detect_many(runs, use["Sample"], int(workers),
                                       lambda f, n: bar.progress(0.85 * f, text=f"Detected features in {n}…"),
-                                      ppm=ppm, min_height=min_h, min_scans=int(min_scans), sn_min=sn, method=pmeth)
+                                      ppm=ppm, min_height=min_h, min_scans=int(min_scans), sn_min=sn, method=pmeth, function=survey, polarity=survey_pol)
             if errs:
                 st.warning("Not processed: " + "; ".join(f"{k}: {v}" for k, v in errs.items()))
             if len(per) < 2:
@@ -199,12 +201,15 @@ def render():
             samples = [x for x in use["Sample"] if x in per]
             mask = pd.DataFrame(False, index=table.index, columns=samples)
             if fill:
-                table, mask = F.gap_fill(table, runs, samples, model, ppm_al,
+                table, mask = F.gap_fill(table, runs, samples, model, ppm_al, function=survey, polarity=survey_pol,
                                          progress=lambda f: bar.progress(0.9 + 0.1 * f, text="Filling gaps…"))
-            pol = next((sp.polarity for sp in next(iter(runs.values())).spectra[:50] if sp.polarity), "positive")
+            pol = survey_pol or next((sp.polarity for sp in next(iter(runs.values())).spectra[:50] if sp.polarity), "positive")
             table = F.annotate(table, samples, pol if pol in ("positive", "negative") else "positive")
             S["nt_result"] = {"params": params, "table": table, "long": long, "model": model, "mask": mask,
-                              "per": {s: len(d) for s, d in per.items()}, "polarity": pol}
+                              "per": {s: len(d) for s, d in per.items()}, "polarity": pol,
+                              "survey_function": survey, "survey_polarity": survey_pol}
+            S.pop("nt_ann", None)
+            S.pop("nt_ann_params", None)
             from jilfema import activity
             activity.log("Non-target feature table", f"{len(samples)} samples, {len(table)} features; ppm {ppm}, "
                                                       f"RT tolerance {rt_tol}, RT correction {corr}, gap fill {fill}")
@@ -396,7 +401,7 @@ def results(res, info, runs):
                 feature = st.selectbox("Feature to inspect for fragment evidence", candidates, key="nt_sus_inspect",
                                        format_func=lambda f: f"{f}: {kept.at[f, 'mz']:.5f} @ {kept.at[f, 'rt']:.3f} min")
                 _feature_inspector(kept, feature, samples, runs, "nt_sus_open")
-            st.caption("A mass match is identification level 4–5 (Schymanski et al. 2014): confirm with the isotope "
+            st.caption("A mass-only candidate is level 5 (Schymanski et al. 2014); formula and identity need further evidence. Check the isotope "
                        "pattern, MS/MS (Peak explorer) and a reference standard.")
         else:
             st.info("No suspect matched within the tolerance.")
@@ -411,7 +416,19 @@ def _open_feature_workspace(runs, sample, mz, rt):
     S["ws_view"] = "Chromatogram | spectrum | fragments"
     S[f"ws_mz_{sample}"] = float(mz)
     S[f"ws_prec_{sample}"] = float(mz)
+    result = S.get("nt_result") or {}
+    model = result.get("model") or {}
+    if sample in model:
+        gx, gy = model[sample]
+        rt = float(rt) + float(np.interp(float(rt), gx, gy))
     S[f"ws_rt_{sample}"] = float(rt)
+    survey = result.get("survey_function")
+    if survey is not None:
+        S[f"ws_func_{sample}"] = survey
+        S["ws_level"] = 1
+    pol = result.get("survey_polarity")
+    if pol is not None:
+        S[f"ws_evidence_pol_{sample}"] = pol
 
 
 def _feature_inspector(table, feature, samples, runs, key):
@@ -854,8 +871,17 @@ def annotation_tab(table, keep, samples, runs, polarity):
     st.checkbox(f"Use predicted retention times ({rm['model']}, ±{rm['rmse_cv']:.2f} min) for candidates without a "
                 "measured RT" if rm else "Use predicted retention times (train a model under ⏱️ Retention-time "
                                          "prediction)", bool(rm), key="nt_ann_userpred", disabled=not rm)
+    tp_list = S.get("tp_annotation_suspects")
+    include_tp = st.checkbox("Include predicted TP suspect list from Transformation products", False,
+                             key="nt_ann_tp", disabled=tp_list is None)
+    st.caption("Candidate scores rank evidence; they are not identification probabilities. Level 1 requires an "
+               "explicitly verified reference-standard comparison. One database formula is not an unequivocal formula.")
+    ann_params = (tuple(dbs), tuple(libs), getattr(up, "file_id", None), ppm, rt_tol, which, int(top),
+                  S.get("nt_ann_userpred"), id(rm), include_tp, id(tp_list))
     if st.button("▶️ Annotate", type="primary", key="nt_ann_go"):
         tables = [C.load(n) for n in dbs]
+        if include_tp and tp_list is not None:
+            tables.append(tp_list)
         if up is not None:
             t = pd.read_excel(up) if up.name.lower().endswith("xlsx") else pd.read_csv(up)
             tables.append(C.standardise(t, up.name) if hasattr(C, "standardise") else t)
@@ -870,23 +896,30 @@ def annotation_tab(table, keep, samples, runs, polarity):
                                      tables, [L.Library(n) for n in libs], runs, ppm, rt_tol, order,
                                      progress=lambda f: bar.progress(f, text=f"Annotating… {int(100 * f)} %"),
                                      rt_model=S.get("rt_model") if S.get("nt_ann_userpred", True) else None)
+            S["nt_ann_params"] = ann_params
         except Exception as e:  # noqa: BLE001
             st.error(f"Annotation failed: {e}")
         bar.empty()
     ann = S.get("nt_ann")
     if ann is None:
         return
+    if S.get("nt_ann_params") != ann_params:
+        st.info("Annotation settings or candidate lists changed. Click Annotate to refresh the evidence.")
+        return
     if ann.empty:
         st.info("No feature matched a compound of the chosen databases.")
         return
     bestc = A.best(ann)
+    st.caption("MS/MS annotation uses precursor-linked MS2 scans. For MSᴱ high-energy MS1-labelled data, "
+               "review fragments and co-elution in the MS workspace; they are not automatically treated as isolated-precursor MS/MS.")
     lv = st.multiselect("Levels", sorted(bestc["Level"].unique()), sorted(bestc["Level"].unique()),
                         key="nt_ann_lv")
     shown = bestc[bestc["Level"].isin(lv)]
     st.write(f"**{len(shown)}** annotated features (best candidate each); levels: " +
              ", ".join(f"{k.split(' ')[0]}: {v}" for k, v in bestc["Level"].value_counts().sort_index().items()))
     cols = ["Feature", "m/z", "RT", "Name", "Formula", "Adduct", "Error (ppm)", "Combined score", "Level",
-            "Evidence", "Isotope score", "RT score", "Library score", "In-silico score", "Library match"]
+            "Evidence", "Candidate origin", "Parent", "Generation", "RT source", "Confidence note", "Isotope score", "RT score", "Library score", "In-silico score", "Library match"]
+    cols = [c for c in cols if c in shown]
     ev = st.dataframe(shown[cols].style.format(precision=3, na_rep="").background_gradient(
         subset=["Combined score"], cmap="Greens", vmin=0, vmax=1), hide_index=True, height=360,
         on_select="rerun", selection_mode="single-row", key="nt_ann_tab")

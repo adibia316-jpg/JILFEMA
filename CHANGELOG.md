@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.6 · Vendor-informed review and screening evidence
+
+- Add linked target-review exception filters and counts; retain TargetLynx integration/IS metadata and safely parse commas in tab-separated names.
+- Add survey function/polarity selection to NT detection, gap filling and TP screening; open aligned features at their corresponding raw RT.
+- Require explicit reference-standard verification for level 1 and formula verification for level 4; preserve candidate provenance and measured/predicted RT distinctions.
+- Link predicted TP lists to suspect annotation; label TP hits as unconfirmed and avoid fabricated infinite S/N. Invalidate stale annotation/TP search results.
+- Add official vendor workflow review, updated help/Word guides, tablet bundle and regression coverage. Real vendor-method numerical equivalence remains unvalidated.
+
 ## 1.0.5 · Peak detection and quantitation review fixes
 
 - Retain ppm extraction and add optional Da half-widths with active Da/ppm/bounds preview. Blank Da keeps existing ppm methods; explicit Da overrides and mirrors its quantifier ppm equivalent. Mass-window changes invalidate extraction.

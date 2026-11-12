@@ -395,24 +395,47 @@ def _esc(t):
 
 # ---------------------------------------------------------------- suspect screening of predicted TPs in MS data
 
-def screen(runs, table, adducts, tol=5.0, unit="ppm", min_sn=10.0, rt_range=None):
+def annotation_suspects(table):
+    """Prediction table → suspect candidates; no claim of measured detection or identification."""
+    out = table.copy()
+    names = out.get("Name", out.get("Known as", pd.Series("", index=out.index)))
+    identifiers = out.get("ID", pd.Series([f"Candidate {i+1}" for i in range(len(out))], index=out.index))
+    out["Name"] = [str(n).strip() if pd.notna(n) and str(n).strip() else str(i)
+                   for n, i in zip(names, identifiers)]
+    out["Mass"] = pd.to_numeric(out.get("Monoisotopic mass", out.get("Mass")), errors="coerce")
+    if "Parent" not in out:
+        parents = out.loc[out.get("Generation", pd.Series(0, index=out.index)).eq(0), "Name"]
+        out["Parent"] = parents.iloc[0] if len(parents) else "Unspecified parent"
+    out["Candidate origin"] = "Predicted TP / parent"
+    out["Reference standard verified"] = False
+    out["Formula verified"] = False
+    return out
+
+
+def screen(runs, table, adducts, tol=5.0, unit="ppm", min_sn=10.0, rt_range=None, function=None, polarity=None):
     """Look for the predicted TPs in the loaded runs: XIC of each TP ion in the survey scans, apex, height, S/N.
     Returns a DataFrame (one row per run × TP × adduct with a peak above min_sn)."""
     from jilfema.ms import acquisition as acq
     rows = []
     for rname, run in runs.items():
-        ms1 = [s for s in run.spectra if s.ms_level == 1 and np.isfinite(s.rt)]
+        ms1 = [s for s in run.spectra if s.ms_level == 1 and np.isfinite(s.rt)
+               and (polarity is None or s.polarity == polarity)]
         if not ms1:
             continue
-        funcs = sorted({s.function for s in ms1})
-        func = funcs[0] if len(funcs) > 1 else None
         for _, tp in table.iterrows():
             for a in adducts:
+                ion_pol = "positive" if chem.ADDUCTS[a].charge > 0 else "negative"
+                if polarity is not None and polarity != ion_pol:
+                    continue
+                funcs = sorted({s.function for s in ms1 if s.polarity == ion_pol})
+                if not funcs:
+                    continue
+                func = function if function is not None else funcs[0]
                 col = f"{a} m/z"
                 if col not in tp or not np.isfinite(tp[col]):
                     continue
                 mz = float(tp[col])
-                t, y = run.xic(mz, tol_abs=chem.tol_da(mz, tol, unit), ms_level=1, function=func)
+                t, y = run.xic(mz, tol_abs=chem.tol_da(mz, tol, unit), ms_level=1, function=func, polarity=ion_pol, exact=True, rt_range=rt_range)
                 if rt_range:
                     m = (t >= rt_range[0]) & (t <= rt_range[1])
                     t, y = t[m], y[m]
@@ -420,14 +443,19 @@ def screen(runs, table, adducts, tol=5.0, unit="ppm", min_sn=10.0, rt_range=None
                     continue
                 lo, hi = acq.auto_window(t, y, 0.15)
                 r = acq.integrate(t, y, lo, hi)
+                if not np.isfinite(r["Height"]) or r["Height"] <= 0 or r["Area (×min)"] <= 0:
+                    continue
                 if not np.isfinite(r["S/N"]):  # no noise outside the peak (flat baseline)
-                    r["S/N"] = np.inf if r["Height"] > 0 else 0.0
-                if r["S/N"] < min_sn:
+                    r["S/N"] = np.nan
+                if np.isfinite(r["S/N"]) and r["S/N"] < min_sn:
                     continue
                 rows.append({"File": rname, "ID": tp["ID"], "Known as": tp.get("Known as", ""),
                              "Formula": tp["Formula"], "Adduct": a, "m/z": mz, "Apex RT": r["Apex RT"],
                              "Height": r["Height"], "Area (×min)": r["Area (×min)"], "S/N": r["S/N"],
-                             "Likelihood": tp.get("Likelihood", np.nan)})
+                             "Likelihood": tp.get("Likelihood", np.nan), "Function": func, "Polarity": ion_pol,
+                             "Evidence": "Mass-window peak only; TP identity unconfirmed",
+                             "Review": "S/N unavailable" if not np.isfinite(r["S/N"]) else "Confirm with MS/MS",
+                             "Candidate origin": "Predicted TP / parent"})
     return pd.DataFrame(rows)
 
 

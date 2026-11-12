@@ -20,13 +20,13 @@ ADDUCT_DIFFS = {  # m/z difference to [M+H]+ / [M-H]- (singly charged)
 
 
 # ------------------------------------------------------------------------------------------------ detection
-def main_function(run, ms_level=1):
+def main_function(run, ms_level=1, polarity=None):
     """The survey function to use when a file has several MS1 functions (MSᴱ low/high energy, a second full-scan
     function, lock mass): the lowest-numbered function among those with at least half as many scans as the
     largest (lock-mass functions have few scans; MSᴱ low energy is function 1). None if there is only one."""
     counts = {}
     for s in run.spectra:
-        if s.ms_level == ms_level:
+        if s.ms_level == ms_level and (polarity is None or s.polarity == polarity):
             counts[s.function] = counts.get(s.function, 0) + 1
     if len(counts) <= 1:
         return None
@@ -34,10 +34,11 @@ def main_function(run, ms_level=1):
     return min(f for f, n in counts.items() if n >= 0.5 * top)
 
 
-def _ms1(run, ms_level=1, function=None):
+def _ms1(run, ms_level=1, function=None, polarity=None):
     if function is None:
-        function = main_function(run, ms_level)
-    sp = [s for s in run.spectra if s.ms_level == ms_level and (function is None or s.function == function)]
+        function = main_function(run, ms_level, polarity)
+    sp = [s for s in run.spectra if s.ms_level == ms_level and (function is None or s.function == function)
+          and (polarity is None or s.polarity == polarity)]
     return sorted(sp, key=lambda s: s.rt)
 
 
@@ -220,9 +221,9 @@ def peaks_in_trace(rt_all, idx, mz, it, min_height=0.0, min_scans=5, sn_min=3.0,
 
 
 def detect(run, ppm=5.0, min_height=1000.0, min_scans=5, max_gap=2, sn_min=3.0, noise=None, function=None,
-           progress=None, method=PEAK_METHODS[0]):
+           progress=None, method=PEAK_METHODS[0], polarity=None):
     """Features (m/z, RT, area, height, S/N) of one run, from MS1 survey scans."""
-    scans = _ms1(run, function=function)
+    scans = _ms1(run, function=function, polarity=polarity)
     if not scans:
         raise ValueError(f"{run.name}: no MS1 scans.")
     rt_all = np.array([s.rt for s in scans])
@@ -312,7 +313,7 @@ def align(per_sample, ppm=10.0, rt_tol=0.15, correct_rt=True, progress=None):
     return table, long, model
 
 
-def gap_fill(table, runs, samples, model=None, ppm=10.0, function=None, progress=None):
+def gap_fill(table, runs, samples, model=None, ppm=10.0, function=None, progress=None, polarity=None):
     """Integrate the raw signal for features not detected in a sample (at its m/z and expected RT).
     Returns (filled table, mask of filled cells)."""
     from jilfema.ms.acquisition import integrate
@@ -330,7 +331,7 @@ def gap_fill(table, runs, samples, model=None, ppm=10.0, function=None, progress
             mz, rt = t.at[f, "mz"], t.at[f, "rt"]
             half = max(float(t.at[f, "rt_width"]) / 2 if np.isfinite(t.at[f, "rt_width"]) else 0.1, 0.05)
             raw_rt = rt + np.interp(rt, gx, gy)
-            x, y = run.xic(mz, ppm, function=function if function is not None else main_function(run))
+            x, y = run.xic(mz, ppm, function=function if function is not None else main_function(run, polarity=polarity), polarity=polarity, exact=True, rt_range=(raw_rt-half*1.5, raw_rt+half*1.5))
             sel = (x >= raw_rt - half * 1.5) & (x <= raw_rt + half * 1.5)
             if sel.sum() >= 3:  # same convention as detection: intensity × min, no baseline subtraction
                 t.at[f, s] = integrate(x[sel], y[sel], baseline="none")["Area (×min)"]
@@ -517,7 +518,8 @@ def suspects(table, compounds, polarity="positive", ppm=5.0):
             for f, r in hit.iterrows():
                 rows.append({"Feature": f, "mz": r["mz"], "rt": r["rt"], "Suspect": c.get("Name", ""),
                              "Formula": c.get("Formula", ""), "Adduct": ad,
-                             "Error (ppm)": (r["mz"] - target) / target * 1e6})
+                             "Error (ppm)": (r["mz"] - target) / target * 1e6,
+                             "Evidence": "Mass match only", "Level": "5 (exact mass)"})
     return pd.DataFrame(rows)
 
 

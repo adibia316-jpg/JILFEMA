@@ -121,11 +121,13 @@ class Run:
         return rt, y
 
     def xic(self, mz, tol_ppm=5.0, ms_level=1, function=None, exact=True, tol_abs=None, precursor=None,
-            prec_tol=0.5):
+            prec_tol=0.5, polarity=None, rt_range=None):
         """Extracted-ion chromatogram: summed intensity within ±tol_ppm (or ±tol_abs Da) of mz. With `precursor`,
         only MS/MS scans of that precursor are used (product-ion chromatogram for DDA, PRM/ToF-MRM and DIA)."""
         sp = [s for s in self.spectra if s.ms_level == ms_level and (function is None or s.function == function)
-              and (precursor is None or selects_precursor(s, precursor, prec_tol))]
+              and (precursor is None or selects_precursor(s, precursor, prec_tol))
+              and (polarity is None or s.polarity == polarity)
+              and (rt_range is None or rt_range[0] <= s.rt <= rt_range[1])]
         tol = tol_abs if tol_abs is not None else mz * tol_ppm * 1e-6
         rt, y = [], []
         for s in sp:

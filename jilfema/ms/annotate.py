@@ -95,17 +95,22 @@ def best_ms2(runs, idx, mz, rt, ppm=10.0, rt_tol=0.1, prec_tol_da=0.02):
     return s
 
 
+def verified(value):
+    """Only an explicit affirmative attestation counts; NaN and the string 'False' do not."""
+    return str(value).strip().lower() in ("true", "yes", "1")
+
+
 def level(row):
     """Identification-confidence level (Schymanski et al. 2014) from the evidence of one candidate."""
     lib, ins, rt = row.get("Library score", np.nan), row.get("In-silico score", np.nan), row.get("RT score", np.nan)
     measured_rt = row.get("RT source", "measured") == "measured"
-    if np.isfinite(lib) and lib >= 0.8 and np.isfinite(rt) and rt >= 0.6 and measured_rt:
+    if np.isfinite(lib) and lib >= 0.8 and np.isfinite(rt) and rt >= 0.6 and measured_rt and verified(row.get("Reference standard verified", False)):
         return "1 (confirm: same standard measured on your system)"
     if np.isfinite(lib) and lib >= 0.8:
         return "2a (library spectrum match)"
     if (np.isfinite(lib) and lib >= 0.6) or (np.isfinite(ins) and ins >= 0.5):
         return "3 (tentative structure)"
-    if row.get("Unique formula") and np.isfinite(row.get("Isotope score", np.nan)) and row["Isotope score"] >= 0.7:
+    if verified(row.get("Formula verified", False)) and np.isfinite(row.get("Isotope score", np.nan)) and row["Isotope score"] >= 0.7:
         return "4 (unequivocal formula)"
     return "5 (exact mass)"
 
@@ -156,7 +161,12 @@ def annotate(table, samples, polarity="positive", dbs=None, libraries=None, runs
         for c, ad, err in cands:
             r = {"Feature": f, "m/z": mz, "RT": rt, "Name": c.get("Name", ""), "Formula": c.get("Formula", ""),
                  "Adduct": ad, "Error (ppm)": err, "Mass score": float(np.exp(-0.5 * (err / (ppm / 2)) ** 2)),
-                 "Unique formula": len(formulas) == 1}
+                 "Unique formula": len(formulas) == 1,
+                 "Reference standard verified": verified(c.get("Reference standard verified", False)),
+                 "Formula verified": verified(c.get("Formula verified", False)),
+                 "Candidate origin": c.get("Candidate origin", "Database / suspect list"),
+                 "Parent": c.get("Parent", ""), "Generation": c.get("Generation", np.nan),
+                 "Formed by": c.get("Formed by", ""), "Rule prior": c.get("Likelihood", np.nan)}
             theo = _theo_m1(str(c.get("Formula", "")), ad)
             r["M+1/M observed"], r["M+1/M theoretical"] = obs_m1, theo
             r["Isotope score"] = float(np.exp(-0.5 * ((obs_m1 - theo) / (0.2 * theo + 0.005)) ** 2)) \
@@ -207,6 +217,9 @@ def annotate(table, samples, polarity="positive", dbs=None, libraries=None, runs
     out["Combined score"] = num / sum(WEIGHTS[c] for c in possible)
     out["Evidence"] = [", ".join(c.replace(" score", "") for c in WEIGHTS if np.isfinite(r[c]))
                        for _, r in out.iterrows()]
+    out["Confidence note"] = ["Reference-standard verification explicitly recorded" if
+                              verified(v) else "Candidate annotation; no reference-standard verification recorded"
+                              for v in out["Reference standard verified"]]
     out["Level"] = [level(r) for _, r in out.iterrows()]
     out = out.sort_values(["Feature", "Combined score"], ascending=[True, False])
     out["Rank"] = out.groupby("Feature").cumcount() + 1

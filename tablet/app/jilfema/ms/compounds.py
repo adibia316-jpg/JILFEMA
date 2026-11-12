@@ -103,6 +103,11 @@ def standardise(df, name_hint=""):
     if "RT" in cols:  # retention times of your own standards: used as evidence in annotation
         out["RT"] = pd.to_numeric(df.loc[out.index, cols["RT"]], errors="coerce")
         cols_out.append("RT")
+    for extra in ("Reference standard verified", "Formula verified", "Candidate origin",
+                  "Parent", "Generation", "Formed by", "Likelihood"):
+        if extra in df:
+            out[extra] = df.loc[out.index, extra]
+            cols_out.append(extra)
     return out[cols_out].reset_index(drop=True)
 
 

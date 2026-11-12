@@ -15,6 +15,7 @@ Vendor results (for the comparison with JILFEMA):
 """
 
 import io
+import csv
 import os
 import re
 
@@ -147,7 +148,7 @@ def parse_targetlynx(text):
         if m:
             comp, header = m.group(1).strip(), None
             continue
-        cells = [c.strip() for c in re.split(r"\t|,", line)]
+        cells = [c.strip() for c in next(csv.reader([line], delimiter="\t" if "\t" in line else ","))]
         if comp and header is None and any(c.lower() == "name" for c in cells):
             header = [c.lower() for c in cells]
             continue
@@ -159,7 +160,10 @@ def parse_targetlynx(text):
             conc = next((rec[k] for k in rec if re.match(r"(?i)^(conc\.?|ng/ml|ug/l|µg/l|ng/l|mg/kg)$", k)), "")
             rows.append({"Compound": comp, "Sample": name, "Type": rec.get("type", ""), "RT": _num(rec.get("rt", "")),
                          "Area": _num(rec.get("area", "")), "Response": _num(rec.get("response", "")),
-                         "Concentration": _num(conc)})
+                         "Concentration": _num(conc), "IS Area": _num(rec.get("is area", "")),
+                         "Primary Flags": rec.get("primary flags", ""), "S/N": _num(rec.get("s/n", "")),
+                         "Quan Trace": rec.get("quan trace", ""), "IS#": rec.get("is#", ""),
+                         "Std. Conc": _num(rec.get("std. conc", ""))})
     return pd.DataFrame(rows)
 
 

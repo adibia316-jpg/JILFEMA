@@ -1829,12 +1829,23 @@ def data_review(meth, cal, res, fits, analytes):
     bar = st.columns([3, 3, 1, 1])
     types = bar[0].multiselect("Show", ["Standard", "QC", "Blank", "Sample"], ["Standard", "QC", "Blank", "Sample"],
                                key="qb_dr_types")
+    from jilfema.ms import review as R
+    mode = bar[1].selectbox("Review filter", R.FILTERS, key="qb_dr_review_filter")
+    subset = res[res["Type"].isin(types)]
+    available = subset[R.mask(subset, mode)]
+    bar[2].metric("Results", len(available))
+    bar[3].metric("Need review", int(R.mask(subset, "Needs review").sum()))
     left, right = st.columns([1, 5])
     with left:
         comps = pd.DataFrame({"Compound": list(meth["Compound"]),
                               "RT": meth["RT (min)"].round(2).values,
                               "R²": [cal.set_index("Compound")["R²"].get(x, np.nan) if "R²" in cal else np.nan
                                      for x in meth["Compound"]]})
+        if mode != "All results":
+            comps = comps[comps["Compound"].isin(available["Compound"])]
+        if comps.empty:
+            st.info("No compounds match this review filter.")
+            return
         st.markdown("**Compounds**")
         ev = st.dataframe(comps.style.format({"RT": "{:.2f}", "R²": "{:.4f}"}, na_rep=""), hide_index=True,
                           on_select="rerun", selection_mode="single-row", key="qb_dr_cmps", height=280)
@@ -1842,13 +1853,13 @@ def data_review(meth, cal, res, fits, analytes):
         if rows:
             S["qb_dr_cmp"] = comps.iloc[rows[0]]["Compound"]
     c = S.get("qb_dr_cmp")
-    if c not in set(meth["Compound"]):
-        c = analytes[0] if analytes else meth["Compound"].iloc[0]
+    if c not in set(comps["Compound"]):
+        c = comps["Compound"].iloc[0]
     with left:
         with st.expander("Compound settings"):
             _role_box(c, meth)
     is_is = bool(mi.at[c, "Is internal standard"])
-    d = res[(res["Compound"] == c) & res["Type"].isin(types)].reset_index(drop=True)
+    d = available[available["Compound"] == c].reset_index(drop=True)
     if d.empty:
         right.info("No injections of these types.")
         return
@@ -1941,7 +1952,7 @@ def data_review(meth, cal, res, fits, analytes):
         if nav[1].button("▶", key="qb_dr_next", use_container_width=True, disabled=i == len(files) - 1):
             S["qb_dr_file"], S["qb_dr_ver"] = files[i + 1], ver + 1
             st.rerun()
-        nav[2].caption("🟢 fine · 🟡 check (< LOQ, several peaks …) · 🔴 problem (not found, out of range, ion ratio, "
+        nav[2].caption("🟢 no configured flags · 🟡 check (< LOQ, several peaks …) · 🔴 problem (not found, out of range, ion ratio, "
                        "RT shift, accuracy) · ⚪ excluded. Tick ▶ to show an injection, *Excluded* to drop a "
                        "standard from the curve.")
     row = _injection_row(res, c, sel)

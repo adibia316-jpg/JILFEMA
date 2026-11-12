@@ -117,7 +117,9 @@ def test_annotation_scores_and_levels():
     ann2 = A.annotate(table, names, "positive", [with_rt], None, None, ppm=5)
     a2 = A.best(ann2).set_index("Name").loc["Atrazine"]
     assert a2["RT score"] > 0.9
-    assert A.level({"Library score": 0.9, "RT score": 0.9}).startswith("1")
+    assert A.level({"Library score": 0.9, "RT score": 0.9}).startswith("2a")
+    assert A.level({"Library score": 0.9, "RT score": 0.9,
+                    "Reference standard verified": True}).startswith("1")
     assert A.level({"Library score": 0.9}).startswith("2a") and A.level({"In-silico score": 0.6}).startswith("3")
 
 
