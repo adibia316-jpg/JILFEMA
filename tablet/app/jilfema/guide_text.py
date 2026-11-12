@@ -1099,4 +1099,7 @@ SECTIONS = [('',
   'validation. Da and ppm extraction options remain available and unchanged by these screening improvements.\n'
   'Large indexed files: exact NT gap filling restricts intensity reads to the selected polarity and feature RT '
   'window. TP adducts are screened only in their corresponding polarity, and flat baseline traces are not candidate '
-  'peaks. Both single-parent and multi-parent predicted lists can be passed directly to suspect annotation.')]
+  'peaks. Both single-parent and multi-parent predicted lists can be passed directly to suspect annotation.\n'
+  'Target screening: a detected peak with unavailable S/N is review required, not not found. Its S/N criterion is '
+  'unavailable and identification is withheld; the screening matrix shows ?. In-house spectral-library installation '
+  'alone does not grant level 1 without explicit reference-standard verification.')]

@@ -1,6 +1,6 @@
 """Checks of the in-house library built from standards: DDA spectra taken as measured, MSᴱ high-energy spectra
 cleaned of co-eluting ions, retention times kept, and the installed library and compound list giving level 1 in
-annotation. Run with: python tests/test_inhouse.py"""
+annotation after explicit verification. Run with: python tests/test_inhouse.py"""
 
 import os
 import sys
@@ -54,7 +54,7 @@ def test_spectra_and_retention_times_from_standards():
     assert msp.count("Name:") == 2 and "RetentionTime:" in msp
 
 
-def test_installed_library_gives_level_1():
+def test_installed_library_requires_reference_verification():
     runs, meth, res, x = _batch()
     tmp = tempfile.mkdtemp()
     L.LIB_DIR, C.DB_DIR = os.path.join(tmp, "lib"), os.path.join(tmp, "db")
@@ -70,7 +70,12 @@ def test_installed_library_gives_level_1():
     ann = A.annotate(t, ["s"], "positive", [db], [L.Library("In-house test")], {"s": run}, ppm=5)
     best = A.best(ann).set_index("Name")
     assert best.at["Atrazine", "Library score"] > 0.9 and best.at["Atrazine", "RT score"] > 0.9
-    assert best.at["Atrazine", "Level"].startswith("1")
+    assert best.at["Atrazine", "Level"].startswith("2a")
+    verified = db.copy()
+    verified["Reference standard verified"] = verified["Name"].eq("Atrazine")
+    confirmed = A.best(A.annotate(t, ["s"], "positive", [verified], [L.Library("In-house test")],
+                                  {"s": run}, ppm=5)).set_index("Name")
+    assert confirmed.at["Atrazine", "Level"].startswith("1")
 
 
 if __name__ == "__main__":

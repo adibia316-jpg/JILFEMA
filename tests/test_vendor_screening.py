@@ -112,6 +112,20 @@ def test_indexed_xic_reads_only_selected_polarity_and_rt_range():
         assert len(loaded)==len(x)==5
 
 
+def test_screening_unknown_noise_requires_review_instead_of_absence():
+    from jilfema.ms import quant as Q,qaqc as QA
+    m=Q.prepare_method(pd.DataFrame({'Compound':['A'],'m/z':[200.],'RT (min)':[1.]}))
+    r=pd.DataFrame({'File':['s1','s2','s3'],'Sample name':['s1','s2','s3'],'Type':['Sample']*3,
+                    'Compound':['A']*3,'Found':[True,True,False],'S/N':[np.nan,10.,0.],
+                    'RT':[1.,1.,np.nan],'Concentration':[1.,1.,np.nan]})
+    out=QA.screening(r,pd.DataFrame(),m)
+    assert list(out.Result)==['review required','identified','not found']
+    assert list(out.Identified)==[False,True,False]
+    assert out['Detected (S/N)'].iloc[0]=='–'
+    matrix=QA.screening_matrix(out)
+    assert matrix.at['s1','A']=='?'
+
+
 if __name__=='__main__':
     for name,fn in list(globals().items()):
         if name.startswith('test_'):

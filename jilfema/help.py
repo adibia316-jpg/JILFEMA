@@ -30,6 +30,9 @@ uploaded anywhere, and after the first start no internet is needed.
 LC-MS files are loaded separately, under **🧬 MS identification → 📂 Import & convert files**.
 
 ### Batch review, suspect / non-target screening and TPs (1.0.6)
+Target screening shows review required when a peak is present but S/N cannot be estimated. The S/N criterion
+is unavailable (–), identification is withheld, and the screening matrix shows ?. This is distinct from not found.
+
 Target Data review now has a Review filter: All results, Needs review, Not found, or Manual integrations.
 The compound list and sample table follow that filter, with result and review counts. An expected missing
 peak in a blank is not queued by itself as a problem. No configured flags does not mean confirmed identity.

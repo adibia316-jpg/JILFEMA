@@ -229,7 +229,8 @@ def screening(res, cal, method, rt_tol=0.1, isotope_tol=20.0, sn_min=3.0, identi
     for _, r in res[~res["Compound"].isin(is_names)].iterrows():
         c = r["Compound"]
         crit = {}
-        crit["Detected (S/N)"] = bool(r["Found"] and r.get("S/N", 0) >= sn_min)
+        sn = r.get("S/N", np.nan)
+        crit["Detected (S/N)"] = None if r["Found"] and not np.isfinite(sn) else bool(r["Found"] and sn >= sn_min)
         exp = mean_rt.get(c, np.nan)
         exp = exp if np.isfinite(exp) else mi.at[c, "RT (min)"]
         crit["Retention time"] = None if not np.isfinite(exp) or not r["Found"] else bool(abs(r["RT"] - exp) <= rt_tol)
@@ -241,12 +242,13 @@ def screening(res, cal, method, rt_tol=0.1, isotope_tol=20.0, sn_min=3.0, identi
         obs = r.get("Ion ratio", np.nan)
         crit["Isotope ratio (M+1)"] = None if not (np.isfinite(t) and np.isfinite(obs) and t > 0) else \
             bool(abs(obs / t - 1) * 100 <= isotope_tol)
-        ident = r["Found"] and all(crit[k] is not False for k in identify) and crit["Detected (S/N)"]
+        ident = r["Found"] and all(crit[k] is not False for k in identify) and crit["Detected (S/N)"] is True
         conf = ident and all(crit[k] is not False for k in confirm) and any(crit[k] is True for k in confirm)
         rows.append({"Injection": r["File"], "Sample name": r["Sample name"], "Type": r["Type"], "Compound": c,
                      **{k: ("✓" if v else "✗") if v is not None else "–" for k, v in crit.items()},
                      "Identified": bool(ident), "Confirmed": bool(conf),
                      "Result": "confirmed" if conf else "identified" if ident else
+                     "review required" if r["Found"] and crit["Detected (S/N)"] is None else
                      "detected" if crit["Detected (S/N)"] else "not found",
                      "Concentration": r.get("Concentration", np.nan)})
     return pd.DataFrame(rows)
@@ -254,6 +256,6 @@ def screening(res, cal, method, rt_tol=0.1, isotope_tol=20.0, sn_min=3.0, identi
 
 def screening_matrix(scr, types=("Sample", "QC")):
     """Samples × compounds with ✔✔ confirmed, ✔ identified, ? detected only, '' not found."""
-    sym = {"confirmed": "✔✔", "identified": "✔", "detected": "?", "not found": ""}
+    sym = {"confirmed": "✔✔", "identified": "✔", "detected": "?", "review required": "?", "not found": ""}
     d = scr[scr["Type"].isin(types)].assign(Mark=lambda x: x["Result"].map(sym))
     return d.pivot_table(index="Sample name", columns="Compound", values="Mark", aggfunc="first", sort=False)

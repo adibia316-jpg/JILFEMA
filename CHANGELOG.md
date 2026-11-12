@@ -2,6 +2,8 @@
 
 ## 1.0.6 · Vendor-informed review and screening evidence
 
+- Distinguish detected peaks with unavailable S/N as review required in screening, rather than not found; withhold identification until the detection criterion is supported. Update in-house library regression to require explicit standard verification.
+
 - Add linked target-review exception filters and counts; retain TargetLynx integration/IS metadata and safely parse commas in tab-separated names.
 - Add survey function/polarity selection to NT detection, gap filling and TP screening; open aligned features at their corresponding raw RT.
 - Require explicit reference-standard verification for level 1 and formula verification for level 4; preserve candidate provenance and measured/predicted RT distinctions.
