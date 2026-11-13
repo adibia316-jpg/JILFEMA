@@ -159,7 +159,8 @@ def test_imported_list_columns_and_online_completion():
     assert r["Log Kow"] == 1.88 and r["pKa"].startswith("9.7") and abs(r["Water solubility (mol/L)"] - 16.9 / 267.37) \
         < 1e-3
     assert r["Quantifier ion (m/z)"] == 116.107 and r["Fragment source"].startswith("MassBank")
-    assert "Wildman" not in r["Sources"] and "log Kow: PubChem (measured)" in r["Sources"]
+    assert "Wildman" not in r["Sources"] and "Log Kow = 1.88 dimensionless: PubChem" in r["Sources"]
+    assert "Property evidence" in r and "Reported (review)" in r["Property evidence"]
     assert all("pubchem.ncbi.nlm.nih.gov" in u or "massbank.eu" in u for u in web.urls)
     assert not any("51384" in u for u in web.urls[:1])  # only the name was sent first
 

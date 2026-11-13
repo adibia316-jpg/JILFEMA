@@ -131,57 +131,19 @@ def _apply_upload_columns(t, extra, names):
 
 def _online(t):
     from jilfema import online
+    from jilfema.modules.property_sources import preferences
+    preferred,alternatives=preferences('pp_lookup')
     if not online.enabled():
-        st.caption("Optional: switch on *Online look-ups* (sidebar → ⚙️ Online services) to fill CAS numbers from "
-                   "PubChem and measured / OPERA values from CompTox (with your free CompTox key). Only the compound "
-                   "names are sent.")
+        st.caption('Enable Online look-ups for preferred-source retrieval and per-property fallbacks. Referenced evidence can also be imported locally below.')
         return t
-    c = st.columns(3)
-    if c[2].button("🌐 Complete from the internet (PubChem, MassBank)", key="pp_full", type="primary",
-                   use_container_width=True, help="For every compound: CAS, category / use, measured pKa, log Kow and "
-                                                  "solubility from PubChem, and ions from MassBank spectra where only "
-                                                  "predicted ones exist. Only names, InChIKeys and formulas are sent."):
-        bar = st.progress(0.0)
-        t, msgs = P.enrich_online(t, S.get("pp_ph", P.PH_DEFAULT), progress=lambda f, n: bar.progress(f, text=n))
+    if st.button('🌐 Complete properties · preferred source first, then gaps',key='pp_full',type='primary'):
+        bar=st.progress(0.0)
+        t,msgs=P.enrich_online(t,S.get('pp_ph',P.PH_DEFAULT),preferred=preferred,alternatives=alternatives,
+                              progress=lambda f,n:bar.progress(f,text=n))
         bar.empty()
-        for m in msgs[:10]:
-            st.warning(m)
-        st.success("Completed from PubChem / MassBank — see the *Sources* and *Fragment source* columns.")
-        S["pp_ver"] = S.get("pp_ver", 0) + 1
-    if c[0].button("🌐 Fill missing CAS numbers from PubChem", key="pp_cas", use_container_width=True):
-        n = 0
-        with st.spinner("Asking PubChem…"):
-            for i, r in t.iterrows():
-                if not str(r.get("CAS No") or "").strip():
-                    try:
-                        cas = online.pubchem_cas(r["Compound"].split(" (")[0])
-                    except Exception as e:  # noqa: BLE001
-                        st.warning(f"{r['Compound']}: {e}")
-                        continue
-                    if cas:
-                        t.at[i, "CAS No"] = cas
-                        t.at[i, "Sources"] += "; CAS: PubChem"
-                        n += 1
-        st.success(f"{n} CAS number(s) added.")
-    if c[1].button("🌐 Measured / OPERA values from CompTox", key="pp_ctx", use_container_width=True,
-                   disabled=not online.settings().get("comptox_key")):
-        n = 0
-        with st.spinner("Asking CompTox…"):
-            for i, r in t.iterrows():
-                try:
-                    p = online.comptox_properties(r["Compound"].split(" (")[0])
-                except Exception as e:  # noqa: BLE001
-                    st.warning(f"{r['Compound']}: {e}")
-                    continue
-                for f in ("Water solubility (mol/L)", "Log Kow", "pKa (acid)", "pKa (base)"):
-                    if f in p:
-                        t.at[i, f] = p[f]
-                        t.at[i, "Sources"] += f"; {f}: {p[f + ' source']}"
-                        n += 1
-                if p.get("CAS") and not str(r.get("CAS No") or "").strip():
-                    t.at[i, "CAS No"] = p["CAS"]
-        st.success(f"{n} value(s) from CompTox.")
-        t = _refresh(t)
+        for msg in msgs[:10]:st.warning(msg)
+        st.success('Property evidence updated. Review selected values, alternative references and model types below.')
+        S['pp_ver']=S.get('pp_ver',0)+1
     return t
 
 
@@ -249,12 +211,19 @@ def render():
                             column_config={"pKa (acid)": st.column_config.NumberColumn(format="%.2f"),
                                            "pKa (base)": st.column_config.NumberColumn(format="%.2f"),
                                            "Water solubility (mol/L)": st.column_config.NumberColumn(format="%.3e")})
-        if not ed[EDITABLE].astype(str).equals(t[EDITABLE].astype(str)):
-            for col in EDITABLE:
-                t[col] = ed[col].values
-            t = _refresh(t, ph)
+        from jilfema.property_evidence import capture_edits
+        t = capture_edits(t,ed,EDITABLE)
+        t = _refresh(t)
+        S['pp_table'] = t
         st.caption("Speciation, the pKa text and log D are recalculated from the values here.")
     S["pp_table"] = t
+
+    from jilfema.modules.property_sources import panel as evidence_panel
+    t = evidence_panel(t,S.get('pp_ph',P.PH_DEFAULT),'pp_sources')
+    S['pp_table'] = t
+    if S.pop('pp_sources_needs_rerun',False):
+        S['pp_ver']=S.get('pp_ver',0)+1
+        st.rerun()
 
     # ---- columns: choose, order, structures
     allc = [X.STRUCT] + P.COLUMNS + [c for c in P.EXTRA if c not in P.COLUMNS]

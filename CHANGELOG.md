@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.12 · Referenced properties and acquisition-aware target review
+
+- Prefer one online provider for required inputs, fill gaps from another, and optionally collect alternatives.
+- Preserve per-property values, units, original references, source types and conditions; review/import/export evidence and save it for offline reuse.
+- Add context-specific CompTox, ECHA, EPA EPI/ECOSAR and OECD QSAR reference workflows.
+- Separate target extraction polarity channels, report extraction-setting changes and retain all planned injections in a batch-completeness overview.
+- Review official Xcalibur, TraceFinder, MassHunter and MZmine workflows; update help, manuals and tablet code.
+
 ## 1.0.11 · Online phylogeny and phenotype evidence workflows
 
 - Search NCBI nucleotide/protein records, download selected GenBank/FASTA records with accession references, and use them in local alignment, phylogeny and reference identification.

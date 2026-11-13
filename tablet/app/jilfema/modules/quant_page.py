@@ -215,6 +215,8 @@ def _method_box():
     m = S.get("qb_method")
     if m is None:
         m = pd.DataFrame(columns=Q.METHOD_COLUMNS)
+    if "Polarity" not in m:
+        m=m.copy();m["Polarity"]="From adduct"
     if "Tolerance (Da)" not in m:
         m = m.copy()
         m["Tolerance (Da)"] = np.nan
@@ -234,6 +236,7 @@ def _method_box():
     m = st.data_editor(m, hide_index=True, num_rows="dynamic", key=f"qb_method_ed_{S.get('qb_method_ver', 0)}",
                        height=260,
                        column_config={"Is internal standard": st.column_config.CheckboxColumn(),
+                                      "Polarity": st.column_config.SelectboxColumn(options=Q.POLARITIES),
                                       "Adduct": st.column_config.SelectboxColumn(
                                           options=["[M+H]+", "[M+Na]+", "[M+NH4]+", "[M+K]+", "[M]+", "[M-H]-",
                                                    "[M+Cl]-", "[M+HCOO]-", "[M]-"])})
@@ -267,6 +270,9 @@ def _method_box():
     if missing_rt:
         st.warning("Expected RT is blank for " + ", ".join(missing_rt[:5]) +
                    ". Automatic peak selection searches the entire extracted trace; enter the method RT to restrict it.")
+    st.caption("Polarity is selected per compound. From adduct keeps positive and negative channels separate, using "
+               "unknown-polarity scans only when the expected channel is absent. Without an adduct it selects a "
+               "dominant documented channel. Positive/Negative require matching metadata; Any includes all channels.")
     st.caption("Mass windows are ± half-widths. Fill Tolerance (Da) to override ppm; leave it blank to use ppm. "
                "If your vendor setting is a total width, divide it by two first. Reprocess after changing it.")
     with st.expander("Active mass windows · Da ↔ ppm"):
@@ -303,6 +309,8 @@ MAP_FIELDS = {"Compound": ["compound", "compound name", "analyte", "name", "peak
               "Tolerance (Da)": ["tolerance (da)", "tolerance da", "da tolerance"],
               "Qualifier m/z": ["qualifier", "confirming", "qual"], "More qualifier m/z": ["more qual"],
               "Internal standard": ["internal standard", "istd", "is name"],
+              "Polarity": ["polarity", "ion mode", "ionization mode"],
+              "MS level": ["ms level", "mslevel"], "Function": ["function", "function number"],
               "Is internal standard": ["is internal", "type"], "Q1 (MRM/SIR)": ["q1", "precursor (q1)", "parent"],
               "Q3 (MRM)": ["q3", "product", "daughter"], "Qualifier Q3 (MRM)": ["qualifier q3", "q3 qual"],
               "Group": ["group", "class", "category"], "Limit": ["limit", "eqs", "mrl", "threshold"]}
@@ -397,24 +405,8 @@ def _template_box(m):
 
 
 def _needs_reprocess(used, meth):
-    """True when the traces must be read again: other m/z, tolerance or a window / RT moved by more than the 0.5 min
-    margin extracted around each window (small RT updates work on the traces already read)."""
-    a, b = used.set_index("Compound"), meth.set_index("Compound")
-    for col in ("m/z", "Tolerance (ppm)", "Tolerance (Da)", "Qualifier m/z", "MS level", "Function", "Precursor m/z",
-                "Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)"):
-        av = a.get(col, pd.Series(np.nan, index=a.index)).astype(float)
-        bv = b.get(col, pd.Series(np.nan, index=b.index)).astype(float)
-        if not np.allclose(av, bv, rtol=0, atol=0, equal_nan=True):
-            return True
-    if not a["More qualifier m/z"].fillna("").equals(b["More qualifier m/z"].fillna("")):
-        return True
-    lo_a = a["RT (min)"] - a["RT window (min)"]
-    hi_a = a["RT (min)"] + a["RT window (min)"]
-    lo_b = b["RT (min)"] - b["RT window (min)"]
-    hi_b = b["RT (min)"] + b["RT window (min)"]
-    moved = ((lo_b < lo_a - 0.5) | (hi_b > hi_a + 0.5)).fillna(a["RT (min)"].isna() != b["RT (min)"].isna())
-    moved |= a["RT (min)"].notna() & b["RT (min)"].isna()
-    return bool(moved.any())
+    from jilfema.ms.quant_review import method_changes
+    return not method_changes(used, meth).empty
 
 
 def _blank_settings(meth, use):
@@ -472,7 +464,7 @@ def _process(srcs, meth, workers):
     S["qb_xics"] = x
     S["qb_errors"] = err
     S.pop("qb_restored", None)
-    S["qb_meth_used"] = meth
+    S["qb_meth_used"] = meth.copy(deep=True)
     S.pop("qb_pk_key", None)
     from jilfema import activity
     activity.log("Quantitation batch processed", f"{len(x)} files, {len(meth)} compounds" +
@@ -564,12 +556,21 @@ def render():
             _process(sel, meth, int(workers))
             st.rerun()
     if not S.get("qb_xics"):
+        if S.get("qb_errors"):
+            from jilfema.ms.quant_review import batch_overview
+            st.error("No files could be processed. Review the file errors before retrying.")
+            st.dataframe(batch_overview(use, meth, pd.DataFrame(), {}, S["qb_errors"]),
+                         hide_index=True, use_container_width=True)
         return
     if S.get("qb_errors"):
         st.warning("Not read: " + "; ".join(f"{k}: {v}" for k, v in S["qb_errors"].items()))
+    planned_use, requested_method = use.copy(), meth.copy()
     used = S.get("qb_meth_used")
-    if used is not None and (list(used["Compound"]) != list(meth["Compound"]) or _needs_reprocess(used, meth)):
-        st.caption("⚠️ The compound list has changed since the batch was processed: process it again.")
+    stale = used is not None and _needs_reprocess(used, meth)
+    if used is not None and _needs_reprocess(used, meth):
+        st.warning("Method changes require extraction again. Results below use the previous processed method.")
+        from jilfema.ms.quant_review import method_changes
+        st.dataframe(method_changes(used, meth), hide_index=True, use_container_width=True)
         meth = used
     use = use[use["File"].isin(S["qb_xics"])]
     pk = _peak_table(meth, use, int(smooth), float(min_sn), baseline, pmodel, pick)
@@ -586,6 +587,17 @@ def render():
     S["qb_last"] = (cal, res)
     st.divider()
     st.markdown("**5. Results**")
+    with st.expander("Batch overview · every planned injection and compound"):
+        from jilfema.ms.quant_review import batch_overview
+        overview = batch_overview(planned_use, requested_method, res, S["qb_xics"], S.get("qb_errors"), stale)
+        st.caption("Missing files and traces remain missing measurements. If extraction settings changed, "
+                   "this overview hides previous numeric results until the batch is processed again.")
+        st.dataframe(overview.groupby("Review status").size().rename("Results"), use_container_width=True)
+        exceptions = st.checkbox("Show exceptions only", True, key="qb_batch_exceptions")
+        shown = overview[overview["Review status"].ne("Detected")] if exceptions else overview
+        st.dataframe(shown, hide_index=True, use_container_width=True)
+        st.download_button("Download batch completeness CSV", overview.to_csv(index=False),
+                           "batch_completeness.csv", "text/csv", key="qb_completeness_csv")
     c1, c2 = st.columns([3, 2])
     view = c1.radio("View", VIEWS, horizontal=True, key="qb_view")
     with c2.popover("👁️ Show on the charts"):

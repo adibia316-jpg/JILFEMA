@@ -105,7 +105,7 @@ def standardise(df, name_hint=""):
         cols_out.append("RT")
     for extra in ("Reference standard verified", "Formula verified", "Candidate origin",
                   "Parent", "Generation", "Formed by", "Likelihood", "Source", "Source URL", "Accessed (UTC)",
-                  "Reference", "Record type"):
+                  "Reference", "Record type", "Property evidence", "Property sources"):
         if extra in df:
             out[extra] = df.loc[out.index, extra]
             cols_out.append(extra)

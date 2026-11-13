@@ -66,8 +66,8 @@ COLUMNS = ["ESI", "Compound", "Category/Use", "CAS No", "Chemical formula", "Mol
            "Speciation (pH)", "Log Kow", "Log D (pH)", "Quantifier ion (m/z)", "Qualifier ion (m/z)"]
 EXTRA = ["Fragment source", "pKa (acid)", "pKa (base)", "Neutral fraction", "[M+Na]+", "[M+NH4]+", "[M+HCOO]-",
          "M+1 (%)", "M+2 (%)", "Cl/Br", "RDBE", "H-bond donors", "H-bond acceptors", "TPSA (Å²)", "Rotatable bonds",
-         "SMILES", "InChIKey", "Matched as", "Sources", "Source", "Source URL", "Accessed (UTC)", "Reference"]
-DEFAULT_SHOW = COLUMNS + ["Reference"]
+         "SMILES", "InChIKey", "Matched as", "Sources", "Source", "Source URL", "Accessed (UTC)", "Reference", "Property sources", "Property evidence"]
+DEFAULT_SHOW = COLUMNS + ["Reference", "Property sources"]
 
 
 # ------------------------------------------------------------------------------------------------ name resolution
@@ -90,11 +90,14 @@ def resolve(names, extra_lists=True):
     from jilfema.ms import compounds as mc
     tables = [mc.load(db) for db in ((mc.installed() if extra_lists else []) + mc.builtin_lists())]
     provenance = {}
-    meta = ('Source', 'Source URL', 'Accessed (UTC)', 'Reference')
+    meta = ('Source', 'Source URL', 'Accessed (UTC)', 'Reference', 'Property evidence', 'Property sources')
     for t in tables:
         if any(col in t for col in meta):
             for record in t.reindex(columns=['Name', 'SMILES', *meta]).to_dict('records'):
-                provenance.setdefault((record['Name'], record['SMILES']), {col: record[col] for col in meta})
+                stored=provenance.setdefault((record['Name'], record['SMILES']), {})
+                for col in meta:
+                    value=record.get(col)
+                    if isinstance(value,str) and value.strip() and not str(stored.get(col) or '').strip():stored[col]=value
     allc = pd.concat([t.reindex(columns=["Name", "SMILES", "Formula", "CAS", "Category"]) for t in tables],
                      ignore_index=True)
     allc = allc[allc["SMILES"].astype(str).str.len() > 0]
@@ -143,7 +146,7 @@ def resolve(names, extra_lists=True):
         else:
             rows.append({"Query": q, "Name": q, "SMILES": "", "Formula": None, "Matched as": ""})
     result = pd.DataFrame(rows, columns=["Query", "Name", "SMILES", "Formula", "Matched as"])
-    for col in ('Source', 'Source URL', 'Accessed (UTC)', 'Reference'):
+    for col in ('Source', 'Source URL', 'Accessed (UTC)', 'Reference', 'Property evidence', 'Property sources'):
         result[col] = [provenance.get((r['Name'], r['SMILES']), {}).get(col, '') for r in rows]
     return result
 
@@ -487,7 +490,7 @@ def table(names_or_frame, ph=PH_DEFAULT, libraries=None, progress=None):
         row["Matched as"] = r._4 if r._4 not in ("name",) else ""
         if str(r._4).startswith("PubChem CID "):
             row["Sources"] = str(row.get("Sources", "")) + "; structure identity: " + str(r._4)
-        for col in ('Source', 'Source URL', 'Accessed (UTC)', 'Reference'):
+        for col in ('Source', 'Source URL', 'Accessed (UTC)', 'Reference', 'Property evidence', 'Property sources'):
             if col in res:
                 row[col] = res.iloc[k].get(col, '')
         for col, target in [('Category', 'Category/Use'), ('CAS', 'CAS No')]:
@@ -496,85 +499,18 @@ def table(names_or_frame, ph=PH_DEFAULT, libraries=None, progress=None):
                 row[target] = str(value)
         if row.get('Reference') and pd.notna(row['Reference']):
             row['Sources'] = str(row.get('Sources', '')) + '; structure identity: ' + str(row['Reference'])
+        if isinstance(row.get('Property evidence'),str) and row['Property evidence'].strip():
+            try:
+                from jilfema.property_evidence import apply, records
+                row=finish(apply(row,records(row['Property evidence'])),ph)
+            except (ValueError,TypeError) as exc:
+                missing.append(f"{r.Query} (invalid stored property evidence: {exc})")
+                continue
         rows.append(row)
     return pd.DataFrame(rows), missing
 
 
-def enrich_online(t, ph=PH_DEFAULT, fragments=True, opener=None, progress=None):
-    """Complete a property table from the internet for any compound (as R's webchem): CAS, category / use, measured
-    pKa, log Kow and water solubility from PubChem, and quantifier / qualifier ions from MassBank MS2 spectra where
-    only predicted ions were available. Measured values replace the estimates (the Sources column says where each
-    came from). Returns (table, messages). Needs online look-ups switched on; only names, InChIKeys and formulas are
-    sent."""
-    from jilfema import online
-    t = t.copy()
-    msgs = []
-    for k, (i, r) in enumerate(t.iterrows()):
-        name = str(r["Compound"]).split(" (")[0]
-        if progress:
-            progress((k + 1) / max(len(t), 1), name)
-        try:
-            d = online.pubchem_details(name=name, mw=r.get("Molecular weight (g/mol)"), opener=opener)
-            if not d and r.get("InChIKey"):
-                d = online.pubchem_details(inchikey=r["InChIKey"], mw=r.get("Molecular weight (g/mol)"), opener=opener)
-        except Exception as e:  # noqa: BLE001 - one failure does not stop the others
-            msgs.append(f"{name}: PubChem — {e}")
-            d = {}
-        src = [str(r.get("Sources", ""))]
-        if d:
-            from datetime import datetime, timezone
-            accessed = datetime.now(timezone.utc).isoformat(timespec='seconds')
-            link = d.get('Link') or f"https://pubchem.ncbi.nlm.nih.gov/compound/{d['CID']}"
-            reference = f"PubChem, CID {d['CID']}. {link}. Accessed {accessed}."
-            src.append('Property data: ' + reference)
-            for col, value in {'Source': 'PubChem', 'Source URL': link,
-                               'Accessed (UTC)': accessed, 'Reference': reference}.items():
-                if col not in t:
-                    t[col] = ''
-                old = t.at[i, col]
-                if pd.isna(old) or not str(old).strip():
-                    t.at[i, col] = value
-            src.append(f"PubChem CID {d['CID']}")
-            if d.get("CAS") and not str(r.get("CAS No") or "").strip():
-                t.at[i, "CAS No"] = d["CAS"]
-            if d.get("Category/Use") and not str(r.get("Category/Use") or "").strip():
-                t.at[i, "Category/Use"] = d["Category/Use"]
-            pk = d.get("pKa values") or []
-            if pk:
-                sites = r.get("_sites") or []
-                has_a = any(s[0] == "acid" for s in sites)
-                has_b = any(s[0] == "base" for s in sites)
-                if has_a or not has_b:
-                    t.at[i, "pKa (acid)"] = min(pk)
-                if has_b and (len(pk) > 1 or not has_a):
-                    t.at[i, "pKa (base)"] = max(pk)
-                src.append("pKa: PubChem (measured)")
-            if d.get("Log Kow") is not None:
-                t.at[i, "Log Kow"] = d["Log Kow"]
-                src.append("log Kow: PubChem (measured)")
-            if d.get("Water solubility (mol/L)") is not None:
-                t.at[i, "Water solubility (mol/L)"] = float(f"{d['Water solubility (mol/L)']:.3g}")
-                src.append("solubility: PubChem (measured)")
-        if fragments and str(r.get("Fragment source", "")).startswith("predicted"):
-            mode = str(r.get("ESI", "+"))
-            neg = mode.startswith("−")
-            prec = r["Exact mass [M-H]-"] if neg else r["Exact mass [M+H]+"]
-            try:
-                fr = online.massbank_fragments(r["Chemical formula"], prec, "NEGATIVE" if neg else "POSITIVE",
-                                               name=name, opener=opener)
-            except Exception as e:  # noqa: BLE001
-                msgs.append(f"{name}: MassBank — {e}")
-                fr = None
-            if fr:
-                t.at[i, "Quantifier ion (m/z)"], t.at[i, "Qualifier ion (m/z)"] = fr[0], fr[1]
-                t.at[i, "Fragment source"] = f"MassBank {fr[2]} (two most intense fragments)"
-        text = "; ".join(x for x in src if x)
-        for est, meas in (("log Kow: Wildman–Crippen", "log Kow: PubChem (measured)"),
-                          ("solubility: ESOL", "solubility: PubChem (measured)"),
-                          ("pKa: group estimate", "pKa: PubChem (measured)")):
-            if meas in text:  # the estimate was replaced: name only the source actually used
-                text = text.replace(est + "; ", "").replace("; " + meas, "").replace(est, meas)
-                text = text if meas in text else text + "; " + meas
-        t.at[i, "Sources"] = text
-    rows = [finish(dict(r), ph) for _, r in t.iterrows()]
-    return pd.DataFrame(rows, columns=t.columns), msgs
+def enrich_online(t, ph=PH_DEFAULT, fragments=True, opener=None, progress=None, preferred="PubChem", alternatives=False):
+    """Preferred provider first, per-property fallbacks and a complete evidence ledger."""
+    from jilfema.property_evidence import enrich
+    return enrich(t, ph, fragments, opener, progress, preferred, alternatives)

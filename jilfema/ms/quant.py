@@ -27,7 +27,7 @@ ORIGINS = ["Include intercept", "Force through zero", "Include origin as a point
 MS_EXT = (".mzml", ".mzxml")
 
 METHOD_COLUMNS = ["Compound", "Formula", "Adduct", "m/z", "RT (min)", "RT window (min)", "Tolerance (ppm)", "Tolerance (Da)",
-                  "Qualifier m/z", "Internal standard", "Is internal standard", "MS level", "Function",
+                  "Qualifier m/z", "Internal standard", "Is internal standard", "MS level", "Polarity", "Function",
                   "Precursor m/z", "Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)", "More qualifier m/z", "Group", "Limit"]
 MRM_TOL = 0.5  # Da: unit-resolution matching of stored MRM / SIR chromatograms
 SAMPLE_COLUMNS = ["File", "Sample name", "Type", "Level", "Dilution factor", "Internal standard", "Subtract blank"]
@@ -121,6 +121,13 @@ def prepare_method(method):
                 "Function", "Precursor m/z", "Limit"):
         m[col] = method_numbers(m[col], col)
     m["Adduct"] = m["Adduct"].astype("string").fillna("").str.strip().str.translate(str.maketrans("⁺⁻", "+-"))
+    aliases={'':'From adduct','nan':'From adduct','none':'From adduct','auto':'From adduct','from adduct':'From adduct',
+             'positive':'Positive','pos':'Positive','+':'Positive','negative':'Negative','neg':'Negative','-':'Negative',
+             'any':'Any','all':'Any','both':'Any'}
+    raw_pol=m['Polarity'].fillna('').astype(str).str.strip().str.lower()
+    invalid=~raw_pol.isin(aliases)
+    if invalid.any():raise ValueError('Polarity must be From adduct, Positive, Negative or Any.')
+    m['Polarity']=raw_pol.map(aliases)
     derive = m["m/z"].isna() & m["Q1 (MRM/SIR)"].isna()
     m.loc[derive & m["Adduct"].eq(""), "Adduct"] = "[M+H]+"
     m["m/z"] = [(r["Q3 (MRM)"] if pd.notna(r["Q3 (MRM)"]) else r["Q1 (MRM/SIR)"]) if pd.notna(r["Q1 (MRM/SIR)"])
@@ -154,6 +161,43 @@ def prepare_method(method):
 
 
 # ------------------------------------------------------------------------------------------------ extraction
+
+POLARITIES = ["From adduct", "Positive", "Negative", "Any"]
+
+
+def _polarity(value):
+    text=str(value or '').strip().lower()
+    return 'positive' if text in ('positive','pos','+','⁺') else 'negative' if text in ('negative','neg','-','⁻') else ''
+
+
+def polarity_policy(row):
+    """Auto policies keep channels separate; unknown metadata is a fallback channel."""
+    value=str(row.get('Polarity') or '').strip().lower()
+    if value in ('positive','pos','+','⁺'):return 'positive'
+    if value in ('negative','neg','-','⁻'):return 'negative'
+    if value in ('any','all','both'):return 'any'
+    adduct=str(row.get('Adduct') or '').strip().translate(str.maketrans('⁺⁻','+-'))
+    return 'auto_positive' if adduct.endswith('+') else 'auto_negative' if adduct.endswith('-') else 'auto_any'
+
+
+def _channel(counts,policy):
+    """One documented channel, with unknown-only fallback for automatic selection."""
+    if policy=='any':return '*'
+    if policy in ('positive','negative'):return policy
+    want=policy.removeprefix('auto_')
+    if want in ('positive','negative'):
+        return want if counts.get(want,0)>0 else '' if counts.get('',0)>0 else None
+    known=[p for p in ('positive','negative') if counts.get(p,0)>0]
+    return max(known,key=lambda p:counts[p]) if known else '' if counts.get('',0)>0 else None
+
+
+def _polarity_chroms(chroms,policy):
+    counts={}
+    for c in chroms:
+        pol=_polarity(getattr(c,'polarity',''));counts[pol]=counts.get(pol,0)+len(c[2])
+    channel=_channel(counts,policy)
+    return list(chroms) if channel=='*' else [c for c in chroms if _polarity(getattr(c,'polarity',''))==channel] if channel is not None else []
+
 def _windows(method, extra=0.5):
     """(compound, kind, m/z, half-width Da, RT low, RT high, scan selector) for every quantifier and qualifier ion.
     The scan selector is (MS level, function or None, precursor m/z or None)."""
@@ -165,7 +209,7 @@ def _windows(method, extra=0.5):
             if pd.notna(r["RT (min)"]) else (-np.inf, np.inf)
         sel = (int(r.get("MS level", 1) if pd.notna(r.get("MS level", 1)) else 1),
                int(r["Function"]) if pd.notna(r.get("Function", np.nan)) else None,
-               float(r["Precursor m/z"]) if pd.notna(r.get("Precursor m/z", np.nan)) else None)
+               float(r["Precursor m/z"]) if pd.notna(r.get("Precursor m/z", np.nan)) else None, polarity_policy(r))
         for kind, mz in (("quant", r["m/z"]), ("qual", r["Qualifier m/z"])) + tuple(extra_qualifiers(r)):
             if pd.notna(mz):
                 rows.append((r["Compound"], kind, float(mz), mass_half_width(mz, r["Tolerance (ppm)"], r.get("Tolerance (Da)", np.nan)), lo, hi, sel))
@@ -188,7 +232,11 @@ def qualifier_kinds(x, c):
 
 
 def _matches(sel, level, function, scan):
-    lv, fn, prec = sel
+    lv, fn, prec = sel[:3]
+    policy=sel[3] if len(sel)>3 else "any"
+    pol=_polarity(getattr(scan,"polarity",""))
+    if policy in ("positive","negative") and pol!=policy:return False
+    if policy in ("auto_positive","auto_negative") and pol not in ("",policy.removeprefix("auto_")):return False
     if level != lv or (fn is not None and function != fn):
         return False
     if prec is not None:
@@ -247,12 +295,18 @@ def _transitions(source, method, extra=0.5):
         chroms = list(getattr(source, "chromatograms", []) or [])
     out = {}
     for _, r in rows.iterrows():
+        policy=polarity_policy(r)
+        quant_candidates=[c for c in chroms if _match_chromatogram([c], float(r["Q1 (MRM/SIR)"]),
+                           float(r["Q3 (MRM)"]) if pd.notna(r["Q3 (MRM)"]) else np.nan) is not None]
+        selected_quant=_polarity_chroms(quant_candidates,policy)
+        channel='*' if policy=='any' else _polarity(getattr(selected_quant[0],'polarity','')) if selected_quant else None
+        selected_chroms=chroms if channel=='*' else [c for c in chroms if _polarity(getattr(c,'polarity',''))==channel] if channel is not None else []
         lo, hi = (r["RT (min)"] - r["RT window (min)"] - extra, r["RT (min)"] + r["RT window (min)"] + extra) \
             if pd.notna(r["RT (min)"]) else (-np.inf, np.inf)
         for kind, q3 in (("quant", r["Q3 (MRM)"]), ("qual", r["Qualifier Q3 (MRM)"])):
             if kind == "qual" and pd.isna(q3):
                 continue
-            c = _match_chromatogram(chroms, float(r["Q1 (MRM/SIR)"]), float(q3) if pd.notna(q3) else np.nan)
+            c = _match_chromatogram(selected_chroms, float(r["Q1 (MRM/SIR)"]), float(q3) if pd.notna(q3) else np.nan)
             if c is None:
                 out[(r["Compound"], kind)] = (np.array([]), np.array([]))
                 continue
@@ -287,7 +341,10 @@ def extract(source, method, extra=0.5):
         hit = [sel for sel in selectors if _matches(sel, sp.ms_level, sp.function, sp)]
         if not hit:
             continue
-        counts[(sp.ms_level, sp.function)] = counts.get((sp.ms_level, sp.function), 0) + 1
+        pol=_polarity(getattr(sp,"polarity",""))
+        for selector in hit:
+            count_key=(selector,pol,sp.function)
+            counts[count_key]=counts.get(count_key,0)+1
         mz, it = sp.mz, sp.intensity
         if len(mz) and np.any(np.diff(mz) < 0):
             o = np.argsort(mz)
@@ -310,20 +367,27 @@ def extract(source, method, extra=0.5):
                     wm = np.where(v > 0, weighted / v, np.nan)  # intensity-weighted m/z in window
             else:
                 v, wm = np.zeros(len(idx)), np.full(len(idx), np.nan)
-            key = (sel, sp.function if sel[1] is None and sel[2] is None else None)
+            key = (sel, sp.function if sel[1] is None and sel[2] is None else None, "*" if sel[3]=="any" else pol)
             d = data.setdefault(key, ([], [], []))
             d[0].append(sp.rt)
             d[1].append(np.asarray(v, np.float64))
             d[2].append(np.asarray(wm, np.float64))
     out = {}
     for sel, idx in groups.items():
+        pol_counts={}
+        for (selector,pol,fn),n in counts.items():
+            if selector==sel:pol_counts[pol]=pol_counts.get(pol,0)+n
+        channel=_channel(pol_counts,sel[3])
         if sel[1] is None and sel[2] is None:
-            fns = {fn: n for (lv, fn), n in counts.items() if lv == sel[0]}
-            top = max(fns.values()) if fns else 0
-            main = min((fn for fn, n in fns.items() if n >= 0.5 * top), default=None)
-            rows = data.get((sel, main), ([], [], []))
+            fns={}
+            for (selector,pol,fn),n in counts.items():
+                if selector==sel and (channel=='*' or pol==channel):fns[fn]=fns.get(fn,0)+n
+            top=max(fns.values()) if fns else 0
+            options=[fn for fn,n in fns.items() if n>=0.5*top]
+            main=min(options,key=lambda v:(v is None,v if v is not None else 0)) if options else None
+            rows=data.get((sel,main,channel),([],[],[]))
         else:
-            rows = data.get((sel, None), ([], [], []))
+            rows=data.get((sel,None,channel),([],[],[]))
         rts = np.asarray(rows[0], float)
         M = np.vstack(rows[1]) if rows[1] else np.zeros((0, len(idx)), np.float32)
         W = np.vstack(rows[2]) if rows[2] else np.zeros((0, len(idx)))
@@ -573,7 +637,7 @@ def peaks(xics, method, samples=None, overrides=None, smooth=5, min_sn=3.0, base
             inside = finite & (np.ones(len(rt), bool) if not np.isfinite(r["RT (min)"]) else
                                np.abs(rt - r["RT (min)"]) <= r["RT window (min)"])
             if len(rt) == 0:
-                status = "No extracted trace: check source, mass, MS level and function"
+                status = "No extracted trace: check source, mass, MS level, polarity and function"
             elif finite.sum() < 3:
                 status = "Fewer than 3 finite trace points"
             elif not np.any(y[finite] > 0):
@@ -979,7 +1043,7 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
             "Raw response", "IS used", "IS response", "Response", "Nominal", "Before blank", "Blank subtracted",
             "Calculated", "Dilution factor", "Concentration",
             "Accuracy %", "Ion ratio"] + [f"Ion ratio {k}" for k in range(2, MAX_QUALIFIERS + 1)] + [
-            "Confirm", "Start", "End", "Peaks in window", "Fit R²", "Measured m/z", "Mass error (ppm)",
+            "Confirm", "Start", "End", "Points", "Peaks in window", "Fit R²", "Measured m/z", "Mass error (ppm)",
             "m/z spread (ppm)", "m/z trend (ppm)", "FWHM (min)", "Width 5% (min)", "Tailing (USP)", "Asymmetry (10%)",
             "Plates", "Resolution", "Purity (qualifier r)", "Manual", "Flags",
             "Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity"]

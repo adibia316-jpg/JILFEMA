@@ -75,8 +75,8 @@ def resolved_frame(rows):
     for r in rows:
         record = {'Query': r.get('Identifier') or r['Name'], 'Name': r['Name'] or r.get('Identifier', ''),
                   'SMILES': r['SMILES'], 'Formula': r.get('Formula', ''), 'Matched as': r.get('Identifier') or 'PubChem'}
-        for col in ('Source', 'Source URL', 'Accessed (UTC)', 'Reference', 'Category', 'CAS'):
+        for col in ('Source', 'Source URL', 'Accessed (UTC)', 'Reference', 'Category', 'CAS', 'Property evidence', 'Property sources'):
             record[col] = r.get(col, '')
         records.append(record)
     return pd.DataFrame(records, columns=['Query', 'Name', 'SMILES', 'Formula', 'Matched as',
-                                         'Source', 'Source URL', 'Accessed (UTC)', 'Reference', 'Category', 'CAS'])
+                                         'Source', 'Source URL', 'Accessed (UTC)', 'Reference', 'Category', 'CAS', 'Property evidence', 'Property sources'])
