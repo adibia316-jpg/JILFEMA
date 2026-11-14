@@ -244,6 +244,9 @@ def render():
         S['pp_ver']=S.get('pp_ver',0)+1
         st.rerun()
 
+    from jilfema.modules.moa_page import render as mechanism_view
+    mechanism_view(t,'pp_moa')
+
     if st.checkbox('Show local QSAR Toolbox property connector',False,key='pp_toolbox_visible',
                    help='Retrieve source-labelled Toolbox calculators and endpoint/model evidence on this computer. Results do not overwrite measured inputs automatically.'):
         from jilfema.modules.toolbox_page import render as toolbox_render

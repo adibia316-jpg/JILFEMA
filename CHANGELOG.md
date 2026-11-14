@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.16 · Source-linked modes of action and targets
+
+- Add an MoA panel in ecotoxicology and MS properties with 15 structure-linked offline pharmacological summaries, targets, biological context and original references.
+- Retrieve optional PubChem mechanism evidence only after exact structure verification; preserve source status and access dates.
+- Add referenced manual/CSV/JSON annotations, hypotheses and project persistence; keep structural screening classes separate from confirmed mechanisms and potency endpoints.
+- Update help, manuals and tablet copy.
+
 ## 1.0.15 · Cyanobacteria and AR/ER endpoint evidence and filters
 
 - Add reference-linked cyanobacteria and androgen/estrogen receptor endpoint records, preserving assay mode, receptor subtype, species, exposure, qualifiers and original units.

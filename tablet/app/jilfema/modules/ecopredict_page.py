@@ -127,6 +127,8 @@ def page(df=None):
     local_results = _predict(base, ph, use_logd)
     from jilfema.modules.ecotox_endpoints_page import render as endpoint_view
     endpoint_view(base,local_results,labels)
+    from jilfema.modules.moa_page import render as mechanism_view
+    mechanism_view(base,'ep_moa')
     source=st.radio("Prediction results source",["Local baseline model", "EPI Web Suite / ECOSAR", "OECD QSAR Toolbox (local)"],
                     horizontal=True,key="ep_results_source")
     if source=="OECD QSAR Toolbox (local)":

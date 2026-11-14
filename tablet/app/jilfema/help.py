@@ -1,6 +1,11 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### Modes of action and targets (1.0.16)
+Open Mode of action · mechanisms, targets and biological context in Fate & toxicity prediction or the MS Compound property table. Review structure-matched offline mechanisms, targets, action type, organism relevance and source references. Enable Online look-ups to retrieve PubChem mechanism references for selected structures; unknown mechanisms remain unknown. Add/import referenced mechanisms, hypotheses or predictions and save CSV/JSON or a project.
+
+Agonists activate receptors, antagonists block receptor activation, and inhibitors reduce target activity. EC50 alone does not establish a mechanism. Clinical pharmacological targets do not automatically explain cyanobacteria or aquatic toxicity. Structural screening alerts are available separately and never replace the actual mechanism evidence. See docs/mode-of-action.md.
+
 ### Cyanobacteria, AR/ER and EC10/EC50 views (1.0.15)
 After resolving the compounds in Fate & toxicity prediction, use EC10 / EC50 endpoint table and plots. Filter 10% or 50% effect levels, exact measure (EC/LC/IC/AC/ErC/EyC), all or selected compounds, biological groups and sources. Plot only Cyanobacteria, Fish or Daphnia if desired; receptor nM results use a separate chart from aquatic mg/L results. Untick Show the fate/PBT summary to keep an endpoint-only view.
 

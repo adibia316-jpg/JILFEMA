@@ -105,3 +105,5 @@ Version 1.0.13 adds EPI evidence review/import, optional direct EPI Web Suite re
 Version 1.0.14 adds saved Toolbox evidence review. Live Toolbox access requires desktop Python on the Toolbox computer; browser-only clients cannot use a laptop service through their own loopback address. MS source/inactive-injection checks are included.
 
 Version 1.0.15 adds endpoint evidence entry/import, cyanobacteria and AR/ER context, EC10/EC50 table filters and selectable organism plots. Missing prediction values remain missing. Physical iPad execution is unverified.
+
+Version 1.0.16 includes offline mode-of-action summaries, referenced annotations, CSV/JSON evidence and optional PubChem lookup. Physical iPad execution remains unverified.
