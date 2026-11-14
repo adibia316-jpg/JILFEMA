@@ -50,3 +50,37 @@ def batch_overview(samples, method, results, traces, errors=None, stale=False):
                 row[field]=r.get(field,np.nan) if valid else np.nan
             rows.append(row)
     return pd.DataFrame(rows)
+
+
+def source_signatures(sources):
+    """File metadata only (no scan re-reading); in-memory runs use their object identity."""
+    import hashlib
+    import os
+    entries=list(sources.items()) if isinstance(sources,dict) else [(os.path.basename(str(p).rstrip('/\\')),p) for p in sources]
+    names=[str(n).casefold() for n,_ in entries]
+    if len(names)!=len(set(names)):raise ValueError('Duplicate injection filenames are ambiguous. Use unique filenames or process the folders separately.')
+    result={}
+    for name,source in entries:
+        if isinstance(source,(str,os.PathLike)):
+            path=os.path.normcase(os.path.abspath(os.fspath(source)))
+            items=[]
+            try:
+                if os.path.isdir(path):
+                    def onerror(error):raise error
+                    for folder,dirs,files in os.walk(path,onerror=onerror):
+                        for file in sorted(files):
+                            full=os.path.join(folder,file);stat=os.stat(full)
+                            items.append((os.path.relpath(full,path),stat.st_size,stat.st_mtime_ns))
+                    items.sort()
+                else:
+                    stat=os.stat(path);items=[('',stat.st_size,stat.st_mtime_ns)]
+                fingerprint=hashlib.sha256(repr(items).encode()).hexdigest()
+                result[str(name)]=['file',path,fingerprint]
+            except OSError as exc:result[str(name)]=['unavailable',path,str(exc)]
+        else:
+            result[str(name)]=['memory',id(source),len(getattr(source,'spectra',[])),len(getattr(source,'chromatograms',[]) or [])]
+    return result
+
+
+def changed_sources(previous,current,cached_files):
+    return [name for name in current if name in cached_files and previous.get(name)!=current[name]]

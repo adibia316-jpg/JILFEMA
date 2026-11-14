@@ -426,6 +426,9 @@ def extract_many(sources, method, workers=1, progress=None, extra=0.5):
     Files on disk are read by `workers` separate processes (file parsing is CPU-bound); in-memory runs and the
     browser/desktop builds are processed one by one."""
     items = list(sources.items()) if isinstance(sources, dict) else [(os.path.basename(p), p) for p in sources]
+    names=[str(name).casefold() for name,_ in items]
+    if len(names)!=len(set(names)):
+        raise ValueError('Duplicate injection filenames would overwrite batch traces. Rename the files or process the folders separately.')
     out, errors = {}, {}
     done = [0]
 

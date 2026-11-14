@@ -1232,4 +1232,175 @@ SECTIONS = [('',
   'unverified.\n'
   'See [vendor documentation references](vendor-workflow-review.md). Screenshots: [property '
   'evidence](progress/1.0.12-property-evidence.png), [target overview](progress/1.0.12-target-overview.png). Both '
-  'use clearly labelled synthetic demonstrations.')]
+  'use clearly labelled synthetic demonstrations.'),
+ ('1.0.13: EPI source results and chart names/colours',
+  'Direct EPI Web Suite / ECOSAR results · JILFEMA 1.0.13',
+  'This update is developed and tested locally; it does not require GitHub or GitHub Actions.'),
+ ('1.0.13: EPI source results and chart names/colours',
+  'Use the EPI source',
+  '1. Open Ecotoxicology → Fate & toxicity prediction. Enter compound names, CAS identifiers or structures, or '
+  'upload a table with **separate Name and SMILES columns**. Click Predict to resolve the compound structures.\n'
+  '2. Under **Prediction results source**, select **EPI Web Suite / ECOSAR**. Enable Online look-ups in Online '
+  'services, select the compounds, then click **Fetch EPI Suite / ECOSAR predictions**.\n'
+  '3. The default identity choice uses a valid CAS number when available; otherwise it uses the supplied SMILES. The '
+  'returned structure is checked against the current compound connectivity. Missing/different stereochemistry is '
+  'disclosed. A different connectivity is rejected.\n'
+  '4. Leave explicit property overrides off to use EPI’s own property selection. Turning them on sends current log '
+  'Kow and solubility to the model; log D is not substituted for log Kow. Structure-only requests can produce '
+  'different values because EPI’s CAS record may contain experimental inputs, melting point and other evidence.\n'
+  '5. Review each ECOSAR class, organism, duration, endpoint, concentration, cutoff, warning and source input. '
+  'Chronic ChV values and 14-day endpoints remain distinct from acute LC50/EC50; green-algae predictions are not '
+  'cyanobacteria-specific tests. Do not average chemical classes or reinterpret 96-hour algae as 72-hour results.\n'
+  '6. Open the property-evidence section for EPI-selected, estimated and packaged experimental log '
+  'Kow/solubility/Koc, BCF/BAF and BIOWIN outputs. These remain separate from the local-model summary. The raw JSON '
+  'retains model outputs and original property references.\n'
+  '7. BCF and BAF summary cards are shown above the detailed fate evidence table. Regression and Arnot–Gobas '
+  'variants (including trophic levels and zero-biotransformation assumptions) remain separate. Fish '
+  'biotransformation half-life is explicitly a fish-model result, not an environmental persistence half-life.\n'
+  '8. Enable **Also retrieve physical properties and additional fate models** for melting/boiling point, vapour '
+  'pressure, Henry’s law constant, log Koa, atmospheric and model-river/lake volatilisation estimates and available '
+  'hydrolysis information. A detected hydrolysable group does not imply the service can calculate a rate; '
+  'unavailable hydrolysis half-lives remain unavailable.\n'
+  '9. Download the full evidence JSON and endpoint/property CSVs. The JSON can be imported without internet, and '
+  'saved projects retain EPI records. After reopening a project, resolve the same compound list to review the saved '
+  'results. Changed names/structures hide incompatible saved results.\n'
+  'The request uses the public HTTPS `/api/submit` and `/api` interfaces linked by EPI Web Suite, through the app’s '
+  'existing opt-in, allowed-host, TLS-verified, bounded and cached network transport. It sends CAS or SMILES and '
+  'optional property inputs; it does not send sample names or acquisition files. EPI’s public interface is external '
+  'and may change or become unavailable. Failures are reported; local estimates never masquerade as fetched ECOSAR '
+  'values. The current public API reports version 1.1.0 and degraded availability; inspect individual module '
+  'failures. API version is not claimed to be the scientific ECOSAR model version; where the source does not supply '
+  'a model version, the app explicitly says so.'),
+ ('1.0.13: EPI source results and chart names/colours',
+  'Clarithromycin comparison',
+  'A live request for CAS **81103-11-9**, with EPI default inputs on 14 November 2026, reproduced the submitted '
+  'screenshot to displayed precision:\n'
+  '| ECOSAR class | Fish 96-hour LC50, mg/L |\n'
+  '|---|---:|\n'
+  '| Aliphatic Amines | 24.85 |\n'
+  '| Esters | 18.00 |\n'
+  '| Neutral Organics | 55.81 |\n'
+  '| Ketone alcohols | 5.13 |\n'
+  'These values carry source solubility warnings. EPI’s selected log Kow is 3.16; source-estimated and other '
+  'packaged values are retained separately. The live record is also used as a parser/regression fixture in '
+  'tests/data/episuite/clarithromycin.json. Original model alerts, including baseline-model limitations, are '
+  'retained and displayed.\n'
+  'The old local summary’s repeated **1,000 mg/L** was an artificial cap on its narcosis estimates, not an '
+  'EPI/ECOSAR result. Local baseline values are now uncapped and explicitly labelled. A high baseline estimate or a '
+  'value above solubility is not evidence that an antibiotic is harmless; specific modes of action require suitable '
+  'empirical data and model applicability review. No new GHS/PNEC/PBT assessment is automatically manufactured by '
+  'combining incompatible ECOSAR classes or durations.'),
+ ('1.0.13: EPI source results and chart names/colours',
+  'Names and colours',
+  'Uploaded names remain compound names when SMILES is supplied. SMILES determines the structure. The Name and '
+  'SMILES fields no longer replace one another. For structure-only input, charts use an editable short name '
+  '(Compound 1, etc.); edit it under **Compound names on charts**. Labels must be unique and nonempty.\n'
+  'Expand **Chart colours · palettes, shades and custom colours**. Choose a qualitative palette, a continuous '
+  'palette for shades, or custom colour pickers. Controls are available for local toxicity endpoints, local compound '
+  'scatter markers and ECOSAR class bars. Edited colours also flow through the existing chart gallery and export '
+  'tools.'),
+ ('1.0.13: EPI source results and chart names/colours',
+  'Offline import',
+  'Import either the app’s full EPI evidence JSON, a canonical aggregate EPI JSON response, or the **ECOSAR CSV '
+  'exported from EPI Web Suite**. Match by structure, not a guessed name. EPI CSV retains classes, organism, '
+  'duration, endpoint, concentration, flags and available selected input values; it cannot reconstruct missing '
+  'citations, original access dates or model versions. CSV timestamps are explicitly import times. JSON is preferred '
+  'for complete provenance. The general JILFEMA summary CSV is not an ECOSAR CSV.'),
+ ('1.0.13: EPI source results and chart names/colours',
+  'Sources and checks',
+  '- [EPA EPI Suite documentation and web '
+  'access](https://www.epa.gov/tsca-screening-tools/epi-suitetm-estimation-program-interface)\n'
+  '- [EPA ECOSAR '
+  'documentation](https://www.epa.gov/tsca-screening-tools/ecological-structure-activity-relationships-ecosar-predictive-model)\n'
+  '- [EPI Web Suite](https://episuite.dev/), [current public API document](https://episuite.dev/api)\n'
+  'Tests cover class-specific screenshot values, identities, explicit overrides, opt-out refusal, CSV/JSON '
+  'roundtrips, project evidence encoding, name-plus-SMILES uploads and chart label/custom-colour interactions. The '
+  'real connector was exercised against the public service. Physical Windows and iPad execution of this update was '
+  'not tested; the Windows launcher is unchanged. A local Windows source ZIP is provided without a GitHub push, '
+  'merge, publication or Actions run.\n'
+  'For the separately installed OECD QSAR Toolbox 4.9, see [local WebAPI setup and current integration '
+  'limits](qsar-toolbox-local-connection.md).'),
+ ('1.0.14: Local Toolbox connector and MS source accounting',
+  'Local Toolbox connector and MS cache review · 1.0.14',
+  'This update includes all local 1.0.13 EPI/ECOSAR, BCF/fate, chart-label and colour changes. It is '
+  'developed/tested without GitHub Actions.'),
+ ('1.0.14: Local Toolbox connector and MS source accounting',
+  'Connect to the supplied Toolbox instance',
+  '1. On your Windows laptop, keep **QSAR Toolbox WebSuite** running. Your screenshot shows port **61410** and the '
+  'Swagger index is http://127.0.0.1:61410/swagger/index.html.\n'
+  '2. Run the updated desktop JILFEMA on that same laptop. In Ecotoxicology → Fate & toxicity prediction, '
+  'enter/resolve your compounds with Predict.\n'
+  '3. Choose **Prediction results source → OECD QSAR Toolbox (local)**.\n'
+  '4. Keep the service address **http://127.0.0.1:61410**, tick **Enable local Toolbox requests**, and click '
+  '**Connect and check Toolbox versions**. The actual server and WebAPI versions are displayed. Change the port if '
+  'WebSuite changes it.\n'
+  '5. Select compounds and click **Match selected compounds in Toolbox**. Matching is by supplied SMILES with '
+  'returned structures verified. Exact stereochemistry is the default. Enable the explicit stereochemistry option '
+  'only if a same-connectivity/unspecified-stereo match is appropriate. If several matches remain, choose the '
+  'returned ChemID explicitly.\n'
+  '6. Click **Load available property calculators**, then select the BCF, partitioning or other calculators actually '
+  'returned by your installation. Click **Run selected calculators for matched compounds**. Calculator GUIDs, '
+  'descriptions, observed/calculated flags and object references come from your running service; none are guessed.\n'
+  '7. For database records, expand **Retrieve database endpoint records**, load endpoint positions, choose a '
+  "position and load its endpoints. Retrieve the selected endpoint with metadata. The app preserves the source's "
+  'DataType, RigidPath, qualifiers, bounds, original units and metadata (including species, duration or citations '
+  'where supplied).\n'
+  '8. In the same section, load QSAR models at a selected endpoint position, choose a returned model, then click '
+  '**Check domain and run selected QSAR model**. The separate domain-check response, prediction '
+  'DomainResult/DomainExplain and object reference are retained, including out-of-domain results. These are not '
+  'automatically treated as validated or measured values.\n'
+  '9. Download the combined CSV or full JSON. Projects retain source evidence; opening another project clears the '
+  'old connection/catalogs/evidence. Import a JILFEMA Toolbox JSON to review evidence without a running service.\n'
+  'The connector follows the supplied **Toolbox WebAPI 6.0** OpenAPI 3.0.4 definition. This API version is distinct '
+  'from the Toolbox application version 4.9 shown in the installation screenshot. The original contract is bundled '
+  'as `jilfema/assets/toolbox-openapi-v6.json` and is used to validate route names and parameter types. Read-only '
+  'catalogs and selected computations use documented GET routes. Sessions retain server-issued cookies; no '
+  'undocumented authentication headers are invented. Automatic `registerUnknown=true` requests are blocked; add '
+  'unknown structures in Toolbox itself before retrying. IUCLID submission, database editing, workflow execution and '
+  'report generation are not part of this connector.'),
+ ('1.0.14: Local Toolbox connector and MS source accounting',
+  'Connection scope and limits',
+  'Local requests are explicit and independent of the internet Online look-ups switch. Only localhost/127.0.0.1/::1 '
+  'with an explicit port is accepted. The client maps localhost to a loopback IP, bypasses environment HTTP proxies '
+  'and blocks redirects. Remote hosts, arbitrary URL paths and undocumented operations are rejected. HTTPS, if used '
+  'locally, retains normal certificate verification. The public-internet download allowlist is unchanged. Responses '
+  'have a timeout and a 30 MB limit; use narrower endpoint retrieval for large data sets.\n'
+  "The cloud development workspace cannot access your laptop's loopback interface. Tests use a synthetic loopback "
+  'HTTP server implementing the supplied response schemas, cookies and endpoints; **a live connection to your actual '
+  'installation remains unverified until you click Connect there**. If it fails, retain the displayed error and '
+  'check the port, running WebSuite and actual service version. No public firewall exposure is needed. Live access '
+  'requires desktop Python on the Toolbox computer. Tablet clients can review imported evidence; they do not connect '
+  'to a laptop merely by using 127.0.0.1.\n'
+  'Toolbox records are source evidence, not automatically independent experimental replicates. Numeric units, '
+  'exposure durations, species and qualifiers are not guessed. The connector does not silently average records, '
+  'substitute a range bound as an exact input, or overwrite the local property/measured-value ledger. Inspect '
+  'methods, metadata, applicability domains and references before downstream calculations.'),
+ ('1.0.14: Local Toolbox connector and MS source accounting',
+  'MS improvements',
+  '- Target extraction rejects duplicate injection filenames (including case-only duplicates) that could otherwise '
+  'overwrite cached traces. Use unique filenames or separate batches.\n'
+  '- Cached results are checked against the current raw-source path, size and modification metadata. Vendor-folder '
+  'checks include contained file metadata. Replacing a loaded run object or selecting another same-named file now '
+  'hides old numeric results and asks for reprocessing.\n'
+  '- These are metadata checks, not a full content checksum. An external tool that changes data while preserving '
+  'size and timestamps may evade the check; explicitly reprocess after such changes.\n'
+  '- Peak recalculation now uses only the active injections. Removing/skipping injections no longer leaves their '
+  'cached peak rows in the result table. If every injection is Skip, the app stops review and explains how to '
+  'activate an injection.\n'
+  '- Reopened project batches remain reviewable without raw files. Choosing raw sources again requires a verified '
+  'extraction source/reprocessing. Existing method-change checks, function/polarity settings and editable Da/ppm '
+  'remain available.\n'
+  'These changes concern source identity and active-sample accounting. They do not establish numerical agreement '
+  'with vendor peak integration. Original acquisition data and matched method settings are still needed for that '
+  'comparison.'),
+ ('1.0.14: Local Toolbox connector and MS source accounting',
+  'Validation',
+  'Tests cover loopback restrictions, redirect refusal, opt-in, cookie sessions, route/parameter validation, blocked '
+  'automatic registration, structure matching, calculator/endpoint/model UI flows, metadata and qualifier '
+  'preservation, domain explanations, project evidence clearing, raw-source replacement, vendor-folder changes, '
+  'duplicate filenames and inactive sample filtering. The broader local suite covers existing MS, ecotoxicology, '
+  'EPI, help and tablet paths. No physical Windows/iPad execution or actual Toolbox-laptop connection is claimed by '
+  'the development tests.\n'
+  'MS compound-property access (1.0.14): create the MS Compound property table and tick Show local QSAR Toolbox '
+  'property connector. The same local batch calculators, endpoint data and QSAR/domain evidence are available there '
+  'without automatically overwriting measured inputs.')]

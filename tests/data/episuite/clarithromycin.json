@@ -1,0 +1,1729 @@
+{
+  "parameters": {
+    "cas": "81103-11-9",
+    "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O"
+  },
+  "chemicalProperties": {
+    "name": "Clarithromycin",
+    "systematicName": null,
+    "cas": "81103-11-9",
+    "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+    "molecularWeight": 747.9727172851562,
+    "molecularFormula": "C38H69N1O13",
+    "molecularFormulaHtml": "C<sub>38</sub>H<sub>69</sub>N<sub>1</sub>O<sub>13</sub>",
+    "organic": true,
+    "organicAcid": false,
+    "aminoAcid": false,
+    "nonStandardMetal": null,
+    "flags": null
+  },
+  "logKow": {
+    "parameters": {
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "estimatedValue": {
+      "model": {
+        "logKow": 3.1776001,
+        "factors": [
+          {
+            "type": "Fragment",
+            "description": "-CH3    [aliphatic carbon]",
+            "fragmentCount": 14,
+            "coefficient": 0.5472999811172485,
+            "contribution": 7.662199974060059,
+            "trainingCount": 13,
+            "validationCount": 20
+          },
+          {
+            "type": "Fragment",
+            "description": "-CH2-   [aliphatic carbon]",
+            "fragmentCount": 4,
+            "coefficient": 0.491100013256073,
+            "contribution": 1.964400053024292,
+            "trainingCount": 18,
+            "validationCount": 28
+          },
+          {
+            "type": "Fragment",
+            "description": "-CH     [aliphatic carbon]",
+            "fragmentCount": 15,
+            "coefficient": 0.3614000082015991,
+            "contribution": 5.421000003814697,
+            "trainingCount": 16,
+            "validationCount": 23
+          },
+          {
+            "type": "Fragment",
+            "description": "-OH     [hydroxy, aliphatic attach]",
+            "fragmentCount": 4,
+            "coefficient": -1.4085999727249146,
+            "contribution": -5.634399890899658,
+            "trainingCount": 6,
+            "validationCount": 9
+          },
+          {
+            "type": "Fragment",
+            "description": "-O-     [oxygen, aliphatic attach]",
+            "fragmentCount": 6,
+            "coefficient": -1.256600022315979,
+            "contribution": -7.539600372314453,
+            "trainingCount": 5,
+            "validationCount": 12
+          },
+          {
+            "type": "Fragment",
+            "description": "-N<     [aliphatic attach]",
+            "fragmentCount": 1,
+            "coefficient": -1.8322999477386475,
+            "contribution": -1.8322999477386475,
+            "trainingCount": 4,
+            "validationCount": 6
+          },
+          {
+            "type": "Fragment",
+            "description": "-C(=O)- [carbonyl, aliphatic attach]",
+            "fragmentCount": 1,
+            "coefficient": -1.5585999488830566,
+            "contribution": -1.5585999488830566,
+            "trainingCount": 2,
+            "validationCount": 2
+          },
+          {
+            "type": "Fragment",
+            "description": "-C(=O)O  [ester, aliphatic attach]",
+            "fragmentCount": 1,
+            "coefficient": -0.9505000114440918,
+            "contribution": -0.9505000114440918,
+            "trainingCount": 3,
+            "validationCount": 6
+          },
+          {
+            "type": "Fragment",
+            "description": "-tert Carbon  [3 or more carbon attach]",
+            "fragmentCount": 3,
+            "coefficient": 0.26759999990463257,
+            "contribution": 0.8027999997138977,
+            "trainingCount": 1,
+            "validationCount": 8
+          },
+          {
+            "type": "Factor",
+            "description": "C-O-C-O-C  structure  correction",
+            "fragmentCount": 2,
+            "coefficient": 0.503600001335144,
+            "contribution": 1.007200002670288,
+            "trainingCount": 3,
+            "validationCount": 4
+          },
+          {
+            "type": "Factor",
+            "description": "Multi-alcohol correction",
+            "fragmentCount": 1,
+            "coefficient": 0.40639999508857727,
+            "contribution": 0.40639999508857727,
+            "trainingCount": 1,
+            "validationCount": 1
+          },
+          {
+            "type": "Factor",
+            "description": "C-O-C(-C-OH)-O-C  correction",
+            "fragmentCount": 1,
+            "coefficient": 0.949999988079071,
+            "contribution": 0.949999988079071,
+            "trainingCount": 0,
+            "validationCount": 1
+          },
+          {
+            "type": "Factor",
+            "description": "N-C-C(-OH)-C(-O-)(-O-)  correction",
+            "fragmentCount": 1,
+            "coefficient": 0.949999988079071,
+            "contribution": 0.949999988079071,
+            "trainingCount": 1,
+            "validationCount": 1
+          },
+          {
+            "type": "Factor",
+            "description": "O-C-C(-OH)-C-O-C(=O)-C (cyclic ester part)",
+            "fragmentCount": 1,
+            "coefficient": 1.2999999523162842,
+            "contribution": 1.2999999523162842,
+            "trainingCount": 0,
+            "validationCount": 1
+          },
+          {
+            "type": "Constant",
+            "description": "Equation Constant",
+            "fragmentCount": 0,
+            "coefficient": 0.0,
+            "contribution": 0.2290000021457672,
+            "trainingCount": 0,
+            "validationCount": 0
+          }
+        ],
+        "output": "KOWWIN v1.68 Results\nSMILES : CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O\nMOL FOR: C38 H69 N1 O13 \nMOL WT : 747.97\n-------+-----+--------------------------------------------+---------+--------\n TYPE  | NUM |        LOGKOW FRAGMENT DESCRIPTION         |  COEFF  |  VALUE \n-------+-----+--------------------------------------------+---------+--------\n Frag  | 14  |  -CH3    [aliphatic carbon]                | 0.5473  |  7.6622\n Frag  |  4  |  -CH2-   [aliphatic carbon]                | 0.4911  |  1.9644\n Frag  | 15  |  -CH     [aliphatic carbon]                | 0.3614  |  5.4210\n Frag  |  4  |  -OH     [hydroxy, aliphatic attach]       |-1.4086  | -5.6344\n Frag  |  6  |  -O-     [oxygen, aliphatic attach]        |-1.2566  | -7.5396\n Frag  |  1  |  -N<     [aliphatic attach]                |-1.8323  | -1.8323\n Frag  |  1  |  -C(=O)- [carbonyl, aliphatic attach]      |-1.5586  | -1.5586\n Frag  |  1  |  -C(=O)O  [ester, aliphatic attach]        |-0.9505  | -0.9505\n Frag  |  3  |  -tert Carbon  [3 or more carbon attach]   | 0.2676  |  0.8028\n Factor|  2  |  C-O-C-O-C  structure  correction          | 0.5036  |  1.0072\n Factor|  1  |  Multi-alcohol correction                  | 0.4064  |  0.4064\n Factor|  1  |  C-O-C(-C-OH)-O-C  correction              | 0.9500  |  0.9500\n Factor|  1  |  N-C-C(-OH)-C(-O-)(-O-)  correction        | 0.9500  |  0.9500\n Factor|  1  |  O-C-C(-OH)-C-O-C(=O)-C (cyclic ester part)| 1.3000  |  1.3000\n Const |     |  Equation Constant                         |         |  0.2290\n-------+-----+--------------------------------------------+---------+--------\n                                                         Log Kow   =   3.1776\n",
+        "notes": "",
+        "flags": null
+      },
+      "value": 3.1776001,
+      "units": "",
+      "source": "module:kowwin",
+      "valueType": "ESTIMATED"
+    },
+    "experimentalValues": [
+      {
+        "author": "MCFARLAND,JW ET AL.",
+        "year": 1997,
+        "order": 1,
+        "value": 3.16,
+        "units": null,
+        "source": "experimental:EpiUnified:OctanolWaterPartitions:MCFARLAND,JW ET AL.:1997",
+        "valueType": "EXPERIMENTAL",
+        "method": "EXP",
+        "evidenceType": "EXPERIMENTAL",
+        "sourceDatabase": "EpiUnified",
+        "sourceTable": "OctanolWaterPartitions",
+        "sourceId": 23243,
+        "referenceId": 1521,
+        "temperatureC": null,
+        "pressureMmHg": null,
+        "notes": null
+      }
+    ],
+    "selectedValue": {
+      "value": 3.16,
+      "units": "",
+      "source": "experimental:EpiUnified:OctanolWaterPartitions:MCFARLAND,JW ET AL.:1997",
+      "valueType": "EXPERIMENTAL",
+      "method": "EXP",
+      "evidenceType": "EXPERIMENTAL"
+    },
+    "output": "KOWWIN v1.68 Results\nSMILES : CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O\nMOL FOR: C38 H69 N1 O13 \nMOL WT : 747.97\n-------+-----+--------------------------------------------+---------+--------\n TYPE  | NUM |        LOGKOW FRAGMENT DESCRIPTION         |  COEFF  |  VALUE \n-------+-----+--------------------------------------------+---------+--------\n Frag  | 14  |  -CH3    [aliphatic carbon]                | 0.5473  |  7.6622\n Frag  |  4  |  -CH2-   [aliphatic carbon]                | 0.4911  |  1.9644\n Frag  | 15  |  -CH     [aliphatic carbon]                | 0.3614  |  5.4210\n Frag  |  4  |  -OH     [hydroxy, aliphatic attach]       |-1.4086  | -5.6344\n Frag  |  6  |  -O-     [oxygen, aliphatic attach]        |-1.2566  | -7.5396\n Frag  |  1  |  -N<     [aliphatic attach]                |-1.8323  | -1.8323\n Frag  |  1  |  -C(=O)- [carbonyl, aliphatic attach]      |-1.5586  | -1.5586\n Frag  |  1  |  -C(=O)O  [ester, aliphatic attach]        |-0.9505  | -0.9505\n Frag  |  3  |  -tert Carbon  [3 or more carbon attach]   | 0.2676  |  0.8028\n Factor|  2  |  C-O-C-O-C  structure  correction          | 0.5036  |  1.0072\n Factor|  1  |  Multi-alcohol correction                  | 0.4064  |  0.4064\n Factor|  1  |  C-O-C(-C-OH)-O-C  correction              | 0.9500  |  0.9500\n Factor|  1  |  N-C-C(-OH)-C(-O-)(-O-)  correction        | 0.9500  |  0.9500\n Factor|  1  |  O-C-C(-OH)-C-O-C(=O)-C (cyclic ester part)| 1.3000  |  1.3000\n Const |     |  Equation Constant                         |         |  0.2290\n-------+-----+--------------------------------------------+---------+--------\n                                                         Log Kow   =   3.1776\n"
+  },
+  "waterSolubilityFromLogKow": {
+    "parameters": {
+      "logKow": {
+        "value": 3.16,
+        "units": "",
+        "source": "experimental:EpiUnified:OctanolWaterPartitions:MCFARLAND,JW ET AL.:1997",
+        "valueType": "EVIDENCE"
+      },
+      "meltingPoint": {
+        "value": 220.0,
+        "units": "celsius",
+        "source": "experimental:EpiUnified:MeltingPoints",
+        "valueType": "EVIDENCE"
+      },
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "estimatedValue": {
+      "model": {
+        "waterSolubility": 1.692978024482727,
+        "factors": [
+          {
+            "type": "Amine, aliphatic",
+            "description": null,
+            "fragmentCount": null,
+            "coefficient": 0.8379999995231628,
+            "totalCoefficient": 0.8379999995231628,
+            "trainingCount": 37
+          }
+        ],
+        "equation": "Log S (mol/L) = 0.693-0.96 log Kow-0.0092(Tm-25)-0.00314 MW + Correction\n Melting Pt (Tm) = 220.0 deg C (Use Tm = 25 for all liquids)\nUser Entered Melting Point: 220.0",
+        "notes": "",
+        "output": "WSKOWWIN v1.43 Results\nMOL FOR: C38 H69 N1 O13 \nMOL WT : 747.97\nLog Kow:  not supplied\nLog Kow used by Water solubility estimates:  3.16 (user entered)\n\nEquation Used to Make Water Sol estimate:\n   Log S (mol/L) = 0.693-0.96 log Kow-0.0092(Tm-25)-0.00314 MW + Correction\n\n      Melting Pt (Tm) = 220.00 deg C (Use Tm = 25 for all liquids)\n\n      Correction(s):         Value\n      --------------------   -----\n       Amine, aliphatic      0.838\n\n   Log Water Solubility  (in moles/L) :  -5.645\n   Water Solubility at 25 deg C (mg/L):  1.693\n"
+      },
+      "value": 1.692978024482727,
+      "units": "mg/L",
+      "source": "module:wskow",
+      "valueType": "ESTIMATED"
+    },
+    "experimentalValues": [],
+    "selectedValue": {
+      "value": 1.692978024482727,
+      "units": "mg/L",
+      "source": "module:wskow",
+      "valueType": "ESTIMATED"
+    },
+    "output": "WSKOWWIN v1.43 Results\nMOL FOR: C38 H69 N1 O13 \nMOL WT : 747.97\nLog Kow:  not supplied\nLog Kow used by Water solubility estimates:  3.16 (user entered)\n\nEquation Used to Make Water Sol estimate:\n   Log S (mol/L) = 0.693-0.96 log Kow-0.0092(Tm-25)-0.00314 MW + Correction\n\n      Melting Pt (Tm) = 220.00 deg C (Use Tm = 25 for all liquids)\n\n      Correction(s):         Value\n      --------------------   -----\n       Amine, aliphatic      0.838\n\n   Log Water Solubility  (in moles/L) :  -5.645\n   Water Solubility at 25 deg C (mg/L):  1.693\n"
+  },
+  "logKoc": {
+    "parameters": {
+      "logKow": {
+        "value": 3.16,
+        "units": "",
+        "source": "experimental:EpiUnified:OctanolWaterPartitions:MCFARLAND,JW ET AL.:1997",
+        "valueType": "EVIDENCE"
+      },
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "estimatedValue": {
+      "model": [
+        {
+          "name": "MCI",
+          "firstOrderMCI": 23.986186981201172,
+          "factors": [
+            {
+              "description": "Nitrogen to Carbon (aliphatic) (-N-C)..",
+              "count": 3,
+              "coefficient": -0.21273000538349152,
+              "totalCoefficient": -0.6381900310516357,
+              "trainingCount": 133,
+              "maxCount": 5
+            },
+            {
+              "description": "Ketone  (-C-CO-C-)  ...................",
+              "count": 1,
+              "coefficient": -1.129027009010315,
+              "totalCoefficient": -1.129027009010315,
+              "trainingCount": 7,
+              "maxCount": 1
+            },
+            {
+              "description": "Aliphatic Alcohol  (-C-OH)  ...........",
+              "count": 2,
+              "coefficient": -1.3179140090942383,
+              "totalCoefficient": -2.6358280181884766,
+              "trainingCount": 21,
+              "maxCount": 1
+            },
+            {
+              "description": "Ether, aliphatic  (-C-O-C-)  ..........",
+              "count": 6,
+              "coefficient": -0.8715969920158386,
+              "totalCoefficient": -5.229581832885742,
+              "trainingCount": 20,
+              "maxCount": 2
+            },
+            {
+              "description": "Ester  (-C-CO-O-C-) or (HCO-O-C) ......",
+              "count": 1,
+              "coefficient": -1.296957015991211,
+              "totalCoefficient": -1.296957015991211,
+              "trainingCount": 50,
+              "maxCount": 2
+            }
+          ],
+          "nonCorrectedLogKoc": 13.103799819946289,
+          "correctedLogKoc": 2.174215316772461,
+          "koc": 149.3534698486328
+        },
+        {
+          "name": "Kow",
+          "logKow": 3.1600000858306885,
+          "factors": [
+            {
+              "description": "Nitrogen to Carbon (aliphatic) (-N-C)..",
+              "count": 3,
+              "coefficient": -0.021787000820040703,
+              "totalCoefficient": -0.06536100059747696,
+              "trainingCount": 0,
+              "maxCount": 0
+            },
+            {
+              "description": "Ketone  (-C-CO-C-)  ...................",
+              "count": 1,
+              "coefficient": 0.19559599459171295,
+              "totalCoefficient": 0.19559599459171295,
+              "trainingCount": 0,
+              "maxCount": 0
+            },
+            {
+              "description": "Aliphatic Alcohol  (-C-OH)  ...........",
+              "count": 2,
+              "coefficient": -0.41144299507141113,
+              "totalCoefficient": -0.8228859901428223,
+              "trainingCount": 0,
+              "maxCount": 0
+            },
+            {
+              "description": "Ether, aliphatic  (-C-O-C-)  ..........",
+              "count": 6,
+              "coefficient": -0.09059900045394897,
+              "totalCoefficient": -0.5435940027236938,
+              "trainingCount": 0,
+              "maxCount": 0
+            },
+            {
+              "description": "Ester  (-C-CO-O-C-) or (HCO-O-C) ......",
+              "count": 1,
+              "coefficient": -0.06559400260448456,
+              "totalCoefficient": -0.06559400260448456,
+              "trainingCount": 0,
+              "maxCount": 0
+            }
+          ],
+          "nonCorrectedLogKoc": 2.6729907989501953,
+          "correctedLogKoc": 1.3711518049240112,
+          "koc": 23.50454330444336
+        }
+      ],
+      "value": 2.174215316772461,
+      "units": "",
+      "source": "module:kocwin",
+      "valueType": "ESTIMATED"
+    },
+    "experimentalValues": [],
+    "selectedValue": {
+      "value": 2.174215316786878,
+      "units": "",
+      "source": "module:kocwin",
+      "valueType": "ESTIMATED"
+    },
+    "output": "MOL FOR: C38 H69 N1 O13 \nMOL WT : 747.97\n---------------------------  KOCWIN v2.01 Results  ---------------------------\n\n  Koc Estimate from MCI:\n  ---------------------\n         First Order Molecular Connectivity Index  ........... : 23.986\n         Non-Corrected Log Koc (0.5213 MCI + 0.60)  .......... : 13.1038\n         Fragment Correction(s):\n                  3   Nitrogen to Carbon (aliphatic) (-N-C)..  : -0.6382\n                  1   Ketone  (-C-CO-C-)  ...................  : -1.1290\n                  2   Aliphatic Alcohol  (-C-OH)  ...........  : -2.6358\n                  6   Ether, aliphatic  (-C-O-C-)  ..........  : -5.2296\n                  1   Ester  (-C-CO-O-C-) or (HCO-O-C) ......  : -1.2970\n         Corrected Log Koc  .................................. :  2.1742\n\n                         Estimated Koc:  149.4  L/kg   <===========\n\n  Koc Estimate from Log Kow:\n  -------------------------\n         Log Kow  (User entered   )  ......................... :  3.16\n         Non-Corrected Log Koc (0.55313 logKow + 0.9251)  .... :  2.6730\n         Fragment Correction(s):\n                  3   Nitrogen to Carbon (aliphatic) (-N-C)..  : -0.0654\n                  1   Ketone  (-C-CO-C-)  ...................  :  0.1956\n                  2   Aliphatic Alcohol  (-C-OH)  ...........  : -0.8229\n                  6   Ether, aliphatic  (-C-O-C-)  ..........  : -0.5436\n                  1   Ester  (-C-CO-O-C-) or (HCO-O-C) ......  : -0.0656\n         Corrected Log Koc  .................................. :  1.3712\n\n                         Estimated Koc:  23.50  L/kg   <===========\n\n"
+  },
+  "biodegradationRate": {
+    "parameters": {
+      "removeMetals": true,
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "models": [
+      {
+        "index": 0,
+        "number": 1,
+        "shortName": "biowin1",
+        "name": "Linear Model Prediction",
+        "nativeValue": -1.792554497718811,
+        "calculatedValue": -1.7925545196048915,
+        "interpretation": "Does Not Biodegrade Fast",
+        "factorCount": 8,
+        "functionSemantic": "linear additive fragment, molecular-weight, and constant sum",
+        "formula": "sum(factor.totalCoefficient)",
+        "factors": [
+          {
+            "type": "Fragment",
+            "description": "Aliphatic alcohol  [-OH]",
+            "count": 3,
+            "coefficient": 0.15873000025749207,
+            "totalCoefficient": 0.4761900007724762,
+            "trainingCount": 34,
+            "maxCount": 3
+          },
+          {
+            "type": "Fragment",
+            "description": "Ester   [-C(=O)-O-C]",
+            "count": 1,
+            "coefficient": 0.17418000102043152,
+            "totalCoefficient": 0.17418000102043152,
+            "trainingCount": 23,
+            "maxCount": 3
+          },
+          {
+            "type": "Fragment",
+            "description": "Carbon with 4 single bonds & no hydrogens",
+            "count": 3,
+            "coefficient": -0.18392999470233917,
+            "totalCoefficient": -0.5517899990081787,
+            "trainingCount": 9,
+            "maxCount": 2
+          },
+          {
+            "type": "Fragment",
+            "description": "Aliphatic ether  [C-O-C]",
+            "count": 6,
+            "coefficient": -0.3473599851131439,
+            "totalCoefficient": -2.0841598510742188,
+            "trainingCount": 11,
+            "maxCount": 2
+          },
+          {
+            "type": "Fragment",
+            "description": "Ketone   [-C-C(=O)-C-]",
+            "count": 1,
+            "coefficient": 0.006829999852925539,
+            "totalCoefficient": 0.006829999852925539,
+            "trainingCount": 12,
+            "maxCount": 2
+          },
+          {
+            "type": "Fragment",
+            "description": "Tertiary amine",
+            "count": 1,
+            "coefficient": -0.2052599936723709,
+            "totalCoefficient": -0.2052599936723709,
+            "trainingCount": 10,
+            "maxCount": 4
+          },
+          {
+            "type": "Molecular Weight",
+            "description": "Molecular Weight Parameter",
+            "count": 0,
+            "coefficient": 0.0,
+            "totalCoefficient": -0.3560905158519745,
+            "trainingCount": 0,
+            "maxCount": 0
+          },
+          {
+            "type": "Constant",
+            "description": "Equation Constant",
+            "count": 0,
+            "coefficient": 0.0,
+            "totalCoefficient": 0.7475458383560181,
+            "trainingCount": 0,
+            "maxCount": 0
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "number": 2,
+        "shortName": "biowin2",
+        "name": "Non-Linear Model Prediction",
+        "nativeValue": 3.7889594348312905e-13,
+        "calculatedValue": 3.7889644530861683e-13,
+        "interpretation": "Does Not Biodegrade Fast",
+        "factorCount": 7,
+        "functionSemantic": "non-linear logistic transform of fragment and molecular-weight sum",
+        "formula": "exp(3.0087 + sum(factor.totalCoefficient))/(1 + exp(3.0087 + sum(factor.totalCoefficient)))",
+        "factors": [
+          {
+            "type": "Fragment",
+            "description": "Aliphatic alcohol  [-OH]",
+            "count": 3,
+            "coefficient": 1.117799997329712,
+            "totalCoefficient": 3.3533999919891357,
+            "trainingCount": 34,
+            "maxCount": 3
+          },
+          {
+            "type": "Fragment",
+            "description": "Ester   [-C(=O)-O-C]",
+            "count": 1,
+            "coefficient": 4.079500198364258,
+            "totalCoefficient": 4.079500198364258,
+            "trainingCount": 23,
+            "maxCount": 3
+          },
+          {
+            "type": "Fragment",
+            "description": "Carbon with 4 single bonds & no hydrogens",
+            "count": 3,
+            "coefficient": -1.7231999635696411,
+            "totalCoefficient": -5.169600009918213,
+            "trainingCount": 9,
+            "maxCount": 2
+          },
+          {
+            "type": "Fragment",
+            "description": "Aliphatic ether  [C-O-C]",
+            "count": 6,
+            "coefficient": -3.4293999671936035,
+            "totalCoefficient": -20.576400756835938,
+            "trainingCount": 11,
+            "maxCount": 2
+          },
+          {
+            "type": "Fragment",
+            "description": "Ketone   [-C-C(=O)-C-]",
+            "count": 1,
+            "coefficient": -0.453000009059906,
+            "totalCoefficient": -0.453000009059906,
+            "trainingCount": 12,
+            "maxCount": 2
+          },
+          {
+            "type": "Fragment",
+            "description": "Tertiary amine",
+            "count": 1,
+            "coefficient": -2.222899913787842,
+            "totalCoefficient": -2.222899913787842,
+            "trainingCount": 10,
+            "maxCount": 4
+          },
+          {
+            "type": "Molecular Weight",
+            "description": "Molecular Weight Parameter",
+            "count": 0,
+            "coefficient": 0.0,
+            "totalCoefficient": -10.62121295928955,
+            "trainingCount": 0,
+            "maxCount": 0
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "number": 3,
+        "shortName": "biowin3",
+        "name": "Ultimate Biodegradation Timeframe",
+        "nativeValue": 1.2007087469100952,
+        "calculatedValue": 1.2007087096571922,
+        "interpretation": "Recalcitrant",
+        "factorCount": 8,
+        "functionSemantic": "linear additive fragment, molecular-weight, and constant sum",
+        "formula": "sum(factor.totalCoefficient)",
+        "factors": [
+          {
+            "type": "Fragment",
+            "description": "Aliphatic alcohol  [-OH]",
+            "count": 3,
+            "coefficient": 0.1599700003862381,
+            "totalCoefficient": 0.4799100160598755,
+            "trainingCount": 18,
+            "maxCount": 4
+          },
+          {
+            "type": "Fragment",
+            "description": "Ester   [-C(=O)-O-C]",
+            "count": 1,
+            "coefficient": 0.14021000266075134,
+            "totalCoefficient": 0.14021000266075134,
+            "trainingCount": 25,
+            "maxCount": 4
+          },
+          {
+            "type": "Fragment",
+            "description": "Carbon with 4 single bonds & no hydrogens",
+            "count": 3,
+            "coefficient": -0.21211999654769897,
+            "totalCoefficient": -0.6363599896430969,
+            "trainingCount": 32,
+            "maxCount": 3
+          },
+          {
+            "type": "Fragment",
+            "description": "Aliphatic ether  [C-O-C]",
+            "count": 6,
+            "coefficient": -0.008670000359416008,
+            "totalCoefficient": -0.05202000215649605,
+            "trainingCount": 16,
+            "maxCount": 5
+          },
+          {
+            "type": "Fragment",
+            "description": "Ketone   [-C-C(=O)-C-]",
+            "count": 1,
+            "coefficient": -0.02247999981045723,
+            "totalCoefficient": -0.02247999981045723,
+            "trainingCount": 10,
+            "maxCount": 4
+          },
+          {
+            "type": "Fragment",
+            "description": "Tertiary amine",
+            "count": 1,
+            "coefficient": -0.2547999918460846,
+            "totalCoefficient": -0.2547999918460846,
+            "trainingCount": 10,
+            "maxCount": 2
+          },
+          {
+            "type": "Molecular Weight",
+            "description": "Molecular Weight Parameter",
+            "count": 0,
+            "coefficient": 0.0,
+            "totalCoefficient": -1.6529219150543213,
+            "trainingCount": 0,
+            "maxCount": 0
+          },
+          {
+            "type": "Constant",
+            "description": "Equation Constant",
+            "count": 0,
+            "coefficient": 0.0,
+            "totalCoefficient": 3.1991705894470215,
+            "trainingCount": 0,
+            "maxCount": 0
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "number": 4,
+        "shortName": "biowin4",
+        "name": "Primary Biodegradation Timeframe",
+        "nativeValue": 2.556924819946289,
+        "calculatedValue": 2.5569248646497726,
+        "interpretation": "Weeks-Months",
+        "factorCount": 8,
+        "functionSemantic": "linear additive fragment, molecular-weight, and constant sum",
+        "formula": "sum(factor.totalCoefficient)",
+        "factors": [
+          {
+            "type": "Fragment",
+            "description": "Aliphatic alcohol  [-OH]",
+            "count": 3,
+            "coefficient": 0.1294499933719635,
+            "totalCoefficient": 0.3883499801158905,
+            "trainingCount": 18,
+            "maxCount": 4
+          },
+          {
+            "type": "Fragment",
+            "description": "Ester   [-C(=O)-O-C]",
+            "count": 1,
+            "coefficient": 0.22896000742912292,
+            "totalCoefficient": 0.22896000742912292,
+            "trainingCount": 25,
+            "maxCount": 4
+          },
+          {
+            "type": "Fragment",
+            "description": "Carbon with 4 single bonds & no hydrogens",
+            "count": 3,
+            "coefficient": -0.15343999862670898,
+            "totalCoefficient": -0.46031999588012695,
+            "trainingCount": 32,
+            "maxCount": 3
+          },
+          {
+            "type": "Fragment",
+            "description": "Aliphatic ether  [C-O-C]",
+            "count": 6,
+            "coefficient": -0.009739999659359455,
+            "totalCoefficient": -0.05843999981880188,
+            "trainingCount": 16,
+            "maxCount": 5
+          },
+          {
+            "type": "Fragment",
+            "description": "Ketone   [-C-C(=O)-C-]",
+            "count": 1,
+            "coefficient": -0.022220000624656677,
+            "totalCoefficient": -0.022220000624656677,
+            "trainingCount": 10,
+            "maxCount": 4
+          },
+          {
+            "type": "Fragment",
+            "description": "Tertiary amine",
+            "count": 1,
+            "coefficient": -0.2879999876022339,
+            "totalCoefficient": -0.2879999876022339,
+            "trainingCount": 10,
+            "maxCount": 2
+          },
+          {
+            "type": "Molecular Weight",
+            "description": "Molecular Weight Parameter",
+            "count": 0,
+            "coefficient": 0.0,
+            "totalCoefficient": -1.0791422128677368,
+            "trainingCount": 0,
+            "maxCount": 0
+          },
+          {
+            "type": "Constant",
+            "description": "Equation Constant",
+            "count": 0,
+            "coefficient": 0.0,
+            "totalCoefficient": 3.8477370738983154,
+            "trainingCount": 0,
+            "maxCount": 0
+          }
+        ]
+      },
+      {
+        "index": 4,
+        "number": 5,
+        "shortName": "biowin5",
+        "name": "MITI Linear Model Prediction",
+        "nativeValue": 0.21578097343444824,
+        "calculatedValue": 0.21578093245625496,
+        "interpretation": "Not Readily Degradable",
+        "factorCount": 12,
+        "functionSemantic": "linear additive fragment, molecular-weight, and constant sum",
+        "formula": "sum(factor.totalCoefficient)",
+        "factors": [
+          {
+            "type": "Fragment",
+            "description": "Aliphatic alcohol  [-OH]",
+            "count": 3,
+            "coefficient": 0.13590000569820404,
+            "totalCoefficient": 0.4077000021934509,
+            "trainingCount": 125,
+            "maxCount": 6
+          },
+          {
+            "type": "Fragment",
+            "description": "Ester   [-C(=O)-O-C]",
+            "count": 1,
+            "coefficient": 0.23190000653266907,
+            "totalCoefficient": 0.23190000653266907,
+            "trainingCount": 102,
+            "maxCount": 4
+          },
+          {
+            "type": "Fragment",
+            "description": "Carbon with 4 single bonds & no hydrogens",
+            "count": 3,
+            "coefficient": -0.1200999990105629,
+            "totalCoefficient": -0.3603000044822693,
+            "trainingCount": 115,
+            "maxCount": 12
+          },
+          {
+            "type": "Fragment",
+            "description": "Aliphatic ether  [C-O-C]",
+            "count": 6,
+            "coefficient": -0.01056000031530857,
+            "totalCoefficient": -0.06336000561714172,
+            "trainingCount": 67,
+            "maxCount": 5
+          },
+          {
+            "type": "Fragment",
+            "description": "Ketone   [-C-C(=O)-C-]",
+            "count": 1,
+            "coefficient": 0.05062999948859215,
+            "totalCoefficient": 0.05062999948859215,
+            "trainingCount": 50,
+            "maxCount": 2
+          },
+          {
+            "type": "Fragment",
+            "description": "Tertiary amine",
+            "count": 1,
+            "coefficient": -0.17110000550746918,
+            "totalCoefficient": -0.17110000550746918,
+            "trainingCount": 36,
+            "maxCount": 4
+          },
+          {
+            "type": "Fragment",
+            "description": "Methyl  [-CH3]",
+            "count": 14,
+            "coefficient": 0.0399399995803833,
+            "totalCoefficient": 0.5591599941253662,
+            "trainingCount": 517,
+            "maxCount": 24
+          },
+          {
+            "type": "Fragment",
+            "description": "-CH2-  [linear]",
+            "count": 1,
+            "coefficient": 0.025529999285936356,
+            "totalCoefficient": 0.025529999285936356,
+            "trainingCount": 407,
+            "maxCount": 56
+          },
+          {
+            "type": "Fragment",
+            "description": "-CH2-  [cyclic]",
+            "count": 3,
+            "coefficient": 0.014109999872744083,
+            "totalCoefficient": 0.042330000549554825,
+            "trainingCount": 99,
+            "maxCount": 15
+          },
+          {
+            "type": "Fragment",
+            "description": "-CH -  [cyclic]",
+            "count": 15,
+            "coefficient": 0.007898000068962574,
+            "totalCoefficient": 0.11846999824047089,
+            "trainingCount": 77,
+            "maxCount": 6
+          },
+          {
+            "type": "Molecular Weight",
+            "description": "Molecular Weight Parameter",
+            "count": 0,
+            "coefficient": 0.0,
+            "totalCoefficient": -1.1795530319213867,
+            "trainingCount": 0,
+            "maxCount": 0
+          },
+          {
+            "type": "Constant",
+            "description": "Equation Constant",
+            "count": 0,
+            "coefficient": 0.0,
+            "totalCoefficient": 0.5543739795684814,
+            "trainingCount": 0,
+            "maxCount": 0
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "number": 6,
+        "shortName": "biowin6",
+        "name": "MITI Non-Linear Model Prediction",
+        "nativeValue": 4.418422031449154e-05,
+        "calculatedValue": 4.418425087376435e-05,
+        "interpretation": "Not Readily Degradable",
+        "factorCount": 11,
+        "functionSemantic": "non-linear logistic transform of fragment and molecular-weight sum",
+        "formula": "exp(1.66229 + sum(factor.totalCoefficient))/(1 + exp(1.66229 + sum(factor.totalCoefficient)))",
+        "factors": [
+          {
+            "type": "Fragment",
+            "description": "Aliphatic alcohol  [-OH]",
+            "count": 3,
+            "coefficient": 0.7144700288772583,
+            "totalCoefficient": 2.1434102058410645,
+            "trainingCount": 125,
+            "maxCount": 6
+          },
+          {
+            "type": "Fragment",
+            "description": "Ester   [-C(=O)-O-C]",
+            "count": 1,
+            "coefficient": 1.5832699537277222,
+            "totalCoefficient": 1.5832699537277222,
+            "trainingCount": 102,
+            "maxCount": 4
+          },
+          {
+            "type": "Fragment",
+            "description": "Carbon with 4 single bonds & no hydrogens",
+            "count": 3,
+            "coefficient": -1.3968700170516968,
+            "totalCoefficient": -4.190609931945801,
+            "trainingCount": 115,
+            "maxCount": 12
+          },
+          {
+            "type": "Fragment",
+            "description": "Aliphatic ether  [C-O-C]",
+            "count": 6,
+            "coefficient": -0.20200000703334808,
+            "totalCoefficient": -1.2120000123977661,
+            "trainingCount": 67,
+            "maxCount": 5
+          },
+          {
+            "type": "Fragment",
+            "description": "Ketone   [-C-C(=O)-C-]",
+            "count": 1,
+            "coefficient": 0.2591699957847595,
+            "totalCoefficient": 0.2591699957847595,
+            "trainingCount": 50,
+            "maxCount": 2
+          },
+          {
+            "type": "Fragment",
+            "description": "Tertiary amine",
+            "count": 1,
+            "coefficient": -1.6622300148010254,
+            "totalCoefficient": -1.6622300148010254,
+            "trainingCount": 36,
+            "maxCount": 4
+          },
+          {
+            "type": "Fragment",
+            "description": "Methyl  [-CH3]",
+            "count": 14,
+            "coefficient": 0.23510999977588654,
+            "totalCoefficient": 3.2915399074554443,
+            "trainingCount": 517,
+            "maxCount": 24
+          },
+          {
+            "type": "Fragment",
+            "description": "-CH2-  [linear]",
+            "count": 1,
+            "coefficient": 0.2345000058412552,
+            "totalCoefficient": 0.2345000058412552,
+            "trainingCount": 407,
+            "maxCount": 56
+          },
+          {
+            "type": "Fragment",
+            "description": "-CH2-  [cyclic]",
+            "count": 3,
+            "coefficient": 0.12058000266551971,
+            "totalCoefficient": 0.36173999309539795,
+            "trainingCount": 99,
+            "maxCount": 15
+          },
+          {
+            "type": "Fragment",
+            "description": "-CH -  [cyclic]",
+            "count": 15,
+            "coefficient": 0.02944999933242798,
+            "totalCoefficient": 0.4417499899864197,
+            "trainingCount": 77,
+            "maxCount": 6
+          },
+          {
+            "type": "Molecular Weight",
+            "description": "Molecular Weight Parameter",
+            "count": 0,
+            "coefficient": 0.0,
+            "totalCoefficient": -12.93992805480957,
+            "trainingCount": 0,
+            "maxCount": 0
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "number": 7,
+        "shortName": "biowin7",
+        "name": "Anaerobic Model Prediction",
+        "nativeValue": -3.4630165100097656,
+        "calculatedValue": -3.463016225025058,
+        "interpretation": "Does Not Biodegrade Fast",
+        "factorCount": 11,
+        "functionSemantic": "linear additive fragment, molecular-weight, and constant sum",
+        "formula": "sum(factor.totalCoefficient)",
+        "factors": [
+          {
+            "type": "Fragment",
+            "description": "Aliphatic alcohol  [-OH]",
+            "count": 3,
+            "coefficient": 0.1327637881040573,
+            "totalCoefficient": 0.39829134941101074,
+            "trainingCount": 27,
+            "maxCount": 5
+          },
+          {
+            "type": "Fragment",
+            "description": "Ester   [-C(=O)-O-C]",
+            "count": 1,
+            "coefficient": 0.17185209691524506,
+            "totalCoefficient": 0.17185209691524506,
+            "trainingCount": 13,
+            "maxCount": 3
+          },
+          {
+            "type": "Fragment",
+            "description": "Carbon with 4 single bonds & no hydrogens",
+            "count": 3,
+            "coefficient": -0.33423009514808655,
+            "totalCoefficient": -1.002690315246582,
+            "trainingCount": 5,
+            "maxCount": 3
+          },
+          {
+            "type": "Fragment",
+            "description": "Aliphatic ether  [C-O-C]",
+            "count": 6,
+            "coefficient": -0.2572508752346039,
+            "totalCoefficient": -1.5435051918029785,
+            "trainingCount": 8,
+            "maxCount": 2
+          },
+          {
+            "type": "Fragment",
+            "description": "Ketone   [-C-C(=O)-C-]",
+            "count": 1,
+            "coefficient": -0.3918912410736084,
+            "totalCoefficient": -0.3918912410736084,
+            "trainingCount": 6,
+            "maxCount": 1
+          },
+          {
+            "type": "Fragment",
+            "description": "Tertiary amine",
+            "count": 1,
+            "coefficient": -1.0748542547225952,
+            "totalCoefficient": -1.0748542547225952,
+            "trainingCount": 2,
+            "maxCount": 1
+          },
+          {
+            "type": "Fragment",
+            "description": "Methyl  [-CH3]",
+            "count": 14,
+            "coefficient": -0.07957218587398529,
+            "totalCoefficient": -1.1140105724334717,
+            "trainingCount": 86,
+            "maxCount": 4
+          },
+          {
+            "type": "Fragment",
+            "description": "-CH2-  [linear]",
+            "count": 1,
+            "coefficient": 0.02598983235657215,
+            "totalCoefficient": 0.02598983235657215,
+            "trainingCount": 67,
+            "maxCount": 44
+          },
+          {
+            "type": "Fragment",
+            "description": "-CH2-  [cyclic]",
+            "count": 3,
+            "coefficient": -0.12001354992389679,
+            "totalCoefficient": -0.36004066467285156,
+            "trainingCount": 2,
+            "maxCount": 4
+          },
+          {
+            "type": "Fragment",
+            "description": "-CH -  [cyclic]",
+            "count": 15,
+            "coefficient": 0.03945055976510048,
+            "totalCoefficient": 0.5917583703994751,
+            "trainingCount": 3,
+            "maxCount": 6
+          },
+          {
+            "type": "Constant",
+            "description": "Equation Constant",
+            "count": 0,
+            "coefficient": 0.0,
+            "totalCoefficient": 0.8360843658447266,
+            "trainingCount": 0,
+            "maxCount": 0
+          }
+        ]
+      }
+    ],
+    "notes": [],
+    "output": "SMILES : CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O\nMOL FOR: C38 H69 N1 O13 \nMOL WT : 747.97\n--------------------------- BIOWIN v4.11 Results ----------------------------\n\n   Biowin1 (Linear Model Prediction)    :  Does Not Biodegrade Fast\n   Biowin2 (Non-Linear Model Prediction):  Does Not Biodegrade Fast\n   Biowin3 (Ultimate Biodegradation Timeframe):  Recalcitrant\n   Biowin4 (Primary  Biodegradation Timeframe):  Weeks-Months\n   Biowin5 (MITI Linear Model Prediction)    :  Not Readily Degradable\n   Biowin6 (MITI Non-Linear Model Prediction):  Not Readily Degradable\n   Biowin7 (Anaerobic Model Prediction):  Does Not Biodegrade Fast\n   Ready Biodegradability Prediction:  NO\n\n------+-----+--------------------------------------------+---------+---------\n TYPE | NUM |       Biowin1 FRAGMENT DESCRIPTION         |  COEFF  |  VALUE  \n------+-----+--------------------------------------------+---------+---------\n Frag |  3  |  Aliphatic alcohol  [-OH]                  |  0.1587 |  0.4762\n Frag |  1  |  Ester   [-C(=O)-O-C]                      |  0.1742 |  0.1742\n Frag |  3  |  Carbon with 4 single bonds & no hydrogens | -0.1839 | -0.5518\n Frag |  6  |  Aliphatic ether  [C-O-C]                  | -0.3474 | -2.0842\n Frag |  1  |  Ketone   [-C-C(=O)-C-]                    |  0.0068 |  0.0068\n Frag |  1  |  Tertiary amine                            | -0.2053 | -0.2053\n MolWt|  *  |  Molecular Weight Parameter                |         | -0.3561\n Const|  *  |  Equation Constant                         |         |  0.7475\n============+============================================+=========+=========\n   RESULT   |    Biowin1 (Linear Biodeg Probability)     |         | -1.7926\n============+============================================+=========+=========\n\n------+-----+--------------------------------------------+---------+---------\n TYPE | NUM |       Biowin2 FRAGMENT DESCRIPTION         |  COEFF  |  VALUE  \n------+-----+--------------------------------------------+---------+---------\n Frag |  3  |  Aliphatic alcohol  [-OH]                  |  1.1178 |  3.3534\n Frag |  1  |  Ester   [-C(=O)-O-C]                      |  4.0795 |  4.0795\n Frag |  3  |  Carbon with 4 single bonds & no hydrogens | -1.7232 | -5.1696\n Frag |  6  |  Aliphatic ether  [C-O-C]                  | -3.4294 |-20.5764\n Frag |  1  |  Ketone   [-C-C(=O)-C-]                    | -0.4530 | -0.4530\n Frag |  1  |  Tertiary amine                            | -2.2229 | -2.2229\n MolWt|  *  |  Molecular Weight Parameter                |         |-10.6212\n============+============================================+=========+=========\n   RESULT   |  Biowin2 (Non-Linear Biodeg Probability)   |         |  0.0000\n============+============================================+=========+=========\n\n A Probability Greater Than or Equal to 0.5 indicates --> Biodegrades Fast\n A Probability Less Than 0.5 indicates --> Does NOT Biodegrade Fast\n\n------+-----+--------------------------------------------+---------+---------\n TYPE | NUM |       Biowin3 FRAGMENT DESCRIPTION         |  COEFF  |  VALUE  \n------+-----+--------------------------------------------+---------+---------\n Frag |  3  |  Aliphatic alcohol  [-OH]                  |  0.1600 |  0.4799\n Frag |  1  |  Ester   [-C(=O)-O-C]                      |  0.1402 |  0.1402\n Frag |  3  |  Carbon with 4 single bonds & no hydrogens | -0.2121 | -0.6364\n Frag |  6  |  Aliphatic ether  [C-O-C]                  | -0.0087 | -0.0520\n Frag |  1  |  Ketone   [-C-C(=O)-C-]                    | -0.0225 | -0.0225\n Frag |  1  |  Tertiary amine                            | -0.2548 | -0.2548\n MolWt|  *  |  Molecular Weight Parameter                |         | -1.6529\n Const|  *  |  Equation Constant                         |         |  3.1992\n============+============================================+=========+=========\n   RESULT   |  Biowin3 (Survey Model - Ultimate Biodeg)  |         |  1.2007\n============+============================================+=========+=========\n\n------+-----+--------------------------------------------+---------+---------\n TYPE | NUM |       Biowin4 FRAGMENT DESCRIPTION         |  COEFF  |  VALUE  \n------+-----+--------------------------------------------+---------+---------\n Frag |  3  |  Aliphatic alcohol  [-OH]                  |  0.1294 |  0.3883\n Frag |  1  |  Ester   [-C(=O)-O-C]                      |  0.2290 |  0.2290\n Frag |  3  |  Carbon with 4 single bonds & no hydrogens | -0.1534 | -0.4603\n Frag |  6  |  Aliphatic ether  [C-O-C]                  | -0.0097 | -0.0584\n Frag |  1  |  Ketone   [-C-C(=O)-C-]                    | -0.0222 | -0.0222\n Frag |  1  |  Tertiary amine                            | -0.2880 | -0.2880\n MolWt|  *  |  Molecular Weight Parameter                |         | -1.0791\n Const|  *  |  Equation Constant                         |         |  3.8477\n============+============================================+=========+=========\n   RESULT   |   Biowin4 (Survey Model - Primary Biodeg)  |         |  2.5569\n============+============================================+=========+=========\n\n Result Classification:   5.00 -> hours     4.00 -> days    3.00 -> weeks\n  (Primary & Ultimate)    2.00 -> months    1.00 -> longer\n\n------+-----+--------------------------------------------+---------+---------\n TYPE | NUM |       Biowin5 FRAGMENT DESCRIPTION         |  COEFF  |  VALUE  \n------+-----+--------------------------------------------+---------+---------\n Frag |  3  |  Aliphatic alcohol  [-OH]                  |  0.1359 |  0.4077\n Frag |  1  |  Ester   [-C(=O)-O-C]                      |  0.2319 |  0.2319\n Frag |  3  |  Carbon with 4 single bonds & no hydrogens | -0.1201 | -0.3603\n Frag |  6  |  Aliphatic ether  [C-O-C]                  | -0.0106 | -0.0634\n Frag |  1  |  Ketone   [-C-C(=O)-C-]                    |  0.0506 |  0.0506\n Frag |  1  |  Tertiary amine                            | -0.1711 | -0.1711\n Frag | 14  |  Methyl  [-CH3]                            |  0.0399 |  0.5592\n Frag |  1  |  -CH2-  [linear]                           |  0.0255 |  0.0255\n Frag |  3  |  -CH2-  [cyclic]                           |  0.0141 |  0.0423\n Frag | 15  |  -CH -  [cyclic]                           |  0.0079 |  0.1185\n MolWt|  *  |  Molecular Weight Parameter                |         | -1.1796\n Const|  *  |  Equation Constant                         |         |  0.5544\n============+============================================+=========+=========\n   RESULT   |  Biowin5 (MITI Linear Biodeg Probability)  |         |  0.2158\n============+============================================+=========+=========\n\n------+-----+--------------------------------------------+---------+---------\n TYPE | NUM |       Biowin6 FRAGMENT DESCRIPTION         |  COEFF  |  VALUE  \n------+-----+--------------------------------------------+---------+---------\n Frag |  3  |  Aliphatic alcohol  [-OH]                  |  0.7145 |  2.1434\n Frag |  1  |  Ester   [-C(=O)-O-C]                      |  1.5833 |  1.5833\n Frag |  3  |  Carbon with 4 single bonds & no hydrogens | -1.3969 | -4.1906\n Frag |  6  |  Aliphatic ether  [C-O-C]                  | -0.2020 | -1.2120\n Frag |  1  |  Ketone   [-C-C(=O)-C-]                    |  0.2592 |  0.2592\n Frag |  1  |  Tertiary amine                            | -1.6622 | -1.6622\n Frag | 14  |  Methyl  [-CH3]                            |  0.2351 |  3.2915\n Frag |  1  |  -CH2-  [linear]                           |  0.2345 |  0.2345\n Frag |  3  |  -CH2-  [cyclic]                           |  0.1206 |  0.3617\n Frag | 15  |  -CH -  [cyclic]                           |  0.0294 |  0.4417\n MolWt|  *  |  Molecular Weight Parameter                |         |-12.9399\n============+============================================+=========+=========\n   RESULT   |Biowin6 (MITI Non-Linear Biodeg Probability)|         |  0.0000\n============+============================================+=========+=========\n\n A Probability Greater Than or Equal to 0.5 indicates --> Readily Degradable\n A Probability Less Than 0.5 indicates --> NOT Readily Degradable\n\n\n------+-----+--------------------------------------------+---------+---------\n TYPE | NUM |       Biowin7 FRAGMENT DESCRIPTION         |  COEFF  |  VALUE  \n------+-----+--------------------------------------------+---------+---------\n Frag |  3  |  Aliphatic alcohol  [-OH]                  |  0.1328 |  0.3983\n Frag |  1  |  Ester   [-C(=O)-O-C]                      |  0.1719 |  0.1719\n Frag |  3  |  Carbon with 4 single bonds & no hydrogens | -0.3342 | -1.0027\n Frag |  6  |  Aliphatic ether  [C-O-C]                  | -0.2573 | -1.5435\n Frag |  1  |  Ketone   [-C-C(=O)-C-]                    | -0.3919 | -0.3919\n Frag |  1  |  Tertiary amine                            | -1.0749 | -1.0749\n Frag | 14  |  Methyl  [-CH3]                            | -0.0796 | -1.1140\n Frag |  1  |  -CH2-  [linear]                           |  0.0260 |  0.0260\n Frag |  3  |  -CH2-  [cyclic]                           | -0.1200 | -0.3600\n Frag | 15  |  -CH -  [cyclic]                           |  0.0395 |  0.5918\n Const|  *  |  Equation Constant                         |         |  0.8361\n============+============================================+=========+=========\n   RESULT   |   Biowin7 (Anaerobic Linear Biodeg Prob)   |         | -3.4630\n============+============================================+=========+=========\n\n A Probability Greater Than or Equal to 0.5 indicates --> Biodegrades Fast\n A Probability Less Than 0.5 indicates --> Does NOT Biodegrade Fast\n\nReady Biodegradability Prediction: (YES or NO)\n----------------------------------------------\n Criteria for the YES or NO prediction:  If the Biowin3 (ultimate survey\n model) result is \"weeks\" or faster (i.e. \"days\", \"days to weeks\", or\n \"weeks\" AND the Biowin5 (MITI linear model) probability is >= 0.5, then\n the prediction is YES (readily biodegradable).  If this condition is not\n satisfied, the prediction is NO (not readily biodegradable).  This method\n is based on application of Bayesian analysis to ready biodegradation data\n (see Help).  Biowin5 and 6 also predict ready biodegradability, but for\n degradation in the OECD301C test only; using data from the Chemicals\n Evaluation and Research Institute Japan (CERIJ) database.\n\n"
+  },
+  "bioconcentration": {
+    "parameters": {
+      "logKow": {
+        "value": 3.16,
+        "units": "",
+        "source": "experimental:EpiUnified:OctanolWaterPartitions:MCFARLAND,JW ET AL.:1997",
+        "valueType": "EVIDENCE"
+      },
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "bioconcentrationFactor": 56.49,
+    "experimentalBioconcentrationFactor": null,
+    "experimentalLogBioconcentrationFactor": null,
+    "experimentalBioTransformationRate": null,
+    "experimentalBiotransformationHalfLife": null,
+    "experimentalLogBiotransformationHalfLife": null,
+    "experimentalEvidence": {},
+    "logBioconcentrationFactor": 1.75,
+    "biotransformationHalfLife": 0.04,
+    "bioaccumulationFactor": 15.32,
+    "logBioaccumulationFactor": 1.19,
+    "biotransformationFactors": [
+      {
+        "type": "Fragment",
+        "description": "Aliphatic alcohol  [-OH]",
+        "count": 3,
+        "coefficient": -0.06155700981616974,
+        "totalCoefficient": -0.18467102944850922,
+        "trainingCount": 43,
+        "trainingMaxCount": 3
+      },
+      {
+        "type": "Fragment",
+        "description": "Ester   [-C(=O)-O-C]",
+        "count": 1,
+        "coefficient": -0.7605285048484802,
+        "totalCoefficient": -0.7605285048484802,
+        "trainingCount": 15,
+        "trainingMaxCount": 2
+      },
+      {
+        "type": "Fragment",
+        "description": "Carbon with 4 single bonds & no hydrogens",
+        "count": 3,
+        "coefficient": -0.2984282672405243,
+        "totalCoefficient": -0.8952847719192505,
+        "trainingCount": 47,
+        "trainingMaxCount": 10
+      },
+      {
+        "type": "Fragment",
+        "description": "Aliphatic ether  [C-O-C]",
+        "count": 2,
+        "coefficient": -0.023240189999341965,
+        "totalCoefficient": -0.04648037999868393,
+        "trainingCount": 14,
+        "trainingMaxCount": 2
+      },
+      {
+        "type": "Fragment",
+        "description": "Ketone   [-C-C(=O)-C-]",
+        "count": 1,
+        "coefficient": -0.180063396692276,
+        "totalCoefficient": -0.180063396692276,
+        "trainingCount": 10,
+        "trainingMaxCount": 2
+      },
+      {
+        "type": "Fragment",
+        "description": "Tertiary amine",
+        "count": 1,
+        "coefficient": -0.7829247713088989,
+        "totalCoefficient": -0.7829247713088989,
+        "trainingCount": 5,
+        "trainingMaxCount": 2
+      },
+      {
+        "type": "Fragment",
+        "description": "Methyl  [-CH3]",
+        "count": 14,
+        "coefficient": 0.2451052963733673,
+        "totalCoefficient": 3.431474208831787,
+        "trainingCount": 170,
+        "trainingMaxCount": 12
+      },
+      {
+        "type": "Fragment",
+        "description": "-CH2-  [linear]",
+        "count": 1,
+        "coefficient": 0.02418706938624382,
+        "totalCoefficient": 0.02418706938624382,
+        "trainingCount": 109,
+        "trainingMaxCount": 28
+      },
+      {
+        "type": "Fragment",
+        "description": "-CH2-  [cyclic]",
+        "count": 3,
+        "coefficient": 0.09625069051980972,
+        "totalCoefficient": 0.28875207901000977,
+        "trainingCount": 36,
+        "trainingMaxCount": 12
+      },
+      {
+        "type": "Fragment",
+        "description": "-CH -  [cyclic]",
+        "count": 15,
+        "coefficient": 0.012604660354554653,
+        "totalCoefficient": 0.18906991183757782,
+        "trainingCount": 30,
+        "trainingMaxCount": 17
+      },
+      {
+        "type": "Log Kow",
+        "description": "Log Kow = 3.16  used for calc",
+        "count": 0,
+        "coefficient": 0.30734214186668396,
+        "totalCoefficient": 0.9712011814117432,
+        "trainingCount": 0,
+        "trainingMaxCount": 0
+      },
+      {
+        "type": "Molecular Weight",
+        "description": "Molecular Weight Parameter",
+        "count": 0,
+        "coefficient": 0.0,
+        "totalCoefficient": -1.9180504083633423,
+        "trainingCount": 0,
+        "trainingMaxCount": 0
+      },
+      {
+        "type": "Constant",
+        "description": "Equation Constant",
+        "count": 0,
+        "coefficient": 0.0,
+        "totalCoefficient": -1.537068486213684,
+        "trainingCount": 0,
+        "trainingMaxCount": 0
+      },
+      {
+        "type": "Result",
+        "description": "LOG Bio Half-Life (days)",
+        "count": 0,
+        "coefficient": 0.0,
+        "totalCoefficient": -1.4003876447677612,
+        "trainingCount": 0,
+        "trainingMaxCount": 0
+      },
+      {
+        "type": "Result",
+        "description": "Bio Half-Life (days)",
+        "count": 0,
+        "coefficient": 0.0,
+        "totalCoefficient": 0.03977520018815994,
+        "trainingCount": 0,
+        "trainingMaxCount": 0
+      },
+      {
+        "type": "Note",
+        "description": "Bio Half-Life Normalized to 10 g fish at 15 deg C",
+        "count": 0,
+        "coefficient": 0.0,
+        "totalCoefficient": 0.0,
+        "trainingCount": 0,
+        "trainingMaxCount": 0
+      }
+    ],
+    "biotransformationRateConstants": [
+      {
+        "type": "kM (Rate Constant):",
+        "rateConstant": 17.426616668701172,
+        "units": "/day (10 gram fish)"
+      },
+      {
+        "type": "kM (Rate Constant):",
+        "rateConstant": 9.79970645904541,
+        "units": "/day (100 gram fish)"
+      },
+      {
+        "type": "kM (Rate Constant):",
+        "rateConstant": 5.510779857635498,
+        "units": "/day (1 kg fish)"
+      },
+      {
+        "type": "kM (Rate Constant):",
+        "rateConstant": 3.0989394187927246,
+        "units": "/day (10 kg fish)"
+      }
+    ],
+    "bioconcentrationFactors": [
+      {
+        "type": "Correction",
+        "description": "No Applicable Correction Factors",
+        "value": 0.0,
+        "trainingCount": 0,
+        "trainingMaxCount": 0
+      }
+    ],
+    "arnotGobasBcfBafEstimates": [
+      {
+        "title": "Estimated Log BCF (upper trophic)",
+        "logValue": 1.1852173095010137,
+        "value": 15.318537691581275,
+        "unit": "L/kg wet-wt"
+      },
+      {
+        "title": "Estimated Log BAF (upper trophic)",
+        "logValue": 1.1852173652707987,
+        "value": 15.318539658706449,
+        "unit": "L/kg wet-wt"
+      },
+      {
+        "title": "Estimated Log BCF (mid trophic)",
+        "logValue": 1.2750441096599672,
+        "value": 18.838404143715653,
+        "unit": "L/kg wet-wt"
+      },
+      {
+        "title": "Estimated Log BAF (mid trophic)",
+        "logValue": 1.27506140286743,
+        "value": 18.839154286604515,
+        "unit": "L/kg wet-wt"
+      },
+      {
+        "title": "Estimated Log BCF (lower trophic)",
+        "logValue": 1.2963734741216737,
+        "value": 19.78670478125388,
+        "unit": "L/kg wet-wt"
+      },
+      {
+        "title": "Estimated Log BAF (lower trophic)",
+        "logValue": 1.2967481058215629,
+        "value": 19.803780579506512,
+        "unit": "L/kg wet-wt"
+      },
+      {
+        "title": "Estimated Log BCF (upper trophic)(assuming a biotransformation rate of zero)",
+        "logValue": 2.1895567062279664,
+        "value": 154.72365148470263,
+        "unit": "L/kg wet-wt"
+      },
+      {
+        "title": "Estimated Log BAF (upper trophic)(assuming a biotransformation rate of zero)",
+        "logValue": 2.2670070771713857,
+        "value": 184.92987545154543,
+        "unit": "L/kg wet-wt"
+      }
+    ],
+    "flags": {
+      "ionic": false,
+      "inorganic": false,
+      "metalRemoved": false,
+      "zwitterion": false,
+      "hasAlerts": false
+    },
+    "alerts": [],
+    "notes": [],
+    "output": "MOL FOR: C38 H69 N1 O13 \nMOL WT : 747.97\n--------------------------------- BCFBAF v3.02 --------------------------------\nSummary Results:\n  Log BCF (regression-based estimate):  1.75  (BCF = 56.5 L/kg wet-wt)\n  Biotransformation Half-Life (days) :  0.0398  (normalized to 10 g fish)\n  Log BAF (Arnot-Gobas upper trophic):  1.19  (BAF = 15.3 L/kg wet-wt)\n\n=============================\nBCF (Bioconcentration Factor):\n=============================\nLog Kow  (estimated)  :  3.18\nLog Kow used by BCF estimates:  3.16\n\nEquation Used to Make BCF estimate:\n   Log BCF = 0.6598 log Kow - 0.333 + Correction\n\n      Correction(s):                    Value\n       No Applicable Correction Factors\n\n   Estimated Log BCF =  1.752  (BCF = 56.49 L/kg wet-wt)\n\n===========================================================\nWhole Body Primary Biotransformation Rate Estimate for Fish:\n===========================================================\n------+-----+--------------------------------------------+---------+---------\n TYPE | NUM | LOG BIOTRANSFORMATION FRAGMENT DESCRIPTION |  COEFF  |  VALUE  \n------+-----+--------------------------------------------+---------+---------\n Frag |  3  |  Aliphatic alcohol  [-OH]                  | -0.0616 | -0.1847\n Frag |  1  |  Ester   [-C(=O)-O-C]                      | -0.7605 | -0.7605\n Frag |  3  |  Carbon with 4 single bonds & no hydrogens | -0.2984 | -0.8953\n Frag |  2  |  Aliphatic ether  [C-O-C]                  | -0.0232 | -0.0465\n Frag |  1  |  Ketone   [-C-C(=O)-C-]                    | -0.1801 | -0.1801\n Frag |  1  |  Tertiary amine                            | -0.7829 | -0.7829\n Frag | 14  |  Methyl  [-CH3]                            |  0.2451 |  3.4315\n Frag |  1  |  -CH2-  [linear]                           |  0.0242 |  0.0242\n Frag |  3  |  -CH2-  [cyclic]                           |  0.0963 |  0.2888\n Frag | 15  |  -CH -  [cyclic]                           |  0.0126 |  0.1891\n L Kow|  *  |  Log Kow =   3.16 ( used for calc )        |  0.3073 |  0.9712\n MolWt|  *  |  Molecular Weight Parameter                |         | -1.9181\n Const|  *  |  Equation Constant                         |         | -1.5371\n============+============================================+=========+=========\n   RESULT   |        LOG Bio Half-Life (days)            |         | -1.4004\n   RESULT   |            Bio Half-Life (days)            |         | 0.03978\n   NOTE     |  Bio Half-Life Normalized to 10 g fish at 15 deg C   |\n============+============================================+=========+=========\n\nBiotransformation Rate Constant:\n kM (Rate Constant):  17.43 /day (10 gram fish)   \n kM (Rate Constant):  9.800 /day (100 gram fish)   \n kM (Rate Constant):  5.511 /day (1 kg fish)   \n kM (Rate Constant):  3.099 /day (10 kg fish)   \n\nArnot-Gobas BCF & BAF Methods (including biotransformation rate estimates):\n   Estimated Log BCF (upper trophic) =  1.185  (BCF = 15.32 L/kg wet-wt)\n   Estimated Log BAF (upper trophic) =  1.185  (BAF = 15.32 L/kg wet-wt)\n   Estimated Log BCF (mid trophic)   =  1.275  (BCF = 18.84 L/kg wet-wt)\n   Estimated Log BAF (mid trophic)   =  1.275  (BAF = 18.84 L/kg wet-wt)\n   Estimated Log BCF (lower trophic) =  1.296  (BCF = 19.79 L/kg wet-wt)\n   Estimated Log BAF (lower trophic) =  1.297  (BAF = 19.80 L/kg wet-wt)\n\n Arnot-Gobas BCF & BAF Methods (assuming a biotransformation rate of zero):\n   Estimated Log BCF (upper trophic) =  2.190  (BCF = 154.7 L/kg wet-wt)\n   Estimated Log BAF (upper trophic) =  2.267  (BAF = 184.9 L/kg wet-wt)\n\n "
+  },
+  "ecosar": {
+    "parameters": {
+      "logKow": {
+        "value": 3.16,
+        "units": "",
+        "source": "experimental:EpiUnified:OctanolWaterPartitions:MCFARLAND,JW ET AL.:1997",
+        "valueType": "EVIDENCE"
+      },
+      "meltingPoint": {
+        "value": 220.0,
+        "units": "celsius",
+        "source": "experimental:EpiUnified:MeltingPoints",
+        "valueType": "EVIDENCE"
+      },
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "modelResults": [
+      {
+        "qsarClass": "Aliphatic Amines",
+        "organism": "Fish",
+        "duration": "96-hr",
+        "endpoint": "LC50",
+        "concentration": 24.846529006958008,
+        "maxLogKow": 5.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Aliphatic Amines",
+        "organism": "Daphnid",
+        "duration": "48-hr",
+        "endpoint": "LC50",
+        "concentration": 3.3895773887634277,
+        "maxLogKow": 5.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Aliphatic Amines",
+        "organism": "Green Algae",
+        "duration": "96-hr",
+        "endpoint": "EC50",
+        "concentration": 2.1417155265808105,
+        "maxLogKow": 6.400000095367432,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Aliphatic Amines",
+        "organism": "Fish",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 0.9590509533882141,
+        "maxLogKow": 8.0,
+        "flags": []
+      },
+      {
+        "qsarClass": "Aliphatic Amines",
+        "organism": "Daphnid",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 0.3174692988395691,
+        "maxLogKow": 8.0,
+        "flags": []
+      },
+      {
+        "qsarClass": "Aliphatic Amines",
+        "organism": "Green Algae",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 0.78358393907547,
+        "maxLogKow": 8.0,
+        "flags": []
+      },
+      {
+        "qsarClass": "Esters",
+        "organism": "Fish",
+        "duration": "96-hr",
+        "endpoint": "LC50",
+        "concentration": 17.997392654418945,
+        "maxLogKow": 5.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Esters",
+        "organism": "Daphnid",
+        "duration": "48-hr",
+        "endpoint": "LC50",
+        "concentration": 38.81089401245117,
+        "maxLogKow": 5.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Esters",
+        "organism": "Green Algae",
+        "duration": "96-hr",
+        "endpoint": "EC50",
+        "concentration": 15.535810470581055,
+        "maxLogKow": 6.400000095367432,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Esters",
+        "organism": "Fish",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 1.3388437032699585,
+        "maxLogKow": 8.0,
+        "flags": []
+      },
+      {
+        "qsarClass": "Esters",
+        "organism": "Daphnid",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 6.580843448638916,
+        "maxLogKow": 8.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Esters",
+        "organism": "Green Algae",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 5.29524040222168,
+        "maxLogKow": 8.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Esters",
+        "organism": "Fish (SW)",
+        "duration": "96-hr",
+        "endpoint": "LC50",
+        "concentration": 27.396926879882812,
+        "maxLogKow": 5.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Esters",
+        "organism": "Mysid",
+        "duration": "96-hr",
+        "endpoint": "LC50",
+        "concentration": 17.628761291503906,
+        "maxLogKow": 5.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Esters",
+        "organism": "Fish (SW)",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 5.504855155944824,
+        "maxLogKow": 8.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Esters",
+        "organism": "Mysid (SW)",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 66.42098999023438,
+        "maxLogKow": 8.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Esters",
+        "organism": "Fish",
+        "duration": "14-day",
+        "endpoint": "LC50",
+        "concentration": 524.6595458984375,
+        "maxLogKow": 6.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Esters",
+        "organism": "Earthworm",
+        "duration": "14-day",
+        "endpoint": "LC50",
+        "concentration": 4121.9404296875,
+        "maxLogKow": 6.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Neutral Organics",
+        "organism": "Fish",
+        "duration": "96-hr",
+        "endpoint": "LC50",
+        "concentration": 55.80711364746094,
+        "maxLogKow": 5.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Neutral Organics",
+        "organism": "Daphnid",
+        "duration": "48-hr",
+        "endpoint": "LC50",
+        "concentration": 35.27001190185547,
+        "maxLogKow": 5.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Neutral Organics",
+        "organism": "Green Algae",
+        "duration": "96-hr",
+        "endpoint": "EC50",
+        "concentration": 40.91038513183594,
+        "maxLogKow": 6.400000095367432,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Neutral Organics",
+        "organism": "Fish",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 6.189528942108154,
+        "maxLogKow": 8.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Neutral Organics",
+        "organism": "Daphnid",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 4.63406229019165,
+        "maxLogKow": 8.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Neutral Organics",
+        "organism": "Green Algae",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 13.59946060180664,
+        "maxLogKow": 8.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Neutral Organics",
+        "organism": "Fish (SW)",
+        "duration": "96-hr",
+        "endpoint": "LC50",
+        "concentration": 70.74662017822266,
+        "maxLogKow": 5.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Neutral Organics",
+        "organism": "Mysid",
+        "duration": "96-hr",
+        "endpoint": "LC50",
+        "concentration": 23.96258544921875,
+        "maxLogKow": 5.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Neutral Organics",
+        "organism": "Fish (SW)",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 15.593289375305176,
+        "maxLogKow": 8.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Neutral Organics",
+        "organism": "Mysid (SW)",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 1.4687278270721436,
+        "maxLogKow": 8.0,
+        "flags": []
+      },
+      {
+        "qsarClass": "Neutral Organics",
+        "organism": "Earthworm",
+        "duration": "14-day",
+        "endpoint": "LC50",
+        "concentration": 985.8112182617188,
+        "maxLogKow": 6.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Ketone alcohols",
+        "organism": "Fish",
+        "duration": "96-hr",
+        "endpoint": "LC50",
+        "concentration": 5.13444709777832,
+        "maxLogKow": 5.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Ketone alcohols",
+        "organism": "Daphnid",
+        "duration": "48-hr",
+        "endpoint": "LC50",
+        "concentration": 4.310638904571533,
+        "maxLogKow": 5.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      },
+      {
+        "qsarClass": "Ketone alcohols",
+        "organism": "Green Algae",
+        "duration": "96-hr",
+        "endpoint": "EC50",
+        "concentration": 1.4333418607711792,
+        "maxLogKow": 6.400000095367432,
+        "flags": []
+      },
+      {
+        "qsarClass": "Ketone alcohols",
+        "organism": "Fish",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 0.7181010246276855,
+        "maxLogKow": 8.0,
+        "flags": [
+          "acuteToChronicRatioApplied"
+        ]
+      },
+      {
+        "qsarClass": "Ketone alcohols",
+        "organism": "Daphnid",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 0.6585331559181213,
+        "maxLogKow": 8.0,
+        "flags": [
+          "acuteToChronicRatioApplied"
+        ]
+      },
+      {
+        "qsarClass": "Ketone alcohols",
+        "organism": "Green Algae",
+        "duration": "",
+        "endpoint": "ChV",
+        "concentration": 7.359929084777832,
+        "maxLogKow": 8.0,
+        "flags": [
+          "aboveWaterSolubility"
+        ]
+      }
+    ],
+    "output": "SMILES : CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O\nMOL FOR: C38 H69 N1 O13 \nMOL WT : 747.97\nLog Kow: 3.178      (EPISuite Kowwin v1.68 Estimate)\nLog Kow: 3.160      (User Entered)\nLog Kow:            (reference value - for comparison only)\nMelt Pt: 220.00     (deg C, User Entered for Wat Sol estimate)\nMelt Pt:            (deg C, reference value for Wat Sol estimate)\nWat Sol: 1.6930     (mg/L, EPISuite WSKowwin v1.43 Estimate)\nWat Sol:            (User Entered)\nWat Sol:            (reference value)\n\n--------------------------------------\nValues used to Generate ECOSAR Profile\n--------------------------------------\nLog Kow: 3.160      (User Entered)\nWat Sol: 1.6930     (mg/L, EPISuite WSKowwin v1.43 Estimate)\n\n\n---------------------------------------\nECOSAR v2.20 Class-specific Estimations\n---------------------------------------\nAliphatic Amines\nEsters\nKetone alcohols\n\n ******************************************************************************\n | Not Related to an Existing ECOSAR Class Definition                         |\n |                                                                            |\n | Estimates provided below use the Neutral Organics QSAR equations which     |\n | represent baseline toxicity potential (minimum toxicity) assuming a simple |\n | non-polar narcosis model.  Without empirical data on structurally similar  |\n | chemicals, it is uncertain if this substance will present significantly    |\n | higher toxicity above baseline estimates.                                  |\n ******************************************************************************\n\n                                                                    Predicted\nECOSAR Class                 Organism            Duration  End Pt   mg/L (ppm)\n===========================  ==================  ========  ======   ==========\nAliphatic Amines           : Fish                96-hr     LC50       24.847 *\nAliphatic Amines           : Daphnid             48-hr     LC50        3.390 *\nAliphatic Amines           : Green Algae         96-hr     EC50        2.142 *\nAliphatic Amines           : Fish                          ChV         0.959\nAliphatic Amines           : Daphnid                       ChV         0.317\nAliphatic Amines           : Green Algae                   ChV         0.784\n\nEsters                     : Fish                96-hr     LC50       17.997 *\nEsters                     : Daphnid             48-hr     LC50       38.811 *\nEsters                     : Green Algae         96-hr     EC50       15.536 *\nEsters                     : Fish                          ChV         1.339\nEsters                     : Daphnid                       ChV         6.581 *\nEsters                     : Green Algae                   ChV         5.295 *\nEsters                     : Fish (SW)           96-hr     LC50       27.397 *\nEsters                     : Mysid               96-hr     LC50       17.629 *\nEsters                     : Fish (SW)                     ChV         5.505 *\nEsters                     : Mysid (SW)                    ChV        66.421 *\nEsters                     : Fish                14-day    LC50      524.660 *\nEsters                     : Earthworm           14-day    LC50     4121.940 *\n\nNeutral Organics           : Fish                96-hr     LC50       55.807 *\nNeutral Organics           : Daphnid             48-hr     LC50       35.270 *\nNeutral Organics           : Green Algae         96-hr     EC50       40.910 *\nNeutral Organics           : Fish                          ChV         6.190 *\nNeutral Organics           : Daphnid                       ChV         4.634 *\nNeutral Organics           : Green Algae                   ChV        13.599 *\nNeutral Organics           : Fish (SW)           96-hr     LC50       70.747 *\nNeutral Organics           : Mysid               96-hr     LC50       23.963 *\nNeutral Organics           : Fish (SW)                     ChV        15.593 *\nNeutral Organics           : Mysid (SW)                    ChV         1.469\nNeutral Organics           : Earthworm           14-day    LC50      985.811 *\n\nKetone alcohols            : Fish                96-hr     LC50        5.134 *\nKetone alcohols            : Daphnid             48-hr     LC50        4.311 *\nKetone alcohols            : Green Algae         96-hr     EC50        1.433\nKetone alcohols            : Fish                          ChV         0.718 !\nKetone alcohols            : Daphnid                       ChV         0.659 !\nKetone alcohols            : Green Algae                   ChV         7.360 *\n\n Note:  * = asterisk designates: Chemical may not be soluble enough to\n        measure this predicted effect. If the effect level exceeds the\n        water solubility by 10X, typically no effects at saturation (NES)\n        are reported.\n\n NOTE:  ! = exclamation designates: The toxicity value was estimated through\n            application of acute-to-chronic ratios per methods outlined in\n            the ECOSAR Methodology Document provided in the ECOSAR Help Menu.\n \n------------------------------\nClass Specific LogKow Cut-Offs\n------------------------------\nIf the log Kow of the chemical is greater than the endpoint specific cut-offs\npresented below, then no effects at saturation are expected for those endpoints.\n\nAliphatic Amines:\n----------------\nMaximum LogKow: 5.0 (Fish LC50)\nMaximum LogKow: 5.0 (Daphnid LC50)\nMaximum LogKow: 6.4 (Green Algae EC50)\nMaximum LogKow: 8.0 (Fish, Daphnid ChV)\nMaximum LogKow: 8.0 (Green Algae ChV)\n\nEsters:\n------\nMaximum LogKow: 5.0 (Fish 96-hr LC50; Daphnid LC50, Mysid LC50)\nMaximum LogKow: 6.0 (Earthworm LC50)\nMaximum LogKow: 6.4 (Green Algae EC50)\n\nNeutral Organics:\n----------------\nMaximum LogKow: 5.0 (Fish 96-hr LC50; Daphnid LC50, Mysid LC50)\nMaximum LogKow: 6.0 (Earthworm LC50)\nMaximum LogKow: 6.4 (Green Algae EC50)\nMaximum LogKow: 8.0 (ChV)\n\nKetone alcohols:\n---------------\nMaximum LogKow: 5.0 (LC50)\nMaximum LogKow: 6.4 (EC50)\nMaximum LogKow: 8.0 (ChV)\n\n\n-------+-----+--------------------------------------------+---------+--------\n TYPE  | NUM |        LOGKOW FRAGMENT DESCRIPTION         |  COEFF  |  VALUE \n-------+-----+--------------------------------------------+---------+--------\n Frag  | 14  |  -CH3    [aliphatic carbon]                | 0.5473  |  7.6622\n Frag  |  4  |  -CH2-   [aliphatic carbon]                | 0.4911  |  1.9644\n Frag  | 15  |  -CH     [aliphatic carbon]                | 0.3614  |  5.4210\n Frag  |  4  |  -OH     [hydroxy, aliphatic attach]       |-1.4086  | -5.6344\n Frag  |  6  |  -O-     [oxygen, aliphatic attach]        |-1.2566  | -7.5396\n Frag  |  1  |  -N<     [aliphatic attach]                |-1.8323  | -1.8323\n Frag  |  1  |  -C(=O)- [carbonyl, aliphatic attach]      |-1.5586  | -1.5586\n Frag  |  1  |  -C(=O)O  [ester, aliphatic attach]        |-0.9505  | -0.9505\n Frag  |  3  |  -tert Carbon  [3 or more carbon attach]   | 0.2676  |  0.8028\n Factor|  2  |  C-O-C-O-C  structure  correction          | 0.5036  |  1.0072\n Factor|  1  |  Multi-alcohol correction                  | 0.4064  |  0.4064\n Factor|  1  |  C-O-C(-C-OH)-O-C  correction              | 0.9500  |  0.9500\n Factor|  1  |  N-C-C(-OH)-C(-O-)(-O-)  correction        | 0.9500  |  0.9500\n Factor|  1  |  O-C-C(-OH)-C-O-C(=O)-C (cyclic ester part)| 1.3000  |  1.3000\n Const |     |  Equation Constant                         |         |  0.2290\n-------+-----+--------------------------------------------+---------+--------\n                                                         Log Kow   =   3.1776\n",
+    "alerts": [
+      "Not Related to an existing ECOSAR class definition. Provided estimates use the neutral organics QSAR equations which represent baseline toxicity potential (minimum toxicity) assuming a simple non-polar narcosis model. Without empirical data on structurally similar chemicals, it is uncertain if this substance will present significantly higher toxicity above baseline estimates."
+    ]
+  }
+}

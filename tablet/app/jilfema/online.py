@@ -1,12 +1,13 @@
 """Optional online look-ups (off by default; the user switches them on in ⚙️ Settings → Online services).
 
 What is sent: only a formula, a neutral mass with its tolerance, a compound name, public sequence/literature query or accession IDs, or a list of fragment m/z and
-intensities — never sample names, files, raw data, results or anything that identifies the user. Every request is
+intensities. EPI Web Suite requests send a structure or CAS number and, only if explicitly selected, log Kow/solubility model inputs. Never sample names, files or raw acquisition data. Every request is
 HTTPS to a site on the approved list (jilfema.security), with certificate checks, a time limit and a size limit,
 and is written to ~/.jilfema/online_log.txt. Answers are cached on disk (~/.jilfema/cache/online) so the same
 question is not sent twice.
 
 Services:
+- EPI Web Suite (episuite.dev): opt-in structure/CAS-based fate and ECOSAR organic-class predictions.
 - PubChem PUG REST (NCBI; public, no key): candidates by formula or by monoisotopic-mass range, properties by name.
 - MassBank (MassBank3 API at massbank.eu): records by formula or exact mass.
 - US EPA CompTox (CTX API, needs a free API key): MS-ready candidates by formula or mass.

@@ -1,8 +1,22 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### Local QSAR Toolbox and MS source checks (1.0.14)
+In Ecotoxicology → Fate & toxicity prediction, resolve your compounds and choose **OECD QSAR Toolbox (local)** as the results source. Keep Toolbox WebSuite running on the same laptop, enter `http://127.0.0.1:61410`, enable local requests and click **Connect and check Toolbox versions**. Match compounds, choose verified ChemIDs, load/select calculators, then run them in batch. Endpoint data include metadata, qualifiers and ranges; QSAR results include domain checks and references. Save evidence CSV/JSON or your project. This connector uses the supplied WebAPI v6 contract; the live laptop connection needs your local test. No internet switch is required. In the MS Compound property table, tick Show local QSAR Toolbox property connector to use the same source workflow there. Tablet clients review saved evidence rather than connecting to a laptop's localhost. See docs/toolbox-connector.md.
+
+MS target review now rejects duplicate injection filenames, checks cached traces against source path/size/modification metadata, and hides old areas if the source changed. Only active injections contribute peak rows; an all-Skip list is explained. Metadata checks are not full file-content checksums. Reopened project traces remain reviewable without raw files.
+
+### EPI Suite / ECOSAR source and chart controls (1.0.13)
+In Ecotoxicology → Fate & toxicity prediction, resolve the compounds, select **Prediction results source → EPI Web Suite / ECOSAR**, enable Online look-ups and click **Fetch EPI Suite / ECOSAR predictions**. Default CAS lookup uses EPI-selected inputs; SMILES-only requests or explicit property overrides can differ. Review each chemical class, endpoint, exposure duration, solubility/domain warning and original model alert. Predictions are not measured values and are not automatically averaged into PNEC/GHS/PBT assessments. Save full evidence JSON for offline import and project reuse. EPI ECOSAR CSV imports retain available columns but cannot restore missing source metadata. See docs/episuite-connection.md.
+
+EPI fate summary cards show BCF, BAF, log Koc and log Kow. Detailed evidence includes BIOWIN and distinct Arnot–Gobas/trophic-level variants. Enable Also retrieve physical properties and additional fate models for melting/boiling point, vapour pressure, Henry’s law constant, log Koa and other available fate outputs. Fish biotransformation half-life is not environmental degradation half-life; unavailable HYDROWIN rates are not invented.
+
+OECD QSAR Toolbox 4.9 supports a separate self-hosted WebAPI. Start Toolbox WebSuite or LMC.Toolbox.WebAPI.exe locally before using the 1.0.14 connector. The development workspace has not connected to the laptop instance; see docs/qsar-toolbox-local-connection.md.
+
+The local baseline model is separate from ECOSAR; its previous 1,000 mg/L display cap has been removed. High baseline values do not establish safety. Uploaded Name and SMILES columns now retain compound names for charts. Edit short names for structure-only inputs under Compound names on charts. Chart colours supports palettes, continuous shades and custom pickers; changes follow into chart exports.
+
 ### Referenced properties and target review (1.0.12)
-Choose a preferred online provider; fallback providers fill gaps. In Compound properties or Effect concentration prediction, expand Property evidence to review values, citations, conditions and units, import other referenced parameters or save compounds for offline reuse. Alternative values are retained, not averaged. ECHA, EPI/ECOSAR and QSAR Toolbox are reference/import workflows.
+Choose a preferred online provider; fallback providers fill gaps. In Compound properties or Effect concentration prediction, expand Property evidence to review values, citations, conditions and units, import other referenced parameters or save compounds for offline reuse. Alternative values are retained, not averaged. ECHA and QSAR Toolbox are reference/import workflows; EPI Web Suite now also has direct property/ECOSAR retrieval in ecotoxicology.
 
 Target methods now include Polarity. From adduct keeps acquisition channels separate; Positive/Negative require matching metadata, and Any deliberately allows mixing. Changed extraction settings show a reprocessing report. The batch overview includes failed/unprocessed injections and missing traces without inventing measurements. See docs/property-source-workflow.md for details and validation limits.
 
@@ -570,6 +584,7 @@ Functions:
   compounds) → log Kow, water solubility, log D at the water pH, log Koc (Sabljic 1995), BCF (Meylan 1999), fish /
   Daphnia / algae acute L(E)C50 from narcosis QSARs (EU TGD; polar narcosis for phenols and anilines), biodegradation
   alerts (Boethling rules of thumb), GHS acute class, PBT / vPvB screening and a screening PNEC (lowest / 1000).
+  Select **EPI Web Suite / ECOSAR** as the results source to fetch real class-specific source predictions and EPI property evidence. Keep their original endpoint durations and model warnings. Offline JSON and ECOSAR CSV imports are supported.
   **✏️ Measured values** (log Kow, pKa, solubility, L(E)C50) replace the estimates and everything follows. Charts
   (toxicity bars with GHS lines, PBT plot), column choice, 2D structures, preview, CSV / Excel / Word / PDF / PNG,
   *Use as data table*. Screening only: narcosis gives the minimum toxicity — hormones, pharmaceuticals and

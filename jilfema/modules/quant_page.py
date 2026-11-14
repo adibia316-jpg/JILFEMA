@@ -93,6 +93,10 @@ def _sources_box():
     srcs = S.get("qb_sources")
     if srcs is None:
         return None
+    names=[str(n).casefold() for n in _names(srcs)]
+    if len(names)!=len(set(names)):
+        st.error('Duplicate injection filenames are ambiguous. Use unique filenames or process the folders separately.')
+        return None
     return srcs
 
 
@@ -461,6 +465,8 @@ def _process(srcs, meth, workers):
         bar.progress(f, text=f"Read {int(round(f * n))} of {n} files ({name})")
     x, err = Q.extract_many(srcs, meth, workers=workers, progress=prog)
     bar.empty()
+    from jilfema.ms.quant_review import source_signatures
+    S["qb_source_signatures"]=source_signatures(srcs)
     S["qb_xics"] = x
     S["qb_errors"] = err
     S.pop("qb_restored", None)
@@ -477,7 +483,9 @@ def _peak_table(meth, samples, smooth, min_sn, baseline=Q.BASELINES[0], model=Q.
     key = (id(S.get("qb_xics")), smooth, min_sn, tuple(sorted(ov.items())), meth.to_json(orient="split", date_format="iso"),
            tuple(samples["File"]), baseline, model, pick)
     if S.get("qb_pk_key") != key:
-        S["qb_pk"] = Q.peaks(S["qb_xics"], meth, samples, ov, smooth, min_sn, baseline, model, pick)
+        active=set(samples["File"])
+        traces={name:x for name,x in S["qb_xics"].items() if name in active}
+        S["qb_pk"] = Q.peaks(traces, meth, samples, ov, smooth, min_sn, baseline, model, pick)
         S["qb_pk_key"] = key
     return S["qb_pk"]
 
@@ -550,6 +558,10 @@ def render():
                                         help="Separate processes, one file each. More is faster but uses more memory.")
         go_btn = c[4].button("▶️ Process the batch", type="primary", key="qb_go", disabled=restored)
         use = samples[samples["Type"] != "Skip"]
+        if use.empty:
+            S.pop('qb_last',None)
+            st.info('No active injections. Change at least one sample type from Skip before processing or reviewing results.')
+            return
         if go_btn:
             sel = {k: v for k, v in srcs.items() if k in set(use["File"])} if isinstance(srcs, dict) else \
                 [p for p in srcs if os.path.basename(p) in set(use["File"])]
@@ -564,6 +576,16 @@ def render():
         return
     if S.get("qb_errors"):
         st.warning("Not read: " + "; ".join(f"{k}: {v}" for k, v in S["qb_errors"].items()))
+    if not restored:
+        from jilfema.ms.quant_review import source_signatures,changed_sources
+        chosen={k:v for k,v in srcs.items() if k in set(use['File'])} if isinstance(srcs,dict) else [p for p in srcs if os.path.basename(p) in set(use['File'])]
+        current=source_signatures(chosen)
+        previous=S.get('qb_source_signatures')
+        changes=changed_sources(previous or {},current,S['qb_xics'])
+        if changes:
+            S.pop('qb_last',None)
+            st.warning('The raw data source changed or its cached identity cannot be verified: '+', '.join(changes[:12])+'. Open Batch setup and process again. Previous peak areas are hidden.')
+            return
     planned_use, requested_method = use.copy(), meth.copy()
     used = S.get("qb_meth_used")
     stale = used is not None and _needs_reprocess(used, meth)

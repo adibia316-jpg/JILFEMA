@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.14 · Local Toolbox connector and MS source accounting
+
+- Add a loopback-only OECD Toolbox WebAPI v6 connector using the supplied contract: verified structure matching, selected property calculators, endpoint data and QSAR/domain results.
+- Retain bounds, units, metadata, object references, API versions and offline/project evidence; prohibit automatic structure registration and remote/redirected connections.
+- Detect changed target data sources, reject duplicate injection filenames and remove inactive injections from peak recalculation.
+- Update help, manuals and tablet bundle; include all local 1.0.13 EPI and chart changes.
+
+## 1.0.13 · Local update: direct EPI/ECOSAR evidence and chart controls
+
+- Fetch source EPI Web Suite property and ECOSAR class-specific predictions, keeping inputs, warnings, endpoint durations and provenance.
+- Expose BCF/BAF summary cards, distinct Arnot–Gobas alternatives, BIOWIN and optional extended physical/fate models; add Toolbox 4.9 WebAPI setup guidance.
+- Add offline EPI JSON/ECOSAR CSV imports, full evidence downloads and project persistence; verify returned compound structures.
+- Preserve uploaded compound names when SMILES is provided; add short editable chart labels and palette/shade/custom-colour controls.
+- Remove the artificial 1,000 mg/L cap from the separate local baseline model and clarify its limitations.
+- Verify the live clarithromycin CAS results against the supplied screenshot; update help, manuals and tablet bundle. No GitHub Actions or push required.
+
 ## 1.0.12 · Referenced properties and acquisition-aware target review
 
 - Prefer one online provider for required inputs, fill gaps from another, and optionally collect alternatives.

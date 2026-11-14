@@ -31,6 +31,7 @@ ALLOWED_HOSTS = (
     "zenodo.org",                                                                          # PubChemLite, NORMAN
     "huggingface.co", "hf.co",                                       # AI models (open licences) and their storage
     "pubchem.ncbi.nlm.nih.gov", "eutils.ncbi.nlm.nih.gov",           # PubChem look-ups (formula, mass, name)
+    "episuite.dev",                                                # Optional EPI Web Suite / ECOSAR
     "massbank.eu",                                                   # MassBank record look-ups
     "api-ccte.epa.gov", "comptox.epa.gov",                                              # US EPA CompTox (own API key)
     "raw.githubusercontent.com",                                     # limit lists and updates kept on GitHub

@@ -44,7 +44,7 @@ GUIDE = {
     FUNCTIONS[9]: ("Any reading against standards → amounts, with blank subtraction and optional internal standard; "
                    "the result is added to the data.", ["Standards & samples", "Curve & blank", "Add to data"]),
     FUNCTIONS[10]: ("Screening estimates for a list of compounds: log Kow, solubility, Koc, BCF, fish / Daphnia / algae "
-                    "acute toxicity, biodegradation alerts, GHS class, PBT screening, PNEC (as EPI Suite / ECOSAR).",
+                    "acute toxicity, biodegradation alerts, GHS class, PBT screening, PNEC from local models; optional direct EPI Web Suite / ECOSAR results with references.",
                     ["Compounds", "Measured values", "Predictions & charts", "Download"]),
 }
 COLORS = px.colors.qualitative.Safe

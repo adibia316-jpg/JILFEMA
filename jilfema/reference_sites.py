@@ -2,7 +2,7 @@
 SITES = [
  ('CompTox Chemicals Dashboard','https://comptox.epa.gov/dashboard/','Chemical identities, properties, bioactivity and exposure; CTX property connector requires your EPA API key.','chemical,ms,ecotox,prediction'),
  ('ECHA CHEM','https://chem.echa.europa.eu/','Regulatory substance and endpoint records; browse or import referenced values.','chemical,ms,ecotox,prediction'),
- ('EPA EPI Web Suite (beta)','https://episuite.dev/EpiWebSuite/#/','External model calculations; record the model/version and applicability with imported predictions.','chemical,ms,ecotox,prediction'),
+ ('EPA EPI Web Suite (beta)','https://episuite.dev/','Direct property/ECOSAR retrieval in Fate & toxicity prediction; preserve inputs, references and applicability.','chemical,ms,ecotox,prediction'),
  ('EPA EPI Suite documentation','https://www.epa.gov/tsca-screening-tools/epi-suitetm-estimation-program-interface','Official model guidance and access to the EPA-linked web beta.','chemical,ms,ecotox,prediction'),
  ('EPA ECOSAR','https://www.epa.gov/tsca-screening-tools/ecological-structure-activity-relationships-ecosar-predictive-model','Aquatic-toxicity model documentation, applicability and EPI Web Suite access.','ecotox,prediction'),
  ('OECD QSAR Toolbox','https://www.oecd.org/en/data/tools/oecd-qsar-toolbox.html','Chemical categories, read-across and model documentation; external tool.','chemical,ms,ecotox,prediction'),

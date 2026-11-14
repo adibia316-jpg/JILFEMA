@@ -37,14 +37,14 @@ import pandas as pd
 NARCOSIS = {"Fish 96 h LC50": (-0.85, -1.39), "Daphnia 48 h EC50": (-0.95, -1.32), "Algae 72 h EC50": (-1.00, -1.23)}
 POLAR = {"Fish 96 h LC50": (-0.65, -2.29)}  # Veith & Broderius 1990; Daphnia and algae: baseline
 ENDPOINTS = list(NARCOSIS)
-CAP = 1000.0  # mg/L: higher narcosis predictions mean "not acutely toxic by narcosis"
+CAP = 1000.0  # mg/L warning threshold retained for compatibility; predictions are not clipped.
 
 COLUMNS = ["Compound", "Log Kow", "Log D (pH)", "Water solubility (mg/L)", "Log Koc", "Log BCF", "BCF (L/kg)",
            "Toxicity class (Verhaar)", "Fish 96 h LC50 (mg/L)", "Daphnia 48 h EC50 (mg/L)", "Algae 72 h EC50 (mg/L)",
            "Lowest L(E)C50 (mg/L)", "GHS acute aquatic", "PNEC screening (µg/L)", "Biodegradation (rules)", "P",
            "B", "T", "PBT screening", "Flags"]
 MEASURED = [f"{ep} measured (mg/L)" for ep in ENDPOINTS]
-EXTRA = ["CAS No", "Chemical formula", "Molecular weight (g/mol)", "pKa", "Speciation (pH)", "Neutral fraction",
+EXTRA = ["Chart label", "CAS No", "Chemical formula", "Molecular weight (g/mol)", "pKa", "Speciation (pH)", "Neutral fraction",
          "Water solubility ESOL (mol/L)", "Water solubility Kow-regression (mol/L)", "Koc (L/kg)",
          "Biodegradation features", "Sources", "SMILES", "Source", "Source URL", "Accessed (UTC)", "Reference", "Property sources", "Property evidence"]
 
@@ -142,9 +142,9 @@ def predict(row, use_logd=True):
     lt = max(lx, -1.0)  # the narcosis QSARs are not defined below log Kow ≈ −1
     for ep, (a, b) in eq.items():
         mol = 10 ** (a * lt + b)
-        tox[ep] = min(mol * mw * 1000, CAP)  # mg/L
+        tox[ep] = mol * mw * 1000  # mg/L
     if max(tox.values()) >= CAP:
-        flags.append(f"values ≥ {CAP:g} mg/L: not toxic by narcosis (shown as {CAP:g})")
+        flags.append(f"baseline estimate ≥ {CAP:g} mg/L (uncapped); not evidence of safety or an ECOSAR prediction")
     measured = []
     for ep in ENDPOINTS:  # measured values typed in replace the predictions
         mv = _num(row.get(f"{ep} measured (mg/L)"))
@@ -156,7 +156,7 @@ def predict(row, use_logd=True):
     sol_mg = s_esol * mw * 1000 if np.isfinite(s_esol) else np.nan
     lowest = min(tox.values())
     if np.isfinite(sol_mg) and lowest > sol_mg:
-        flags.append("predicted L(E)C50 above the water solubility: no acute effect expected at saturation")
+        flags.append("predicted L(E)C50 above water solubility: review applicability; this does not establish absence of effects")
     if cls >= 3:
         flags.append("reactive / specific mode of action possible: narcosis gives only the minimum toxicity")
     use = str(row.get("Category/Use", "")).lower()

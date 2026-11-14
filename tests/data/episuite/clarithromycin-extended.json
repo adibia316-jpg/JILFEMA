@@ -1,0 +1,927 @@
+{
+  "parameters": {
+    "cas": "81103-11-9",
+    "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O"
+  },
+  "chemicalProperties": {
+    "name": "Clarithromycin",
+    "systematicName": null,
+    "cas": "81103-11-9",
+    "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+    "molecularWeight": 747.9727172851562,
+    "molecularFormula": null,
+    "molecularFormulaHtml": null,
+    "organic": null,
+    "organicAcid": null,
+    "aminoAcid": null,
+    "nonStandardMetal": null,
+    "flags": null
+  },
+  "meltingPoint": {
+    "parameters": {
+      "meltingPoint": {
+        "value": 220.0,
+        "units": "celsius",
+        "source": "experimental:EpiUnified:MeltingPoints",
+        "valueType": "EVIDENCE"
+      },
+      "vaporPressureTemperatureCelsius": 25.0,
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "estimatedValue": {
+      "value": 349.8399963378906,
+      "units": "celsius",
+      "source": "module:mpbpvp",
+      "valueType": "ESTIMATED"
+    },
+    "experimentalValues": [
+      {
+        "author": null,
+        "year": 0,
+        "order": 1,
+        "value": 220.0,
+        "units": "celsius",
+        "source": "experimental:EpiUnified:MeltingPoints",
+        "valueType": "EVIDENCE",
+        "method": null,
+        "evidenceType": "UNSPECIFIED",
+        "sourceDatabase": "EpiUnified",
+        "sourceTable": "MeltingPoints",
+        "sourceId": 7222,
+        "referenceId": null,
+        "temperatureC": null,
+        "pressureMmHg": null,
+        "notes": null
+      }
+    ],
+    "selectedValue": {
+      "value": 220.0,
+      "units": "celsius",
+      "source": "experimental:EpiUnified:MeltingPoints",
+      "valueType": "EVIDENCE",
+      "method": null,
+      "evidenceType": "UNSPECIFIED"
+    },
+    "output": "MPBPWIN v1.44 Results\nMPBPVP Estimate\nMelting Point (selected, deg C): 349.8399963378906\nMelting Point (adapted Joback, deg C): 349.8399963378906\nMelting Point (Gold/Ogle, deg C): 349.8399963378906\nMelting Point (mean, deg C): 349.8399963378906\nBoiling Point (deg C): 842.4744873046875\nBoiling Point (K uncorrected): 1738.5400390625\nBoiling Point (K corrected): 1115.634521484375\nVapor Pressure selected (mm Hg): 2.3249090146135127E-25\nVapor Pressure selected (Pa): 3.099615196463027E-23\nVapor Pressure subcooled (mm Hg): 2.816601356365207E-23\nVapor Pressure subcooled (Pa): 3.755149260333222E-21\n"
+  },
+  "boilingPoint": {
+    "parameters": {
+      "meltingPoint": {
+        "value": 220.0,
+        "units": "celsius",
+        "source": "experimental:EpiUnified:MeltingPoints",
+        "valueType": "EVIDENCE"
+      },
+      "vaporPressureTemperatureCelsius": 25.0,
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "estimatedValue": {
+      "value": 842.4744873046875,
+      "units": "celsius",
+      "source": "module:mpbpvp",
+      "valueType": "ESTIMATED"
+    },
+    "experimentalValues": [],
+    "selectedValue": {
+      "value": 842.4744873046875,
+      "units": "celsius",
+      "source": "module:mpbpvp",
+      "valueType": "ESTIMATED"
+    },
+    "output": "MPBPWIN v1.44 Results\nMPBPVP Estimate\nMelting Point (selected, deg C): 349.8399963378906\nMelting Point (adapted Joback, deg C): 349.8399963378906\nMelting Point (Gold/Ogle, deg C): 349.8399963378906\nMelting Point (mean, deg C): 349.8399963378906\nBoiling Point (deg C): 842.4744873046875\nBoiling Point (K uncorrected): 1738.5400390625\nBoiling Point (K corrected): 1115.634521484375\nVapor Pressure selected (mm Hg): 2.3249090146135127E-25\nVapor Pressure selected (Pa): 3.099615196463027E-23\nVapor Pressure subcooled (mm Hg): 2.816601356365207E-23\nVapor Pressure subcooled (Pa): 3.755149260333222E-21\n"
+  },
+  "vaporPressure": {
+    "parameters": {
+      "meltingPoint": {
+        "value": 220.0,
+        "units": "celsius",
+        "source": "experimental:EpiUnified:MeltingPoints",
+        "valueType": "EVIDENCE"
+      },
+      "vaporPressureTemperatureCelsius": 25.0,
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "estimatedValue": {
+      "model": [
+        {
+          "type": "Antoine",
+          "mmHg": 0.0,
+          "pa": 0.0
+        },
+        {
+          "type": "Grain",
+          "mmHg": 2.3249090146135127e-25,
+          "pa": 3.099615196463027e-23
+        },
+        {
+          "type": "Mackay",
+          "mmHg": 4.922251983697582e-19,
+          "pa": 6.56244478970529e-17
+        },
+        {
+          "type": "Selected",
+          "mmHg": 2.3249090146135127e-25,
+          "pa": 3.099615196463027e-23
+        },
+        {
+          "type": "SubCooled",
+          "mmHg": 2.816601356365207e-23,
+          "pa": 3.755149260333222e-21
+        }
+      ],
+      "value": 2.3249090146135127e-25,
+      "units": "mmHg",
+      "source": "module:mpbpvp",
+      "valueType": "ESTIMATED"
+    },
+    "experimentalValues": [],
+    "selectedValue": {
+      "value": 2.3249090146135127e-25,
+      "units": "mmHg",
+      "source": "module:mpbpvp",
+      "valueType": "ESTIMATED"
+    },
+    "output": "MPBPWIN v1.44 Results\nMPBPVP Estimate\nMelting Point (selected, deg C): 349.8399963378906\nMelting Point (adapted Joback, deg C): 349.8399963378906\nMelting Point (Gold/Ogle, deg C): 349.8399963378906\nMelting Point (mean, deg C): 349.8399963378906\nBoiling Point (deg C): 842.4744873046875\nBoiling Point (K uncorrected): 1738.5400390625\nBoiling Point (K corrected): 1115.634521484375\nVapor Pressure selected (mm Hg): 2.3249090146135127E-25\nVapor Pressure selected (Pa): 3.099615196463027E-23\nVapor Pressure subcooled (mm Hg): 2.816601356365207E-23\nVapor Pressure subcooled (Pa): 3.755149260333222E-21\n"
+  },
+  "henrysLawConstant": {
+    "parameters": {
+      "vaporPressure": {
+        "value": 2.3249090146135127e-25,
+        "units": "mmHg",
+        "source": "module:mpbpvp",
+        "valueType": "ESTIMATED"
+      },
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "estimatedValue": {
+      "model": [
+        {
+          "name": "Bond",
+          "complete": true,
+          "unavailableReason": null,
+          "nativeValue": 27.149227142333984,
+          "nativeUnits": "LWAPC",
+          "value": 27.149227142333984,
+          "hlcAtmM3PerMol": 1.7347197074632715e-29,
+          "hlcUnitless": 7.092067056888404e-28,
+          "hlcPaM3PerMol": 1.757704764703176e-24,
+          "hasCorrectionFactor": true,
+          "factors": [
+            {
+              "type": "Hydrogen",
+              "description": "Hydrogen to Carbon (aliphatic) Bonds",
+              "comment": "",
+              "fragmentCount": 65,
+              "coefficient": -0.11967699974775314,
+              "totalCoefficient": -7.77900505065918,
+              "trainingCount": 284,
+              "maxFragmentCount": 27,
+              "correction": false
+            },
+            {
+              "type": "Hydrogen",
+              "description": "Hydrogen to Oxygen Bonds",
+              "comment": "",
+              "fragmentCount": 4,
+              "coefficient": 3.2317700386047363,
+              "totalCoefficient": 12.927080154418945,
+              "trainingCount": 42,
+              "maxFragmentCount": 3,
+              "correction": false
+            },
+            {
+              "type": "Fragment",
+              "description": "C-C",
+              "comment": "",
+              "fragmentCount": 28,
+              "coefficient": 0.11630400270223618,
+              "totalCoefficient": 3.25651216506958,
+              "trainingCount": 200,
+              "maxFragmentCount": 9,
+              "correction": false
+            },
+            {
+              "type": "Fragment",
+              "description": "C-CO",
+              "comment": "",
+              "fragmentCount": 3,
+              "coefficient": 1.7057199478149414,
+              "totalCoefficient": 5.117159843444824,
+              "trainingCount": 41,
+              "maxFragmentCount": 2,
+              "correction": false
+            },
+            {
+              "type": "Fragment",
+              "description": "C-N",
+              "comment": "",
+              "fragmentCount": 3,
+              "coefficient": 1.300997018814087,
+              "totalCoefficient": 3.9029910564422607,
+              "trainingCount": 20,
+              "maxFragmentCount": 3,
+              "correction": false
+            },
+            {
+              "type": "Fragment",
+              "description": "C-O",
+              "comment": "",
+              "fragmentCount": 17,
+              "coefficient": 1.0854729413986206,
+              "totalCoefficient": 18.453039169311523,
+              "trainingCount": 83,
+              "maxFragmentCount": 4,
+              "correction": false
+            },
+            {
+              "type": "Fragment",
+              "description": "CO-O",
+              "comment": "",
+              "fragmentCount": 1,
+              "coefficient": 0.07144699990749359,
+              "totalCoefficient": 0.07144699990749359,
+              "trainingCount": 36,
+              "maxFragmentCount": 2,
+              "correction": false
+            },
+            {
+              "type": "Factor",
+              "description": "Adjacent aliphatic ether function(s)",
+              "comment": "",
+              "fragmentCount": 0,
+              "coefficient": -0.699999988079071,
+              "totalCoefficient": -0.699999988079071,
+              "trainingCount": 3,
+              "maxFragmentCount": 1,
+              "correction": true
+            },
+            {
+              "type": "Factor",
+              "description": "Cyclic mono-ether",
+              "comment": "",
+              "fragmentCount": 0,
+              "coefficient": 0.8999999761581421,
+              "totalCoefficient": 0.8999999761581421,
+              "trainingCount": 3,
+              "maxFragmentCount": 1,
+              "correction": true
+            },
+            {
+              "type": "Factor",
+              "description": "3 Additional aliphatic alcohol -OH(s)",
+              "comment": "",
+              "fragmentCount": 3,
+              "coefficient": -3.0,
+              "totalCoefficient": -9.0,
+              "trainingCount": 2,
+              "maxFragmentCount": 1,
+              "correction": true
+            }
+          ],
+          "missingValues": [],
+          "notes": []
+        },
+        {
+          "name": "Group",
+          "complete": false,
+          "unavailableReason": "Group method is incomplete for the supplied structure.",
+          "nativeValue": null,
+          "nativeUnits": "log gamma",
+          "value": null,
+          "hlcAtmM3PerMol": null,
+          "hlcUnitless": null,
+          "hlcPaM3PerMol": null,
+          "hasCorrectionFactor": false,
+          "factors": [
+            {
+              "type": "NONE",
+              "description": "CH (C)(C)(CO)",
+              "comment": "Estimate",
+              "fragmentCount": 3,
+              "coefficient": 0.12999999523162842,
+              "totalCoefficient": 0.38999998569488525,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            },
+            {
+              "type": "NONE",
+              "description": "CH3 (X)",
+              "comment": "",
+              "fragmentCount": 14,
+              "coefficient": -0.6200000047683716,
+              "totalCoefficient": -8.680000305175781,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            },
+            {
+              "type": "NONE",
+              "description": "CH2 (C)(C)",
+              "comment": "",
+              "fragmentCount": 4,
+              "coefficient": -0.15000000596046448,
+              "totalCoefficient": -0.6000000238418579,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            },
+            {
+              "type": "NONE",
+              "description": "CH (C)(C)(C)",
+              "comment": "",
+              "fragmentCount": 1,
+              "coefficient": 0.23999999463558197,
+              "totalCoefficient": 0.23999999463558197,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            },
+            {
+              "type": "NONE",
+              "description": "CH (C)(C)(O)",
+              "comment": "",
+              "fragmentCount": 8,
+              "coefficient": 0.11999999731779099,
+              "totalCoefficient": 0.9599999785423279,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            },
+            {
+              "type": "NONE",
+              "description": "CH (C)(O)(O)",
+              "comment": "",
+              "fragmentCount": 2,
+              "coefficient": -1.350000023841858,
+              "totalCoefficient": -2.700000047683716,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            },
+            {
+              "type": "NONE",
+              "description": "C (C)(C)(C)(O)",
+              "comment": "",
+              "fragmentCount": 3,
+              "coefficient": 0.7799999713897705,
+              "totalCoefficient": 2.3399999141693115,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            },
+            {
+              "type": "NONE",
+              "description": "CO (C)(C)",
+              "comment": "",
+              "fragmentCount": 1,
+              "coefficient": 4.03000020980835,
+              "totalCoefficient": 4.03000020980835,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            },
+            {
+              "type": "NONE",
+              "description": "CO (C)(O)",
+              "comment": "",
+              "fragmentCount": 1,
+              "coefficient": 4.090000152587891,
+              "totalCoefficient": 4.090000152587891,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            },
+            {
+              "type": "NONE",
+              "description": "O-H (C)",
+              "comment": "",
+              "fragmentCount": 4,
+              "coefficient": 4.449999809265137,
+              "totalCoefficient": 17.799999237060547,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            },
+            {
+              "type": "NONE",
+              "description": "O (C)(C)",
+              "comment": "",
+              "fragmentCount": 6,
+              "coefficient": 2.930000066757202,
+              "totalCoefficient": 17.579999923706055,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            },
+            {
+              "type": "NONE",
+              "description": "O (C)(CO)",
+              "comment": "",
+              "fragmentCount": 1,
+              "coefficient": -0.5299999713897705,
+              "totalCoefficient": -0.5299999713897705,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            },
+            {
+              "type": "NONE",
+              "description": "N (C)(C)(C)",
+              "comment": "",
+              "fragmentCount": 1,
+              "coefficient": 4.139999866485596,
+              "totalCoefficient": 4.139999866485596,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            },
+            {
+              "type": "NONE",
+              "description": "MISSING Value for:  CH (C)(N)(C)",
+              "comment": "",
+              "fragmentCount": 0,
+              "coefficient": null,
+              "totalCoefficient": null,
+              "trainingCount": null,
+              "maxFragmentCount": null,
+              "correction": false
+            }
+          ],
+          "missingValues": [
+            "MISSING Value for:  CH (C)(N)(C)"
+          ],
+          "notes": []
+        },
+        {
+          "name": "VP/WSOL",
+          "complete": false,
+          "unavailableReason": "VP/WSOL requires positive vapor pressure, water solubility, and molecular weight.",
+          "nativeValue": null,
+          "nativeUnits": "atm-m3/mol",
+          "value": null,
+          "hlcAtmM3PerMol": null,
+          "hlcUnitless": null,
+          "hlcPaM3PerMol": null,
+          "hasCorrectionFactor": false,
+          "factors": [],
+          "missingValues": [],
+          "notes": []
+        }
+      ],
+      "value": 1.7347197074632715e-29,
+      "units": "atm-m3/mol",
+      "source": "module:henrywin",
+      "valueType": "ESTIMATED"
+    },
+    "experimentalValues": [],
+    "selectedValue": {
+      "value": 1.7347197074632715e-29,
+      "units": "atm-m3/mol",
+      "source": "module:henrywin",
+      "valueType": "ESTIMATED"
+    },
+    "selectedMethod": "Bond",
+    "selectionReason": "Bond selected because the Group method is incomplete.",
+    "output": "HENRYWIN v3.30 Results\nSMILES : CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O\nPreferred calculated method: Bond\nSelection: Bond selected because the Group method is incomplete.\nBond: 1.7347197074632715E-29 atm-m3/mol\nGroup: Group method is incomplete for the supplied structure.\nVP/WSOL: VP/WSOL requires positive vapor pressure, water solubility, and molecular weight.\nMOL FOR: C38 H69 N1 O13 \nMOL WT : 747.97\n------------------------ SRC Java HENRY v3.30 Results -----------------------\n\n----------+---------------------------------------------+---------+---------- \n   CLASS  |     BOND CONTRIBUTION DESCRIPTION           | COMMENT |  VALUE\n----------+---------------------------------------------+---------+---------- \n HYDROGEN |  65  Hydrogen to Carbon (aliphatic) Bonds   |         | -7.7790\n HYDROGEN |   4  Hydrogen to Oxygen Bonds               |         | 12.9271\n FRAGMENT |  28  C-C                                    |         |  3.2565\n FRAGMENT |   3  C-CO                                   |         |  5.1172\n FRAGMENT |   3  C-N                                    |         |  3.9030\n FRAGMENT |  17  C-O                                    |         | 18.4530\n FRAGMENT |   1  CO-O                                   |         |  0.0714\n FACTOR   |   *  Adjacent aliphatic ether function(s)   |         | -0.7000\n FACTOR   |   *  Cyclic mono-ether                      |         |  0.9000\n FACTOR   |   3  Additional aliphatic alcohol -OH(s)    |         | -9.0000\n----------+---------------------------------------------+---------+---------- \n RESULT   |    BOND ESTIMATION METHOD for LWAPC VALUE   |  TOTAL  | 27.149\n----------+---------------------------------------------+---------+---------- \nHENRYs LAW CONSTANT at 25 deg C = 1.73E-29 atm-m3/mole\n                                = 7.09E-28 unitless\n                                = 1.76E-24 Pa-m3/mole\n\n--------+-----------------------------------------------+------------+--------\n        |        GROUP CONTRIBUTION DESCRIPTION         |   COMMENT  |  VALUE \n--------+-----------------------------------------------+------------+--------\n        |           3  CH (C)(C)(CO)                    |  ESTIMATE  |  0.39\n        |          14  CH3 (X)                          |            | -8.68\n        |           4  CH2 (C)(C)                       |            | -0.60\n        |           1  CH (C)(C)(C)                     |            |  0.24\n        |           8  CH (C)(C)(O)                     |            |  0.96\n        |           2  CH (C)(O)(O)                     |            | -2.70\n        |           3  C (C)(C)(C)(O)                   |            |  2.34\n        |           1  CO (C)(C)                        |            |  4.03\n        |           1  CO (C)(O)                        |            |  4.09\n        |           4  O-H (C)                          |            | 17.80\n        |           6  O (C)(C)                         |            | 17.58\n        |           1  O (C)(CO)                        |            | -0.53\n        |           1  N (C)(C)(C)                      |            |  4.14\n MISSING Value for:  CH (C)(N)(C)\n--------+-----------------------------------------------+------------+--------\n RESULT |  GROUP ESTIMATION METHOD for LOG GAMMA VALUE  | INCOMPLETE | 39.06\n--------+-----------------------------------------------+------------+--------\n\nHenry LC Temperature Variation: \n  Slope Source:  Alcohol slope analogy\n     HLC (atm-m3/mole) = exp(-46.1007 - (6000/T)) {T in deg K}\n  Temp (C)   atm-m3/mole   unitless      Pa-m3/mole\n  --------   -----------   --------      ----------\n      0       2.7502882616180337E-30    1.2269577228875642E-28   2.7867295810844727E-25\n      5       4.0817879632341794E-30    1.7882335981783442E-28   4.1358716537470324E-25\n     10       5.9740245163101965E-30    2.571008924966594E-28   6.053180341151306E-25\n     15       8.628655279839904E-30    3.649034008038118E-28   8.742984962297782E-25\n     20       1.230757567863468E-29    5.116067776216029E-28   1.247065105637659E-24\n     25       1.734719278704449E-29    7.090033915319382E-28   1.7577043091472833E-24\n     30       2.4175147289048247E-29    9.717749900515064E-28   2.4495467990628135E-24\n     35       3.332971611917685E-29    1.318025572459678E-27   3.3771334857755945E-24\n     40       4.5482120718131025E-29    1.7698762827825893E-27   4.608475881764626E-24\n     45       6.146195419403952E-29    2.3541236697456083E-27   6.227632508711054E-24\n     50       8.228592484631389E-29    3.102961896709078E-27   8.337621335052755E-24\n"
+  },
+  "atmosphericHalfLife": {
+    "parameters": {
+      "hydroxylRadicalConcentration": {
+        "value": 1.5,
+        "units": "E6 OH/cm3",
+        "source": "default.aopwin.ohConcentrationE6OhPerCm3",
+        "valueType": "DEFAULT"
+      },
+      "ozoneConcentration": {
+        "value": 7.0,
+        "units": "E11 molecules/cm3",
+        "source": "default.aopwin.ozoneConcentrationE11MolPerCm3",
+        "valueType": "DEFAULT"
+      },
+      "daylightHours": {
+        "value": 12.0,
+        "units": "hours",
+        "source": "default.aopwin.daylightHours",
+        "valueType": "DEFAULT"
+      },
+      "twelveHourDay": true,
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "estimatedValue": {
+      "value": 0.32244065403938293,
+      "units": "hours",
+      "source": "module:aopwin",
+      "valueType": "ESTIMATED"
+    },
+    "estimatedHydroxylRadicalReactionRateConstant": {
+      "value": 3.980634765625e-10,
+      "units": "cm3/molecule-sec",
+      "source": "module:aopwin",
+      "valueType": "ESTIMATED"
+    },
+    "estimatedOzoneReactionRateConstant": {
+      "value": 0.0,
+      "units": "cm3/molecule-sec",
+      "source": "module:aopwin",
+      "valueType": "ESTIMATED"
+    },
+    "experimentalHydroxylRadicalReactionRateConstantValues": [],
+    "experimentalOzoneReactionRateConstantValues": [],
+    "experimentalNitrateReactionRateConstantValues": [],
+    "selectedHydroxylRadicalReactionRateConstant": {
+      "value": 3.980634765625e-10,
+      "units": "cm3/molecule-sec",
+      "source": "module:aopwin",
+      "valueType": "ESTIMATED"
+    },
+    "selectedOzoneReactionRateConstantValues": {
+      "value": 0.0,
+      "units": "cm3/molecule-sec",
+      "source": "module:aopwin",
+      "valueType": "ESTIMATED"
+    },
+    "output": "SMILES : CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O\nMOL FOR: C38 H69 N1 O13 \nMOL WT : 747.97\n------------------- SUMMARY (AOP v1.93): HYDROXYL RADICALS (25 deg C) --------\nHydrogen Abstraction       = 331.5035 E-12 cm3/molecule-sec\nReaction with N, S and -OH =  66.5600 E-12 cm3/molecule-sec\nAddition to Triple Bonds   =   0.0000 E-12 cm3/molecule-sec\nAddition to Olefinic Bonds =   0.0000 E-12 cm3/molecule-sec\nAddition to Aromatic Rings =   0.0000 E-12 cm3/molecule-sec\nAddition to Fused Rings    =   0.0000 E-12 cm3/molecule-sec\n\n   OVERALL OH Rate Constant = 398.0635 E-12 cm3/molecule-sec\n   HALF-LIFE =     0.027 Days (12-hr day; 1.500E6 OH/cm3)\n   HALF-LIFE =    19.346 Min\n------------------- SUMMARY (AOP v1.93): OZONE REACTION (25 deg C) -----------\n\n               ******  NO OZONE REACTION ESTIMATION ******\n               (ONLY Olefins and Acetylenes are Estimated)\n\n\nHydrogen Abstraction Calculation:\n Kprim = 0.136 F(-CH2-)=0.136(1.230)= 0.167\n Ksec  = 0.934 F(>CH-)F(-CH3)=0.934(1.230)(1.000)= 1.149\n Ktert = 1.94 F(-OC(=O)R)F(>C-OH)F(-CH2-)\n       = 1.94(1.600)(3.800)(1.230) = 14.508\n Kprim = 0.136 F(>C-OH)=0.136(3.800)= 0.517\n Ktert = 1.94 F(>CHC(=O)-)F(-OH)F(>C-OH)\n       = 1.94(3.900)(3.500)(3.800) = 100.628\n Ktert = 1.94 F(-CH3)F(-C(=O)-)F(>CH-)\n       = 1.94(1.000)(0.750)(1.230) = 1.790\n Kprim = 0.136 F(>CHC(=O)-)=0.136(3.900)= 0.530\n Ktert = 1.94 F(-CH3)F(-CH2-)F(-C(=O)-)\n       = 1.94(1.000)(1.230)(0.750) = 1.790\n Kprim = 0.136 F(>CHC(=O)-)=0.136(3.900)= 0.530\n Ksec  = 0.934 F(>C-O-)F(>CHC(=O)-)=0.934(3.500)(3.900)= 12.749\n Kprim = 0.136 F(>C-O-)=0.136(3.500)= 0.476\n Ktert = 1.94 F(>CH-)F(-O-)F(>C-O-)\n       = 1.94(1.230)(6.100)(3.500) = 50.945\n Ktert = 1.94 F(-CH3)F(>CH-)F(>CH-)\n       = 1.94(1.000)(1.230)(1.230) = 2.935\n Kprim = 0.136 F(>CH-)=0.136(1.230)= 0.167\n Ktert = 1.94 F(>CH-)F(-O-)F(>CH-)\n       = 1.94(1.230)(6.100)(1.230) = 17.904\n Ktert = 1.94 F(-CH3)F(-C(=O)OR)F(>CH-)\n       = 1.94(1.000)(0.310)(1.230) = 0.740\n Kprim = 0.136 F(>CH-)=0.136(1.230)= 0.167\n Ktert = 1.94 F(-O-)F(-CH2-)F(2nd -O-)\n       = 1.94(6.100)(1.230)(0.600) = 8.733\n Ksec  = 0.934 F(>C-O-)F(>CH-)=0.934(3.500)(1.230)= 4.021\n Kprim = 0.136 F(>C-O-)=0.136(3.500)= 0.476\n Ktert = 1.94 F(>CH-)F(-OH)F(>C-O-)\n       = 1.94(1.230)(3.500)(3.500) = 29.231\n Ktert = 1.94 F(-CH3)F(-O-)F(>CH-)\n       = 1.94(1.000)(6.100)(1.230) = 14.556\n Kprim = 0.136 F(>CH-)=0.136(1.230)= 0.167\n Kprim = 0.136 F(-O-)=0.136(6.100)= 0.830\n Ktert = 1.94 F(-O-)F(>CH-)F(2nd -O-)\n       = 1.94(6.100)(1.230)(0.600) = 8.733\n Ktert = 1.94 F(>CH-)F(-OH)F(>CH-)\n       = 1.94(1.230)(3.500)(1.230) = 10.273\n Ktert = 1.94 F(-CH2-)F(-N<)F(>CH-)\n       = 1.94(1.230)(9.300)(1.230) = 27.296\n Ksec  = 0.934 F(>CH-)F(>CH-)=0.934(1.230)(1.230)= 1.413\n Ktert = 1.94 F(-CH3)F(-O-)F(-CH2-)\n       = 1.94(1.000)(6.100)(1.230) = 14.556\n Kprim = 0.136 F(>CH-)=0.136(1.230)= 0.167\n Kprim = 0.136 F(-N<)=0.136(9.300)= 1.265\n Kprim = 0.136 F(-N<)=0.136(9.300)= 1.265\n Kprim = 0.136 F(-O-)=0.136(6.100)= 0.830\n H Abstraction TOTAL = 331.503 E-12 cm3/molecule-sec\n\n\nReaction Rates With Nitrogen, Sulfur and -OH:\n K(-OH) =  0.140 E-12 cm3/molecule-sec\n K(>N-) =  66.000 E-12 cm3/molecule-sec\n K(-OH) =  0.140 E-12 cm3/molecule-sec\n K(-OH) =  0.140 E-12 cm3/molecule-sec\n K(-OH) =  0.140 E-12 cm3/molecule-sec"
+  },
+  "logKoa": {
+    "parameters": {
+      "logKow": {
+        "value": 3.16,
+        "units": "",
+        "source": "experimental:EpiUnified:OctanolWaterPartitions:MCFARLAND,JW ET AL.:1997",
+        "valueType": "EVIDENCE"
+      },
+      "henrysLawConstant": {
+        "value": 1.7347197074632715e-29,
+        "units": "atm-m3/mol",
+        "source": "module:henrywin",
+        "valueType": "ESTIMATED"
+      },
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "estimatedValue": {
+      "model": {
+        "kow": 1445.4400634765625,
+        "kaw": 7.09206753837089e-28,
+        "koa": 2.0381080920122797e+30,
+        "logKoa": 30.309226989746094
+      },
+      "value": 30.309226989746094,
+      "units": "",
+      "source": "module:koawin",
+      "valueType": "ESTIMATED"
+    },
+    "experimentalValues": [],
+    "selectedValue": {
+      "value": 30.309226989746094,
+      "units": "",
+      "source": "module:koawin",
+      "valueType": "ESTIMATED"
+    },
+    "output": "KOAWIN v1.10 Results\nLog Octanol-Air Partition Coefficient (25 deg C)\nLog Koa (octanol/air) estimate: 30.309226989746094\nKoa (octanol/air) estimate: 2.0381080920122797E30\nUsing:\nLog Kow: 3.1600000858306885 (resolved input)\nHenryLC: 1.7347197074632715E-29 atm-m3/mole (resolved input)\nLog Kaw: -27.149227142333984 (air/water part.coef.)\n"
+  },
+  "waterVolatilization": {
+    "parameters": {
+      "molecularWeight": {
+        "value": 747.9727172851562,
+        "units": "g/mol",
+        "source": "module:aopwin",
+        "valueType": "ESTIMATED"
+      },
+      "henrysLawConstant": {
+        "value": 1.7347197074632715e-29,
+        "units": "atm-m3/mol",
+        "source": "module:henrywin",
+        "valueType": "ESTIMATED"
+      },
+      "vaporPressure": {
+        "value": 2.3249090146135127e-25,
+        "units": "mmHg",
+        "source": "module:mpbpvp",
+        "valueType": "ESTIMATED"
+      },
+      "riverWindVelocityMetersPerSecond": {
+        "value": 5.0,
+        "units": "m/s",
+        "source": "default.wvolnt.riverWindMPerSec",
+        "valueType": "DEFAULT"
+      },
+      "riverCurrentVelocityMetersPerSecond": {
+        "value": 1.0,
+        "units": "m/s",
+        "source": "default.wvolnt.riverCurrentMPerSec",
+        "valueType": "DEFAULT"
+      },
+      "riverWaterDepthMeters": {
+        "value": 1.0,
+        "units": "m",
+        "source": "default.wvolnt.riverDepthMeters",
+        "valueType": "DEFAULT"
+      },
+      "lakeWindVelocityMetersPerSecond": {
+        "value": 0.5,
+        "units": "m/s",
+        "source": "default.wvolnt.lakeWindMPerSec",
+        "valueType": "DEFAULT"
+      },
+      "lakeCurrentVelocityMetersPerSecond": {
+        "value": 0.05,
+        "units": "m/s",
+        "source": "default.wvolnt.lakeCurrentMPerSec",
+        "valueType": "DEFAULT"
+      },
+      "lakeWaterDepthMeters": {
+        "value": 1.0,
+        "units": "m",
+        "source": "default.wvolnt.lakeDepthMeters",
+        "valueType": "DEFAULT"
+      },
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "riverHalfLifeHours": 9.230545124643574e+25,
+    "lakeHalfLifeHours": 1.0069685590520264e+27,
+    "output": "Volatilization From Water\nChemical Name: CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O\nMolecular Weight    : 747.9727172851562 g/mole\nVapor Pressure      : 2.3249090146135127E-25 mm Hg\nHenry's Law Constant: 1.7347197074632715E-29 atm-m3/mole (entered or resolved input)\n\nModel River half-life: 9.230545124643574E25 hours (3.846060468601489E24 days)\nModel Lake half-life : 1.0069685590520264E27 hours (4.195702329383443E25 days)\n"
+  },
+  "fishBiotransformationRate": {
+    "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+    "cas": "81103-11-9",
+    "molecularWeight": 747.9727172851562,
+    "hasLogKow": true,
+    "logKow": 3.16,
+    "parameters": {
+      "molecularWeight": {
+        "value": 747.9727172851562,
+        "units": "g/mol",
+        "source": "module:kmmodel",
+        "valueType": "ESTIMATED"
+      },
+      "logKow": {
+        "value": 3.16,
+        "units": "",
+        "source": "experimental:EpiUnified:OctanolWaterPartitions:MCFARLAND,JW ET AL.:1997",
+        "valueType": "EVIDENCE"
+      },
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "fragmentContribution": 1.0835304148495197,
+    "molecularWeightContribution": -1.9180503740612793,
+    "logKowContribution": 0.9712011624,
+    "logHalfLifeDays": -1.4003872968117594,
+    "halfLifeDays": 0.03977523032581112,
+    "uncappedRateConstant10g": 17.426603815544595,
+    "rateConstant10g": 17.426603815544595,
+    "rateConstant100g": 9.799699483200541,
+    "rateConstant1kg": 5.510775993850172,
+    "rateConstant10kg": 3.0989370752088687,
+    "rateCapMaximum": 50.0,
+    "rateCapApplied": false,
+    "ionic": false,
+    "inorganic": false,
+    "metalRemoved": false,
+    "zwitterion": false,
+    "sodiumCount": 0,
+    "potassiumCount": 0,
+    "lithiumCount": 0,
+    "generalFragmentCount": 10,
+    "hydrocarbonFragmentCount": 0,
+    "reportMolecularWeight": "MOL FOR: C38 H69 N1 O13 \nMOL WT : 747.97",
+    "output": "KmModel Whole Body Primary Biotransformation Estimate\nSMILES: CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O\nMolecular weight: 747.973\nGeneral fragments: 10\nHydrocarbon fragments: 0\nLogKow: 3.16000\nLog bio half-life (days): -1.40039\nBio half-life (days): 0.0397752\nkM rate constant /day (10 gram fish): 17.4266\n",
+    "fragments": [
+      {
+        "family": "general",
+        "index": 2,
+        "description": "Aliphatic alcohol  [-OH]",
+        "count": 3,
+        "coefficient": -0.06155700981616974,
+        "totalCoefficient": -0.18467102944850922,
+        "trainingCount": 43,
+        "trainingMaxCount": 3
+      },
+      {
+        "family": "general",
+        "index": 7,
+        "description": "Ester   [-C(=O)-O-C]",
+        "count": 1,
+        "coefficient": -0.7605285048484802,
+        "totalCoefficient": -0.7605285048484802,
+        "trainingCount": 15,
+        "trainingMaxCount": 2
+      },
+      {
+        "family": "general",
+        "index": 16,
+        "description": "Carbon with 4 single bonds & no hydrogens",
+        "count": 3,
+        "coefficient": -0.2984282672405243,
+        "totalCoefficient": -0.8952848017215729,
+        "trainingCount": 47,
+        "trainingMaxCount": 10
+      },
+      {
+        "family": "general",
+        "index": 26,
+        "description": "Aliphatic ether  [C-O-C]",
+        "count": 2,
+        "coefficient": -0.023240189999341965,
+        "totalCoefficient": -0.04648037999868393,
+        "trainingCount": 14,
+        "trainingMaxCount": 2
+      },
+      {
+        "family": "general",
+        "index": 27,
+        "description": "Ketone   [-C-C(=O)-C-]",
+        "count": 1,
+        "coefficient": -0.180063396692276,
+        "totalCoefficient": -0.180063396692276,
+        "trainingCount": 10,
+        "trainingMaxCount": 2
+      },
+      {
+        "family": "general",
+        "index": 28,
+        "description": "Tertiary amine",
+        "count": 1,
+        "coefficient": -0.7829247713088989,
+        "totalCoefficient": -0.7829247713088989,
+        "trainingCount": 5,
+        "trainingMaxCount": 2
+      },
+      {
+        "family": "general",
+        "index": 45,
+        "description": "Methyl  [-CH3]",
+        "count": 14,
+        "coefficient": 0.2451052963733673,
+        "totalCoefficient": 3.4314741492271423,
+        "trainingCount": 170,
+        "trainingMaxCount": 12
+      },
+      {
+        "family": "general",
+        "index": 46,
+        "description": "-CH2-  [linear]",
+        "count": 1,
+        "coefficient": 0.02418706938624382,
+        "totalCoefficient": 0.02418706938624382,
+        "trainingCount": 109,
+        "trainingMaxCount": 28
+      },
+      {
+        "family": "general",
+        "index": 48,
+        "description": "-CH2-  [cyclic]",
+        "count": 3,
+        "coefficient": 0.09625069051980972,
+        "totalCoefficient": 0.28875207155942917,
+        "trainingCount": 36,
+        "trainingMaxCount": 12
+      },
+      {
+        "family": "general",
+        "index": 49,
+        "description": "-CH -  [cyclic]",
+        "count": 15,
+        "coefficient": 0.012604660354554653,
+        "totalCoefficient": 0.1890699053183198,
+        "trainingCount": 30,
+        "trainingMaxCount": 17
+      }
+    ],
+    "rateConstants": [
+      {
+        "fishSize": "10 gram fish",
+        "rateConstant": 17.426603815544595,
+        "units": "/day"
+      },
+      {
+        "fishSize": "100 gram fish",
+        "rateConstant": 9.799699483200541,
+        "units": "/day"
+      },
+      {
+        "fishSize": "1 kg fish",
+        "rateConstant": 5.510775993850172,
+        "units": "/day"
+      },
+      {
+        "fishSize": "10 kg fish",
+        "rateConstant": 3.0989370752088687,
+        "units": "/day"
+      }
+    ],
+    "calculationTerms": [
+      {
+        "type": "fragment_sum",
+        "description": "Sum of counted KmModel fragments",
+        "value": 1.0835304148495197
+      },
+      {
+        "type": "molecular_weight",
+        "description": "Molecular weight parameter",
+        "value": -1.9180503740612793
+      },
+      {
+        "type": "log_kow",
+        "description": "LogKow parameter",
+        "value": 0.9712011624
+      },
+      {
+        "type": "constant",
+        "description": "Equation constant",
+        "value": -1.5370685
+      },
+      {
+        "type": "result",
+        "description": "Log bio half-life days",
+        "value": -1.4003872968117594
+      }
+    ],
+    "notes": [],
+    "alerts": []
+  },
+  "hydrolysis": {
+    "parameters": {
+      "smiles": "CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "cas": "81103-11-9"
+    },
+    "disposition": "detected-only",
+    "pathways": [
+      {
+        "family": "general",
+        "chemicalClass": "Cyclic Ester",
+        "status": "detected-only",
+        "sites": [],
+        "rates": [],
+        "halfLives": [],
+        "evidenceText": "Hydrolyzable Function detected:  Cyclic Ester\n\n  -C-C(=O)-O-C...\n   |____________|\n\n     QSARs are not currently available to estimate hydrolysis rates for\n     cyclic carboxlic acid esters.  Rates may be similar to non-cyclic\n     esters; however, steric hindrance and ring strain effects may be\n     important.\n         Butyrolactone (a 5-member ring) hydrolyzes very slowly in neutral\n     water with the hydrolysis rate increasing in alkaline conditions (Kirk-\n     Othmer, 4th ed, 1:212, 1991).  In contrast, Propiolactone (a 4-member\n     ring) has a reported neutral rate constant of 0.0000568/sec at 25 deg\n     (Gold & Butler, 1962) which corresponds to a half-life of 3.39 days.",
+        "messages": []
+      }
+    ],
+    "messages": [],
+    "rates": {
+      "baseCatalyzed": {
+        "status": "not-estimated",
+        "value": null,
+        "unit": "L mol-1 s-1",
+        "basis": "general",
+        "isomer": null
+      },
+      "acidCatalyzedPrimary": {
+        "status": "not-estimated",
+        "value": null,
+        "unit": "L mol-1 s-1",
+        "basis": "general",
+        "isomer": null
+      },
+      "acidCatalyzedTrans": {
+        "status": "not-estimated",
+        "value": null,
+        "unit": "L mol-1 s-1",
+        "basis": "general",
+        "isomer": "trans"
+      },
+      "neutral": {
+        "status": "not-estimated",
+        "value": null,
+        "unit": "s-1",
+        "basis": "general",
+        "isomer": null
+      }
+    },
+    "halfLives": [],
+    "phosphorusEster": {
+      "mode": null
+    },
+    "flags": {
+      "zwitterion": false,
+      "hasHydrolyzableFunctions": true,
+      "hasPhosphorusEster": false,
+      "hasAlerts": false
+    },
+    "alerts": [],
+    "fragments": [
+      {
+        "index": 0,
+        "chemicalClass": "Cyclic Ester",
+        "functionalGroup": ""
+      }
+    ],
+    "notes": [],
+    "reportParts": {
+      "smiles": "SMILES : CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O",
+      "molecularWeight": "MOL FOR: C38 H69 N1 O13 \nMOL WT : 747.97",
+      "summary": "Aqueous Base/Acid-Catalyzed Hydrolysis (25 deg C) [HYDROWIN v2.00]:\n    Rate constants can NOT be estimated for this structure!",
+      "details": "--------------------------- HYDROWIN v2.00 Results ---------------------------\n Hydrolyzable Function detected:  Cyclic Ester      \n\n  -C-C(=O)-O-C...\n   |____________|\n\n     QSARs are not currently available to estimate hydrolysis rates for\n     cyclic carboxlic acid esters.  Rates may be similar to non-cyclic\n     esters; however, steric hindrance and ring strain effects may be\n     important.\n         Butyrolactone (a 5-member ring) hydrolyzes very slowly in neutral\n     water with the hydrolysis rate increasing in alkaline conditions (Kirk-\n     Othmer, 4th ed, 1:212, 1991).  In contrast, Propiolactone (a 4-member\n     ring) has a reported neutral rate constant of 0.0000568/sec at 25 deg\n     (Gold & Butler, 1962) which corresponds to a half-life of 3.39 days."
+    },
+    "output": "SMILES : CCC1C(C)(C(C(C)C(=O)C(C)CC(C)(C(C(C)C(C(C)C(=O)O1)OC2CC(C)(C(C(C)O2)O)OC)OC3C(C(CC(C)O3)N(C)C)O)OC)O)O\nMOL FOR: C38 H69 N1 O13 \nMOL WT : 747.97\n--------------------------- HYDROWIN v2.00 Results ---------------------------\n Hydrolyzable Function detected:  Cyclic Ester      \n\n  -C-C(=O)-O-C...\n   |____________|\n\n     QSARs are not currently available to estimate hydrolysis rates for\n     cyclic carboxlic acid esters.  Rates may be similar to non-cyclic\n     esters; however, steric hindrance and ring strain effects may be\n     important.\n         Butyrolactone (a 5-member ring) hydrolyzes very slowly in neutral\n     water with the hydrolysis rate increasing in alkaline conditions (Kirk-\n     Othmer, 4th ed, 1:212, 1991).  In contrast, Propiolactone (a 4-member\n     ring) has a reported neutral rate constant of 0.0000568/sec at 25 deg\n     (Gold & Butler, 1962) which corresponds to a half-life of 3.39 days.\n\n\n"
+  }
+}

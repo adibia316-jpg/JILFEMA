@@ -45,7 +45,7 @@ def test_measured_values_and_classes():
     assert abs(out["PNEC screening (µg/L)"] - 0.0006) < 1e-9  # lowest / 1000, in µg/L
     assert E.ghs_acute(0.5) == "Acute 1" and E.ghs_acute(50) == "Acute 3"
     azi = E.predict(P.properties("Azithromycin", P.resolve(["azithromycin"])["SMILES"][0], 7.0, libraries=[]))
-    assert azi["Fish 96 h LC50 (mg/L)"] == E.CAP and "not toxic by narcosis" in azi["Flags"]
+    assert azi["Fish 96 h LC50 (mg/L)"] >= E.CAP and "uncapped" in azi["Flags"]
     ee2 = P.table(["EE2"], 7.0, [])[0].iloc[0]
     assert "specific toxicity" in E.predict(ee2)["Flags"]
     v, feats = E.biodegradation("ClC(Cl)(Cl)C(c1ccc(Cl)cc1)c1ccc(Cl)cc1")  # DDT

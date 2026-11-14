@@ -24,10 +24,9 @@ def _predict(base, ph, use_logd):
 def page(df=None):
     from jilfema.modules import props_page as PP
     from jilfema.ms import insilico
-    st.caption("Screening estimates of environmental fate and acute aquatic toxicity from the structure, in the "
-               "spirit of the US EPA EPI Suite and ECOSAR, with published open equations (method and reference under "
-               "*How the estimates are made*). Type measured values where you have them: everything is recalculated. "
-               "Use the results to prioritise compounds, not as measured data.")
+    st.caption("Choose local screening estimates, direct EPI Web Suite / ECOSAR results, or your local OECD QSAR Toolbox. "
+               "Local equations and ECOSAR class-specific outputs are separate prediction sources. "
+               "Preserve model inputs, endpoint durations, references and applicability warnings; predictions are not measured data.")
     if not insilico.available():
         from jilfema.platform import RDKIT_MISSING
         st.warning(RDKIT_MISSING + " The predictions need it to read the structures.")
@@ -60,6 +59,8 @@ def page(df=None):
                 S["ep_ver"] = S.get("ep_ver", 0) + 1
                 st.rerun()
         return
+    for column in E.MEASURED:
+        if column not in base:base[column]=np.nan
     if S.get("ep_missing"):
         st.warning("Not found: " + ", ".join(S["ep_missing"]) + " — give the SMILES instead.")
         found = PP.find_missing_online(S["ep_missing"], "ep_web")
@@ -107,6 +108,33 @@ def page(df=None):
     if S.pop('ep_sources_needs_rerun',False):
         S['ep_ver']=S.get('ep_ver',0)+1
         st.rerun()
+    labels={}
+    with st.expander("Compound names on charts"):
+        rows=[]
+        saved=S.get('ep_chart_labels',{})
+        for i,(_,row) in enumerate(base.iterrows()):
+            name=str(row['Compound'])
+            label=saved.get(name) or (f'Compound {i+1}' if P._as_smiles(name) else name)
+            rows.append({'Compound':name,'Chart label':label})
+        label_table=st.data_editor(pd.DataFrame(rows),disabled=['Compound'],hide_index=True,key='ep_chart_label_editor')
+        labels={str(r['Compound']):str(r['Chart label']).strip() for _,r in label_table.iterrows()}
+        if any(not label or label.lower()=='none' for label in labels.values()) or len(set(labels.values()))!=len(labels):
+            st.error('Give every compound a unique, non-empty chart name.')
+            return
+        S['ep_chart_labels']=labels
+        st.caption('Names label the charts; the original compound identifiers and SMILES remain in the source tables.')
+    base=base.copy();base['Chart label']=base['Compound'].map(labels)
+    source=st.radio("Prediction results source",["Local baseline model", "EPI Web Suite / ECOSAR", "OECD QSAR Toolbox (local)"],
+                    horizontal=True,key="ep_results_source")
+    if source=="OECD QSAR Toolbox (local)":
+        from jilfema.modules.toolbox_page import render as toolbox_render
+        toolbox_render(base)
+        return
+    if source=="EPI Web Suite / ECOSAR":
+        from jilfema.modules.episuite_page import render as epi_render
+        epi_render(base,labels)
+        return
+    st.info("Local baseline estimates below are not EPI Suite or ECOSAR outputs. Select EPI Web Suite / ECOSAR above for direct source results.")
     res = _predict(base, ph, use_logd)
     S["ep_result"] = res
 
@@ -125,22 +153,26 @@ def page(df=None):
     st.dataframe(view, hide_index=True)
 
     # charts (collected in the chart gallery too)
-    tox = res[["Compound"] + [f"{ep} (mg/L)" for ep in E.ENDPOINTS]].melt("Compound", var_name="Endpoint",
+    tox = res[["Compound", "Chart label"] + [f"{ep} (mg/L)" for ep in E.ENDPOINTS]].melt(["Compound","Chart label"], var_name="Endpoint",
                                                                            value_name="mg/L")
     fig = go.Figure()
-    for ep, colr in zip(E.ENDPOINTS, ["#1f6f8b", "#edae49", "#2a9d8f"]):
+    from jilfema.modules.episuite_page import colours
+    cmap=colours(E.ENDPOINTS,'ep_local')
+    for ep in E.ENDPOINTS:
+        colr=cmap[ep]
         d = tox[tox["Endpoint"] == f"{ep} (mg/L)"]
-        fig.add_bar(x=d["Compound"], y=d["mg/L"], name=ep, marker_color=colr)
+        fig.add_bar(x=d["Chart label"], y=d["mg/L"], name=ep, marker_color=colr)
     for v, lab in ((1, "GHS Acute 1"), (10, "Acute 2"), (100, "Acute 3")):
         fig.add_hline(y=v, line_dash="dot", line_color="#d1495b", annotation_text=lab, annotation_position="right")
     fig.update_yaxes(type="log", title="Predicted acute L(E)C50 (mg/L)")
+    fig.update_xaxes(title="Compound")
     fig.update_layout(title="Predicted acute aquatic toxicity (narcosis QSARs; measured where given)",
                       barmode="group", height=460, legend_title="")
     show_fig(fig, key="ep_tox_fig")
+    compound_colours=colours(res["Chart label"].tolist(),'ep_compound')
     fig2 = go.Figure(go.Scatter(x=res["Log Kow"], y=res["Lowest L(E)C50 (mg/L)"], mode="markers+text",
-                                text=res["Compound"], textposition="top center", marker=dict(size=11,
-                                color=["#d1495b" if p.startswith(("PBT", "vPvB")) else "#1f6f8b"
-                                       for p in res["PBT screening"]])))
+                                text=res["Chart label"], textposition="top center", marker=dict(size=11,
+                                color=[compound_colours[n] for n in res["Chart label"]])))
     fig2.add_vline(x=4.5, line_dash="dot", annotation_text="B (log Kow 4.5)")
     fig2.add_hline(y=0.1, line_dash="dot", annotation_text="T screening (0.1 mg/L)")
     fig2.update_yaxes(type="log", title="Lowest L(E)C50 (mg/L)")
@@ -178,6 +210,6 @@ def page(df=None):
         st.success("Loaded as the current data table.")
     with st.expander("How the estimates are made (methods and references)"):
         st.markdown(E.__doc__.split("Methods", 1)[1].replace("\n- ", "\n\n- "))
-        st.caption("Screening estimates (as EPI Suite / ECOSAR results): report them as predicted, with the method, "
+        st.caption("Local screening estimates (not EPI Suite / ECOSAR outputs): report them as predicted, with the method, "
                    "and prefer measured data. The narcosis QSARs give the minimum (baseline) toxicity; hormones, "
                    "pharmaceuticals and pesticides with specific modes of action are often far more toxic.")

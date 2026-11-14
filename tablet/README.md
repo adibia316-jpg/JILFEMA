@@ -99,3 +99,7 @@ tablet is online.
   Pyodide CDN (`cdn.jsdelivr.net`). Test on the tablet before relying on it.
 
 Version 1.0.12 adds the shared source-evidence review/import and target polarity/completeness updates. Public online requests remain subject to provider/browser support; authenticated CompTox automation requires desktop transport. Reference portals remain available. Physical iPad execution has not been verified.
+
+Version 1.0.13 adds EPI evidence review/import, optional direct EPI Web Suite requests, preserved name/SMILES upload labels and chart colour controls. Browser requests depend on provider CORS support; physical iPad execution was not verified. Import saved EPI JSON for offline review.
+
+Version 1.0.14 adds saved Toolbox evidence review. Live Toolbox access requires desktop Python on the Toolbox computer; browser-only clients cannot use a laptop service through their own loopback address. MS source/inactive-injection checks are included.

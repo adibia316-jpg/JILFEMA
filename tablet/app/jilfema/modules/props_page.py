@@ -50,8 +50,8 @@ def _input():
         names = df[ncol].dropna().astype(str).tolist()
         extra = df.set_index(df[ncol].astype(str))
         if smi != "(none)":
-            names = [s if isinstance(s, str) and s.strip() else n for n, s in zip(df[ncol].astype(str), df[smi])]
-            extra = df.set_index(pd.Series(names))
+            names=uploaded_compounds(df,ncol,smi)
+            extra=df.set_index(df[ncol].astype(str))
     elif how in ("Saved compound list", "All offline compounds"):
         from jilfema.ms import compounds as mc
         lists = mc.builtin_lists() + mc.installed()
@@ -110,6 +110,19 @@ def find_missing_online(missing, key):
     return pd.DataFrame(rows)
 
 
+def uploaded_compounds(frame,name_column,smiles_column):
+    """Uploaded names remain labels; supplied SMILES determine the calculated structure."""
+    rows=[]
+    for _,entry in frame.iterrows():
+        name=str(entry.get(name_column,"")).strip()
+        if not name or name.lower()=="nan":continue
+        smiles=entry.get(smiles_column,"")
+        if isinstance(smiles,str) and smiles.strip():
+            rows.append({"Query":name,"Name":name,"SMILES":smiles.strip(),"Formula":None,"Matched as":"uploaded SMILES"})
+        else:rows.extend(P.resolve([name]).to_dict('records'))
+    return pd.DataFrame(rows,columns=["Query","Name","SMILES","Formula","Matched as"])
+
+
 def _apply_upload_columns(t, extra, names):
     """Category / CAS columns of an uploaded list replace the built-in values."""
     if extra is None or t.empty:
@@ -118,7 +131,13 @@ def _apply_upload_columns(t, extra, names):
     cat = next((low[k] for k in low if "categor" in k or k in ("use", "class", "group")), None)
     cas = next((low[k] for k in low if "cas" in k), None)
     by_name = dict(zip(t["Compound"], range(len(t))))
-    for q, (_, r) in zip(names, extra.iterrows()):
+    queries=names["Query"].tolist() if isinstance(names,pd.DataFrame) else names
+    aliases=dict(zip(names["Query"],names["Name"])) if isinstance(names,pd.DataFrame) else {}
+    for query in queries:
+        if query not in extra.index:continue
+        r=extra.loc[query]
+        if isinstance(r,pd.DataFrame):r=r.iloc[0]
+        q=aliases.get(query,query)
         k = by_name.get(q) if q in by_name else None
         if k is None:
             continue
@@ -224,6 +243,11 @@ def render():
     if S.pop('pp_sources_needs_rerun',False):
         S['pp_ver']=S.get('pp_ver',0)+1
         st.rerun()
+
+    if st.checkbox('Show local QSAR Toolbox property connector',False,key='pp_toolbox_visible',
+                   help='Retrieve source-labelled Toolbox calculators and endpoint/model evidence on this computer. Results do not overwrite measured inputs automatically.'):
+        from jilfema.modules.toolbox_page import render as toolbox_render
+        toolbox_render(t)
 
     # ---- columns: choose, order, structures
     allc = [X.STRUCT] + P.COLUMNS + [c for c in P.EXTRA if c not in P.COLUMNS]
