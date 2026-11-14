@@ -71,7 +71,7 @@ def test_page_in_the_app():
     at.number_input(key="ep_ph").set_value(8.0).run()
     assert not at.exception, at.exception
     gal = at.session_state["_gallery"]
-    assert any("acute aquatic toxicity" in v["title"] for v in gal.values())
+    assert any("effect concentrations" in v["title"] for v in gal.values())
     at.button(key="ep_to_df").click().run()
     assert at.session_state["data_name"] == "Fate and toxicity predictions"
 

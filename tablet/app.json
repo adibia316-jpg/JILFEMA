@@ -1,5 +1,5 @@
 {
- "version": "eedeee2e0eb1",
+ "version": "bc701231fa16",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -19,6 +19,7 @@
   "jilfema/doe_model.py",
   "jilfema/ecopredict.py",
   "jilfema/ecotox.py",
+  "jilfema/ecotox_endpoints.py",
   "jilfema/episuite.py",
   "jilfema/explain.py",
   "jilfema/gallery.py",
@@ -68,6 +69,7 @@
   "jilfema/modules/doe_extra.py",
   "jilfema/modules/ecopredict_page.py",
   "jilfema/modules/ecotox.py",
+  "jilfema/modules/ecotox_endpoints_page.py",
   "jilfema/modules/episuite_page.py",
   "jilfema/modules/gallery_page.py",
   "jilfema/modules/genomics.py",

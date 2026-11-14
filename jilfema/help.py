@@ -1,6 +1,11 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### Cyanobacteria, AR/ER and EC10/EC50 views (1.0.15)
+After resolving the compounds in Fate & toxicity prediction, use EC10 / EC50 endpoint table and plots. Filter 10% or 50% effect levels, exact measure (EC/LC/IC/AC/ErC/EyC), all or selected compounds, biological groups and sources. Plot only Cyanobacteria, Fish or Daphnia if desired; receptor nM results use a separate chart from aquatic mg/L results. Untick Show the fate/PBT summary to keep an endpoint-only view.
+
+Add/reference/import cyanobacteria, AR (androgen receptor) and ER (estrogen receptor) data in the additional-evidence panel. Retain cyanobacteria species/strain and exposure time; retain AR/ER subtype and agonist/antagonist/binding mode. AR/ER is unrelated to the growth-rate prefix ErC. pEC50 conversion, qualifiers and original units are preserved. Confirm source context when transferring a retrieved Toolbox endpoint. Save additional JSON or a project for offline reuse. No green-algae-to-cyanobacteria substitution, EC10-from-EC50 guessing, or automatic inclusion of receptor activity in aquatic PNEC/GHS screening occurs. See docs/effect-endpoint-filters.md.
+
 ### Local QSAR Toolbox and MS source checks (1.0.14)
 In Ecotoxicology → Fate & toxicity prediction, resolve your compounds and choose **OECD QSAR Toolbox (local)** as the results source. Keep Toolbox WebSuite running on the same laptop, enter `http://127.0.0.1:61410`, enable local requests and click **Connect and check Toolbox versions**. Match compounds, choose verified ChemIDs, load/select calculators, then run them in batch. Endpoint data include metadata, qualifiers and ranges; QSAR results include domain checks and references. Save evidence CSV/JSON or your project. This connector uses the supplied WebAPI v6 contract; the live laptop connection needs your local test. No internet switch is required. In the MS Compound property table, tick Show local QSAR Toolbox property connector to use the same source workflow there. Tablet clients review saved evidence rather than connecting to a laptop's localhost. See docs/toolbox-connector.md.
 

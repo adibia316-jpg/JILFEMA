@@ -124,6 +124,9 @@ def page(df=None):
         S['ep_chart_labels']=labels
         st.caption('Names label the charts; the original compound identifiers and SMILES remain in the source tables.')
     base=base.copy();base['Chart label']=base['Compound'].map(labels)
+    local_results = _predict(base, ph, use_logd)
+    from jilfema.modules.ecotox_endpoints_page import render as endpoint_view
+    endpoint_view(base,local_results,labels)
     source=st.radio("Prediction results source",["Local baseline model", "EPI Web Suite / ECOSAR", "OECD QSAR Toolbox (local)"],
                     horizontal=True,key="ep_results_source")
     if source=="OECD QSAR Toolbox (local)":
@@ -135,8 +138,10 @@ def page(df=None):
         epi_render(base,labels)
         return
     st.info("Local baseline estimates below are not EPI Suite or ECOSAR outputs. Select EPI Web Suite / ECOSAR above for direct source results.")
-    res = _predict(base, ph, use_logd)
+    res = local_results
     S["ep_result"] = res
+    if not st.checkbox('Show the fate/PBT summary and its exports',True,key='ep_show_fate'):
+        return
 
     allc = [X.STRUCT] + E.COLUMNS + [c for c in E.EXTRA + E.MEASURED if c not in E.COLUMNS]
     c = st.columns([5, 1, 1])
@@ -152,23 +157,8 @@ def page(df=None):
     view = res[shown].rename(columns=ren)
     st.dataframe(view, hide_index=True)
 
-    # charts (collected in the chart gallery too)
-    tox = res[["Compound", "Chart label"] + [f"{ep} (mg/L)" for ep in E.ENDPOINTS]].melt(["Compound","Chart label"], var_name="Endpoint",
-                                                                           value_name="mg/L")
-    fig = go.Figure()
+    # Fate/PBT chart; endpoint-specific charts and filters are above.
     from jilfema.modules.episuite_page import colours
-    cmap=colours(E.ENDPOINTS,'ep_local')
-    for ep in E.ENDPOINTS:
-        colr=cmap[ep]
-        d = tox[tox["Endpoint"] == f"{ep} (mg/L)"]
-        fig.add_bar(x=d["Chart label"], y=d["mg/L"], name=ep, marker_color=colr)
-    for v, lab in ((1, "GHS Acute 1"), (10, "Acute 2"), (100, "Acute 3")):
-        fig.add_hline(y=v, line_dash="dot", line_color="#d1495b", annotation_text=lab, annotation_position="right")
-    fig.update_yaxes(type="log", title="Predicted acute L(E)C50 (mg/L)")
-    fig.update_xaxes(title="Compound")
-    fig.update_layout(title="Predicted acute aquatic toxicity (narcosis QSARs; measured where given)",
-                      barmode="group", height=460, legend_title="")
-    show_fig(fig, key="ep_tox_fig")
     compound_colours=colours(res["Chart label"].tolist(),'ep_compound')
     fig2 = go.Figure(go.Scatter(x=res["Log Kow"], y=res["Lowest L(E)C50 (mg/L)"], mode="markers+text",
                                 text=res["Chart label"], textposition="top center", marker=dict(size=11,

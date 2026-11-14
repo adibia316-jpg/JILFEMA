@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.15 · Cyanobacteria and AR/ER endpoint evidence and filters
+
+- Add reference-linked cyanobacteria and androgen/estrogen receptor endpoint records, preserving assay mode, receptor subtype, species, exposure, qualifiers and original units.
+- Filter EC10/50% endpoint tables by effect level, measure, compounds, organism/target and source; select plot groups independently.
+- Keep receptor and aquatic concentration axes separate, retain EPI classes and map Toolbox endpoint records only after explicit context confirmation.
+- Add CSV/JSON templates and project persistence; missing EC10/cyanobacteria/AR/ER predictions are not fabricated. Update help, manuals and tablet copy.
+
 ## 1.0.14 · Local Toolbox connector and MS source accounting
 
 - Add a loopback-only OECD Toolbox WebAPI v6 connector using the supplied contract: verified structure matching, selected property calculators, endpoint data and QSAR/domain results.

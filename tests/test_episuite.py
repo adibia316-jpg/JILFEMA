@@ -130,13 +130,13 @@ def test_raw_smiles_chart_name_and_local_colours():
     at=AppTest.from_string(code,default_timeout=90).run()
     assert not at.exception,at.exception
     gallery=at.session_state['_gallery']
-    fig=next(v['fig'] for v in gallery.values() if 'Predicted acute aquatic' in v['title'])
+    fig=next(v['fig'] for v in gallery.values() if 'Aquatic effect concentrations' in v['title'])
     assert list(fig.data[0].x)==['Compound 1']
-    at.radio(key='ep_local_colour_mode').set_value('Custom colours').run()
-    picker=next(p for p in at.color_picker if p.label=='Fish 96 h LC50')
+    at.radio(key='ep_endpoint_colour_mode').set_value('Custom colours').run()
+    picker=next(p for p in at.color_picker if p.label=='Fish')
     picker.set_value('#654321').run()
     assert not at.exception,at.exception
-    fig=next(v['fig'] for v in at.session_state['_gallery'].values() if 'Predicted acute aquatic' in v['title'])
+    fig=next(v['fig'] for v in at.session_state['_gallery'].values() if 'Aquatic effect concentrations' in v['title'])
     assert fig.data[0].marker.color=='#654321'
 
 
