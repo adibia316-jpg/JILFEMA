@@ -136,6 +136,22 @@ def mass_half_width(mz, ppm=5.0, da=np.nan):
     return width
 
 
+def set_mass_tolerance(method, compound, value, unit):
+    """Update one target's raw method; ppm mode explicitly clears the Da override."""
+    value=float(value)
+    if not np.isfinite(value) or value<=0:raise ValueError('Mass tolerance must be positive and finite.')
+    if unit not in ('ppm','Da'):raise ValueError('Choose ppm or Da.')
+    out=method_editor_table(method)
+    match=out['Compound'].astype(str).str.strip().eq(str(compound))
+    if match.sum()!=1:raise ValueError('Choose one unique compound from the method.')
+    prepared=prepare_method(out)
+    for field in ('Tolerance (ppm)','Tolerance (Da)'):out[field]=method_numbers(out[field],field)
+    mz=float(prepared.set_index('Compound').at[compound,'m/z'])
+    out.loc[match,'Tolerance (Da)']=value if unit=='Da' else np.nan
+    out.loc[match,'Tolerance (ppm)']=value/mz*1e6 if unit=='Da' else value
+    return out
+
+
 def prepare_method(method):
     """Clean the compound table: m/z computed, defaults filled, duplicates refused."""
     m = method_editor_table(method)

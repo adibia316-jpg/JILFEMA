@@ -100,6 +100,83 @@ def test_wrong_rt_fallback_extracts_full_run_and_flags_candidate():
     assert not bool(Q.peaks({'demo.mzML':blank},method).iloc[0]['Found'])
 
 
+def test_quan_tolerance_switch_clears_override_and_preserves_other_targets():
+    raw=pd.DataFrame({'Compound':['A','B'],'m/z':[200.,300.],
+                      'Tolerance (ppm)':pd.Series(['5','10'],dtype='string'),
+                      'Tolerance (Da)':pd.Series(['',''],dtype='string')})
+    changed=Q.set_mass_tolerance(raw,'A',.02,'Da')
+    assert float(changed.loc[0,'Tolerance (Da)'])==.02
+    assert abs(float(changed.loc[0,'Tolerance (ppm)'])-100)<1e-10
+    assert float(changed.loc[1,'Tolerance (ppm)'])==10 and pd.isna(changed.loc[1,'Tolerance (Da)'])
+    ppm=Q.set_mass_tolerance(changed,'A',5,'ppm')
+    assert pd.isna(ppm.loc[0,'Tolerance (Da)']) and ppm.loc[0,'Tolerance (ppm)']==5
+    assert raw.loc[0,'Tolerance (Da)']==''
+    for value,unit in [(0,'Da'),(-1,'ppm'),(float('inf'),'Da'),(1,'unknown')]:
+        try:Q.set_mass_tolerance(raw,'A',value,unit)
+        except ValueError:pass
+        else:raise AssertionError('Invalid tolerance accepted')
+
+
+def test_quan_peak_tolerance_editor_reextracts_and_keeps_saved_traces_honest():
+    from streamlit.testing.v1 import AppTest
+    from jilfema.modules import quant_page as P
+    code="""
+import streamlit as st,numpy as np,pandas as pd
+from types import SimpleNamespace
+from jilfema.ms import quant as Q
+from jilfema.ms.io import Spectrum
+from jilfema.modules import quant_page as P
+P.S=st.session_state
+st.session_state.setdefault('qb_method',pd.DataFrame({'Compound':['Demo'],'m/z':[200.]}))
+if 'qb_sources' not in st.session_state and not st.session_state.get('offline_demo'):
+ st.session_state['qb_sources']={'demo.mzML':SimpleNamespace(spectra=[Spectrum(np.array([200.,200.008]),np.array([10.,50.]),ms_level=1,rt=t,polarity='positive',function=1) for t in np.linspace(0,1,11)],chromatograms=[])}
+st.session_state.setdefault('qb_samples',pd.DataFrame({'File':['demo.mzML'],'Type':['Sample']}))
+st.session_state.setdefault('qb_meth_used',Q.prepare_method(st.session_state['qb_method']))
+P._quan_tolerance_box('Demo',st.session_state['qb_meth_used'].iloc[0],'test')
+"""
+    at=AppTest.from_string(code,default_timeout=45).run();assert not at.exception,at.exception
+    at.selectbox[0].set_value('Da').run()
+    at.number_input[0].set_value(.02).run()
+    at.button(key='qb_qtol_test_Demo_reprocess').click().run();assert not at.exception,at.exception
+    assert np.allclose(at.session_state['qb_xics']['demo.mzML'][('Demo','quant')][1],60.)
+    assert at.session_state['qb_method'].loc[0,'Tolerance (Da)']==.02
+    at.selectbox[0].set_value('ppm').run()
+    at.number_input[0].set_value(5.).run()
+    at.button(key='qb_qtol_test_Demo_apply').click().run();assert not at.exception,at.exception
+    assert pd.isna(at.session_state['qb_method'].loc[0,'Tolerance (Da)'])
+    assert at.session_state['qb_meth_used'].loc[0,'Tolerance (Da)']==.02
+    assert np.allclose(at.session_state['qb_xics']['demo.mzML'][('Demo','quant')][1],60.)
+    # Stored traces are not presented as if re-extracted when only the method was edited.
+    assert P._needs_reprocess(at.session_state['qb_meth_used'],Q.prepare_method(at.session_state['qb_method']))
+    at.session_state['offline_demo']=True;del at.session_state['qb_sources'];at.run()
+    assert at.button(key='qb_qtol_test_Demo_reprocess').disabled
+    assert not at.button(key='qb_qtol_test_Demo_apply').disabled
+
+
+def test_quan_zoom_uses_actual_peak_and_original_scan_support():
+    from unittest.mock import patch
+    from jilfema.ms.quant_review import peak_view_range,peak_scan_support
+    from jilfema.modules import quant_page as P
+    rt=np.linspace(0,17,1701);y=100*np.exp(-.5*((rt-7.98)/.04)**2)
+    y[100]=1e6  # Unrelated, intense signal elsewhere must not flatten the zoomed peak.
+    row={'Found':True,'RT':7.98,'Start':7.85,'End':8.1,'Area':673.4,'Manual':False}
+    limits=peak_view_range(rt,row,expected_rt=1.,window=.2)
+    assert limits[0]<7.85 and limits[1]>8.1 and limits[1]-limits[0]<1
+    with patch.object(P,'S',{'qb_xics':{'demo':{('A','quant'):(rt,y)}}}):
+        zoom=P._dr_peak_fig('A','demo',row,237.102239,view='Peak zoom',expected_rt=1.)
+        full=P._dr_peak_fig('A','demo',row,237.102239,view='Full run')
+    assert len(zoom.data[0].x)<len(full.data[0].x)==len(rt)
+    assert max(zoom.data[0].y)<=100.1 and max(full.data[0].y)==1e6
+    assert '237.102239' in zoom.layout.title.text
+    assert zoom.layout.xaxis.range[0]<row['RT']<zoom.layout.xaxis.range[1]
+    np.testing.assert_array_equal(y[np.isin(rt,zoom.data[0].x)],zoom.data[0].y)
+    support=peak_scan_support([7.9,7.98,8.05],[0,343.2,0],row)
+    assert support=={'Scans':3,'With signal':1}
+    assert peak_view_range([],row) is None
+    assert peak_scan_support(rt,y,{'Found':False}) is None
+    assert peak_view_range(rt,{'Found':False},expected_rt=2.,window=.3)==(1.7,2.3)
+
+
 if __name__=='__main__':
     for name,fn in list(globals().items()):
         if name.startswith('test_'):fn();print('passed:',name,flush=True)

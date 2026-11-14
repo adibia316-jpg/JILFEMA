@@ -119,3 +119,7 @@ Compound and m/z suffice for peak extraction; optional columns retain stored met
 ## Credits and references (1.0.18)
 
 Report → Credits & references collects saved source metadata, allows manual review, exports APA-style or numbered drafts and inserts a bibliography into reports. Software metadata availability depends on the browser runtime. References and selection choices remain local and persist in project files.
+
+## Quan peak tolerance (1.0.19)
+
+The quantification peak panel supports ppm/Da tolerance edits and optional active-batch re-extraction when raw runs are loaded. Stored traces alone cannot change extraction windows. Full reprocessing remains subject to browser memory limits; physical iPad operation is not verified.

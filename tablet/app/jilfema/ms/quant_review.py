@@ -86,3 +86,30 @@ def source_signatures(sources):
 
 def changed_sources(previous,current,cached_files):
     return [name for name in current if name in cached_files and previous.get(name)!=current[name]]
+
+
+def peak_view_range(rt, row, expected_rt=np.nan, window=.3):
+    """Display range only: actual integration bounds plus context, or expected RT if no peak exists."""
+    times=np.asarray(rt,float);times=times[np.isfinite(times)]
+    if not len(times):return None
+    if row is not None and row.get('Found',False) and np.isfinite(row.get('RT',np.nan)):
+        center=float(row['RT']);left=row.get('Start',np.nan);right=row.get('End',np.nan)
+        left=float(left) if np.isfinite(left) else center
+        right=float(right) if np.isfinite(right) else center
+        left,right=min(left,center,right),max(left,center,right)
+        pad=max(.15,(right-left)*.5)
+        lo,hi=left-pad,right+pad
+    elif np.isfinite(expected_rt):
+        half=max(.15,float(window));lo,hi=expected_rt-half,expected_rt+half
+    else:return None
+    lo,hi=max(float(times.min()),lo),min(float(times.max()),hi)
+    return (lo,hi) if hi>lo else None
+
+
+def peak_scan_support(rt, y, row):
+    """Count original finite signal-bearing scan times, without interpolating a peak shape."""
+    rt,y=np.asarray(rt,float),np.asarray(y,float)
+    if row is None or not row.get('Found',False):return None
+    if not np.isfinite(row.get('Start',np.nan)) or not np.isfinite(row.get('End',np.nan)):return None
+    keep=np.isfinite(rt)&np.isfinite(y)&(rt>=row['Start'])&(rt<=row['End'])
+    return {'Scans':int(len(np.unique(rt[keep]))),'With signal':int(len(np.unique(rt[keep & (y>0)])))}

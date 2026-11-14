@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.19 · Editable mass tolerance on the Quan peak
+
+- Default Quan peak to a switchable peak-centered view; retain full-run review, original signal points, source-aligned overlays, six-decimal target mass and sparse-scan support warnings. Zoom does not change measured intensities or integration.
+
+- Add per-compound ppm/Da controls within the Quan peak panel, with equivalent widths and separate processed/requested settings.
+- Offer apply-to-method or explicit active-batch re-extraction; disable unavailable raw-source and stored MRM/SIR re-extraction rather than changing cached trace labels. Switching to ppm clears the Da override.
+- Validate numeric/string-typed inputs, preserve other compounds and run regression checks for real re-extraction, method-only edits and offline projects. Update help, manuals and tablet copy.
+
 ## 1.0.18 · Minimal target methods and checkbox dtype fix
 
 - Add a shared editable source-credit registry, APA-style/numbered bibliography drafts, software attribution inventory, reference-site credit choices and report/project exports. Preserve missing metadata and original references without inventing authors or dates.

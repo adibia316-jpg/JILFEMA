@@ -1646,6 +1646,57 @@ def _set_expected_rt(c, rt):
     st.rerun()
 
 
+def _quan_tolerance_box(compound, processed, key):
+    """Edit an extraction setting beside the quan peak, with explicit batch reprocessing."""
+    raw=S.get('qb_method')
+    if raw is None:return
+    prefix=f'qb_qtol_{key}_{compound}'
+    with st.expander('Mass tolerance · ppm / Da'):
+        try:
+            requested=Q.prepare_method(raw).set_index('Compound').loc[compound]
+            mz=float(requested['m/z'])
+            active_da=Q.mass_half_width(mz,requested['Tolerance (ppm)'],requested['Tolerance (Da)'])
+        except (ValueError,KeyError,TypeError) as exc:
+            st.error(str(exc));return
+        mrm=pd.notna(requested.get('Q1 (MRM/SIR)',np.nan))
+        if mrm:st.info('This is a stored MRM/SIR trace. Its acquired mass window cannot be changed by re-extracting ppm or Da.')
+        columns=st.columns([1,1.5])
+        version=str(S.get('qb_method_ver',0))
+        unit=columns[0].selectbox('Tolerance unit',['ppm','Da'],index=1 if pd.notna(requested['Tolerance (Da)']) else 0,
+                                  key=prefix+'_unit_'+version,disabled=mrm)
+        initial=active_da/mz*1e6 if unit=='ppm' else active_da
+        value=columns[1].number_input('± tolerance',min_value=1e-9,value=float(initial),step=1. if unit=='ppm' else .001,
+                                       format='%.6g',key=prefix+'_value_'+unit+'_'+version,disabled=mrm,
+                                       help='Positive ± half-width. Da uses the same Da width for quantifier and confirming ions; ppm uses the same ppm width. Applying ppm clears any Da override.')
+        da=Q.mass_half_width(mz,value,np.nan) if unit=='ppm' else value
+        st.caption(f"Requested: ±{da:.6g} Da = ±{da/mz*1e6:.6g} ppm at m/z {mz:.6f}.")
+        old_da=Q.mass_half_width(float(processed['m/z']),processed['Tolerance (ppm)'],processed.get('Tolerance (Da)',np.nan))
+        st.caption(f"Current processed peak: ±{old_da:.6g} Da. Applies to this compound across the batch; re-extract to update peak areas.")
+        sources=S.get('qb_sources');samples=S.get('qb_samples')
+        names=set(samples.loc[samples['Type'].ne('Skip'),'File']) if isinstance(samples,pd.DataFrame) else set()
+        selected=({name:source for name,source in sources.items() if name in names} if isinstance(sources,dict) else
+                  [source for source in (sources or []) if os.path.basename(str(source)) in names])
+        available=bool(selected) and all(not isinstance(source,(str,os.PathLike)) or os.path.exists(source)
+                                       for source in (selected.values() if isinstance(selected,dict) else selected))
+        apply=st.button('Apply to method',key=prefix+'_apply',disabled=mrm)
+        reprocess=st.button('Apply and reprocess batch',key=prefix+'_reprocess',disabled=mrm or not available,
+                            help='Re-extracts every active injection and recalculates results with the updated compound tolerance.')
+        if not available:st.caption('Load the raw data again to re-extract. Saved project traces alone cannot supply ions outside their original mass window.')
+        if apply or reprocess:
+            try:
+                updated=Q.set_mass_tolerance(raw,compound,value,unit)
+                method=Q.prepare_method(updated)
+                method['Full-run RT fallback']=method['Full-run RT fallback'] | bool(S.get('qb_rt_fallback',False))
+            except (ValueError,KeyError,TypeError) as exc:
+                st.error(str(exc));return
+            S['qb_method']=updated;S['qb_method_ver']=S.get('qb_method_ver',0)+1
+            S.pop('qb_pk_key',None)
+            from jilfema import activity
+            activity.log('Quan peak mass tolerance updated',f'{compound}: ±{value:g} {unit}; '+('reprocess active batch' if reprocess else 'method updated; extraction required'))
+            if reprocess:_process(selected,method,1 if isinstance(selected,dict) else int(S.get('qb_workers',1)))
+            st.rerun()
+
+
 def _role_box(c, meth):
     """For the chosen compound: target or internal standard, and which internal standard it uses."""
     mi = meth.set_index("Compound")
@@ -1751,12 +1802,16 @@ def _dr_table(d, c):
     return t
 
 
-def _dr_peak_fig(c, f, row, mz, kind="quant", title_extra="", h=300):
+def _dr_peak_fig(c, f, row, mz, kind="quant", title_extra="", h=300, view="Full run", expected_rt=np.nan, window=.3):
     """One window: the trace, the integrated area shaded, apex line and RT / area / height labels."""
     x = S["qb_xics"].get(f, {})
     rt, y = x.get((c, kind), (np.array([]), np.array([])))
+    rt,y=np.asarray(rt,float),np.asarray(y,float)
+    from jilfema.ms.quant_review import peak_view_range
+    limits=peak_view_range(rt,row,expected_rt,window) if view=='Peak zoom' else None
+    mask=(rt>=limits[0])&(rt<=limits[1]) if limits else np.ones(len(rt),bool)
     fig = go.Figure()
-    fig.add_scatter(x=rt, y=y, mode="lines", line=dict(color="#222", width=1.2), name=kind,
+    fig.add_scatter(x=rt[mask], y=y[mask], mode="lines+markers" if mask.sum()<=60 else "lines",marker=dict(size=3),line=dict(color="#222", width=1.2), name=kind,
                     hovertemplate="RT %{x:.3f}<br>%{y:.4g}<extra></extra>")
     lab = ""
     if row is not None and row.get("Found") and np.isfinite(row.get("Start", np.nan)) and len(rt):
@@ -1773,11 +1828,12 @@ def _dr_peak_fig(c, f, row, mz, kind="quant", title_extra="", h=300):
             lab = f"RT: {apex:.2f}<br>AA: {area:.4g}<br>AH: {height:.4g}"
             fig.add_annotation(x=apex, y=height, text=lab, showarrow=False, xanchor="left", yanchor="top",
                                xshift=6, font=dict(size=11), align="left")
-    fig.update_layout(title=dict(text=f"<span style='color:#1f6f8b'>{f}  {c}  m/z: {mz:.2f}</span>{title_extra}",
+    fig.update_layout(title=dict(text=f"<span style='color:#1f6f8b'>{f}  {c}  m/z: {mz:.6f}</span>{title_extra}",
                                  font=dict(size=12)),
                       height=h, margin=dict(l=45, r=10, t=35, b=35), showlegend=False,
                       xaxis_title="RT (min)", yaxis_title="Intensity", dragmode="select",
                       yaxis=dict(exponentformat="E"))
+    if limits:fig.update_xaxes(range=list(limits))
     return fig
 
 
@@ -1894,9 +1950,9 @@ def _integration_box(c, f, row, d):
 
 def _footer(row, mz):
     if row is None or not row.get("Found"):
-        st.caption(f"m/z: {mz:.2f} · not found")
+        st.caption(f"m/z: {mz:.6f} · not found")
         return
-    st.caption(f"m/z: {mz:.2f} · Apex RT: {row['RT']:.2f} · Left RT: {row['Start']:.2f} · Right RT: "
+    st.caption(f"m/z: {mz:.6f} · Apex RT: {row['RT']:.2f} · Left RT: {row['Start']:.2f} · Right RT: "
                f"{row['End']:.2f}" + (" · ✋ manual" if row.get("Manual") else ""))
 
 
@@ -2206,7 +2262,8 @@ def _draw_window(name, ctx, h, key, mini=False):
             st.caption("Integrate it in the *Internal standard* window (or close that window to do it here).")
             return
     if name == "Quan peak":
-        f = _dr_peak_fig(c, sel, row, mz, h=h)
+        view='Peak zoom' if mini else st.radio('Peak display',['Peak zoom','Full run'],horizontal=True,key=f'qb_quan_zoom_{key}_{c}')
+        f = _dr_peak_fig(c, sel, row, mz, h=h,view=view,expected_rt=mi.at[c,'RT (min)'],window=mi.at[c,'RT window (min)'])
         _overlays(f, ctx)
         if mini:
             small(f)
@@ -2216,6 +2273,14 @@ def _draw_window(name, ctx, h, key, mini=False):
         show_fig(f, key=k, compact=True, on_select=_reintegrate(k, sel, c), selection_mode=("box",))
         st.caption("Drag a box across the peak to re-integrate it.")
         _footer(row, mz)
+        from jilfema.ms.quant_review import peak_scan_support
+        trace=S['qb_xics'].get(sel,{}).get((c,'quant'),(np.array([]),np.array([])))
+        support=peak_scan_support(*trace,row)
+        if support:
+            st.caption(f"Scan times across integration: {support['Scans']} · with matching signal: {support['With signal']}")
+            if support['With signal']<3:
+                st.warning('Fewer than 3 signal-bearing scan times support this integration. This may be an isolated spike; review exact m/z, tolerance and acquisition function before treating it as a chromatographic peak.')
+        _quan_tolerance_box(c,mi.loc[c],key)
         if row and row.get("Found") and np.isfinite(row.get("RT", np.nan)):
             exp = mi.at[c, "RT (min)"]
             if not np.isfinite(exp) or abs(row["RT"] - exp) >= 0.005:
@@ -2444,15 +2509,21 @@ def _overlays(f, ctx):
     c, sel, iu = ctx["c"], ctx["sel"], ctx["iu"]
     x = S["qb_xics"].get(sel, {})
     qt, qy = x.get((c, "quant"), (np.array([]), np.array([])))
-    top = float(np.max(qy)) if len(qy) else 1.0
+    visible=np.asarray(f.data[0].y,float) if len(f.data) else np.asarray(qy,float)
+    top = float(np.max(visible)) if len(visible) and np.max(visible)>0 else 1.0
+    limits=f.layout.xaxis.range
+    def shown(t,y):
+        t,y=np.asarray(t,float),np.asarray(y,float)
+        keep=(t>=limits[0])&(t<=limits[1]) if limits else np.ones(len(t),bool)
+        return t[keep],y[keep]
     if S.get("qb_dr_is_overlay") and iu and (iu, "quant") in x:
-        t, y = x[(iu, "quant")]
+        t, y = shown(*x[(iu, "quant")])
         if len(y) and np.max(y) > 0:
             f.add_scatter(x=t, y=np.asarray(y) / np.max(y) * top, mode="lines", name=f"{iu} (scaled)",
                           line=dict(color="#2a9d8f", dash="dash", width=1))
     if S.get("qb_dr_q_overlay"):
         for k, kind in enumerate(Q.qualifier_kinds(x, c)):
-            t, y = x[(c, kind)]
+            t, y = shown(*x[(c, kind)])
             f.add_scatter(x=t, y=y, mode="lines", name=kind, line=dict(width=1, dash="dot"),
                           line_color=["#d1495b", "#e9a03b", "#6d597a", "#3d5a80"][k % 4])
 
