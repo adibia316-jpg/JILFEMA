@@ -1560,4 +1560,52 @@ SECTIONS = [('',
   'testing is still required.\n'
   'Optional source display: Show source beside each value adds provider names inside the endpoint cells. Hide or '
   'restore the separate Data Source column with Columns to display. Hiding a source label does not delete references '
-  'or change measured/predicted labels.')]
+  'or change measured/predicted labels.'),
+ ('1.0.18 · Minimal target methods and checkbox inputs',
+  '1.0.18 · Minimal target methods and checkbox inputs',
+  'Is internal standard is normalized to true/false before editing, importing, preparing calculations and reopening '
+  'methods. Empty/NaN fields mean false; accepted explicit values include True/False, Yes/No, 1/0 and ISTD/analyte '
+  'role labels. The text False is false, not a truthy string. Invalid nonempty flags produce an actionable error '
+  'rather than being silently guessed. Blank subtraction checkboxes are similarly normalized, with blank meaning the '
+  'existing default true. Optional text-selector columns are converted to text before the editor to prevent the next '
+  'dtype mismatch. Numeric m/z validation and duplicate-compound checks remain active.\n'
+  'GitHub Tests now offers an optional manual Quantification and endpoint regressions suite on the chosen operating '
+  'systems; pull requests and the default manual selection continue to run the full suite. Windows launcher checks '
+  'remain included. No app publication or deployment is involved.'),
+ ('1.0.18 · Minimal target methods and checkbox inputs',
+  'Validation',
+  'Synthetic spectra verify extraction and integration with only compound name and mass; without calibration the '
+  'response remains available while the concentration remains missing. Real Streamlit editor tests cover float/NaN '
+  'internal-standard flags, optional columns and blank-subtraction flags. Boolean parser tests reject unknown and '
+  'misleading tokens. This update does not substitute missing calibration or confirm compound identity solely from '
+  'mass.'),
+ ('1.0.18 · Minimal target methods and checkbox inputs',
+  'Quantification RT fallback and chart orientation',
+  'Quantification RT fallback: enable Search full run if no peak is found near the expected RT in Settings and '
+  'processing, then process the batch again. The extractor retains the full chromatogram for each selected m/z/scan '
+  'channel, tries the expected window first, and searches the full trace only if that peak is absent or below '
+  'minimum S/N. This is part of batch quantification, not only the data viewer. Mass tolerances, MS level/function, '
+  'precursor and polarity remain active. Outside-window candidates keep their measured area and actual RT but '
+  'receive review flags and RT review confirmation. This does not confirm chemical identity. Missing RT already '
+  'searches the whole trace; per-compound Full-run RT fallback is also available as an optional column. Changing '
+  'fallback invalidates cached extraction settings; existing manual boundaries are respected. Full-run traces use '
+  'more memory. Charts retain the Horizontal/Vertical switch under Chart options.\n'
+  'Developer credit: Adibia .U. Nathan. The sidebar About JILFEMA panel shows the credit and current version; source '
+  'metadata stores the same name.'),
+ ('1.0.18 · Minimal target methods and checkbox inputs',
+  'Credits, copyright and bibliography',
+  'Edit author, year, title, provider, version, DOI, URL, access date, original reference and licence/attribution; '
+  'save edits before exporting. Missing authors and publication dates remain missing; APA-style draft uses n.d. '
+  'rather than inventing a year. Unstructured references are kept verbatim and need metadata review for '
+  'publication-quality APA formatting. Choose APA-style draft or Numbered reference list, download text/source CSV, '
+  'or add Source bibliography to the report for Word/PDF/HTML exports. Source inclusion in the bibliography is '
+  'separate from selecting analytical values; references persist in project files.\n'
+  'Include installed software credits inventories installed dependency metadata and licence labels, not only '
+  'packages proved to have produced a particular result. Review the selected credits and package-specific citation '
+  'guidance. This inventory is not a full legal licence audit and does not replace third-party licence notices. '
+  'Adibia .U. Nathan is credited in the main source headers, package metadata and sidebar About JILFEMA, with '
+  'Copyright (c) 2026 Adibia .U. Nathan. All rights reserved. See COPYRIGHT.md. An open-source licence has not been '
+  'added.\n'
+  'Validation: synthetic reference records verify inclusion, deduplication, missing metadata, DOI formatting, '
+  'bibliography style switching, report insertion and project persistence. Collectors operate on stored evidence and '
+  'make no source lookup. Publication-quality citations require manual metadata verification.')]

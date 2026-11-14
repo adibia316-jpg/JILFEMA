@@ -1,0 +1,9 @@
+# Credits and bibliography
+
+### Source credits, bibliography and developer notice (1.0.18)
+Open Report → Credits & references · bibliography. Collect retained property, EPI/ECOSAR, Toolbox, endpoint, mode-of-action, biology and method references. Collection is based on saved provenance, not proof that every row was used in your final analysis. Review Include and context for each record. Sources without retained metadata must be added manually; imported files do not automatically reveal their original bibliography. The reference-site directory can add explicitly selected sites to this registry without claiming those sites supplied measured values.
+
+Edit author, year, title, provider, version, DOI, URL, access date, original reference and licence/attribution; save edits before exporting. Missing authors and publication dates remain missing; APA-style draft uses n.d. rather than inventing a year. Unstructured references are kept verbatim and need metadata review for publication-quality APA formatting. Choose APA-style draft or Numbered reference list, download text/source CSV, or add Source bibliography to the report for Word/PDF/HTML exports. Source inclusion in the bibliography is separate from selecting analytical values; references persist in project files.
+
+Include installed software credits inventories installed dependency metadata and licence labels, not only packages proved to have produced a particular result. Review the selected credits and package-specific citation guidance. This inventory is not a full legal licence audit and does not replace third-party licence notices. Adibia .U. Nathan is credited in the main source headers, package metadata and sidebar About JILFEMA, with Copyright (c) 2026 Adibia .U. Nathan. All rights reserved. See COPYRIGHT.md. An open-source licence has not been added.
+

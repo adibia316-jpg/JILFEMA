@@ -1,5 +1,5 @@
 {
- "version": "bdd10e4cace5",
+ "version": "301379d98bfe",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -11,6 +11,7 @@
   "jilfema/assets/toolbox-openapi-v6.json",
   "jilfema/assistant.py",
   "jilfema/batch.py",
+  "jilfema/bibliography.py",
   "jilfema/bio_online.py",
   "jilfema/calibkit.py",
   "jilfema/chemometrics.py",
@@ -61,6 +62,7 @@
   "jilfema/modules/__init__.py",
   "jilfema/modules/acquisition_controls.py",
   "jilfema/modules/batch_page.py",
+  "jilfema/modules/bibliography_page.py",
   "jilfema/modules/biology_online.py",
   "jilfema/modules/calib_panel.py",
   "jilfema/modules/calibration.py",

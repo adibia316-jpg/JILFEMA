@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.18 · Minimal target methods and checkbox dtype fix
+
+- Add a shared editable source-credit registry, APA-style/numbered bibliography drafts, software attribution inventory, reference-site credit choices and report/project exports. Preserve missing metadata and original references without inventing authors or dates.
+
+- Provide explicit/context-managed indexed-reader cleanup for Windows and correct the old vertical-chart test assumption found by Actions. Add copyright notices to original source entry points and COPYRIGHT.md.
+
+- Add the requested developer credit for Adibia .U. Nathan in source metadata and the app About panel.
+
+- Add opt-in full-run RT fallback to batch quantification, with full-trace extraction, cache invalidation, out-of-window identity-review flags and manual-boundary preservation. Keep the Horizontal/Vertical endpoint chart switch; update its regression checks.
+
+- Normalize internal-standard and blank-subtraction checkbox values for CSV/Excel imports, restored methods, editor inputs and calculations; reject unknown flags and preserve explicit false values.
+- Keep Compound and m/z visible as the minimum method inputs; expose optional fields through one column selector while retaining their stored settings. Normalize text-selector dtypes and retain formula-derived masses, RT warnings and adjustable Da/ppm windows.
+- Add extraction/integration and real-editor regression tests, a two-column CSV example, updated help/manuals/tablet and a focused manual Linux/Windows Actions suite.
+
 ## 1.0.17 · Compact endpoint comparison
 
 - Reuse the existing endpoint view as a compact compound-by-organism comparison with removable/restorable columns, expandable study details and source-result choices.

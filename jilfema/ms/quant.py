@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Adibia .U. Nathan. All rights reserved.
 """Targeted quantitation of many compounds in many LC-MS files (a quantitation batch).
 
 - Each file is read once: the extracted-ion chromatograms of all compounds (and their qualifier ions) are taken
@@ -28,7 +29,7 @@ MS_EXT = (".mzml", ".mzxml")
 
 METHOD_COLUMNS = ["Compound", "Formula", "Adduct", "m/z", "RT (min)", "RT window (min)", "Tolerance (ppm)", "Tolerance (Da)",
                   "Qualifier m/z", "Internal standard", "Is internal standard", "MS level", "Polarity", "Function",
-                  "Precursor m/z", "Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)", "More qualifier m/z", "Group", "Limit"]
+                  "Precursor m/z", "Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)", "More qualifier m/z", "Group", "Limit", "Full-run RT fallback"]
 MRM_TOL = 0.5  # Da: unit-resolution matching of stored MRM / SIR chromatograms
 SAMPLE_COLUMNS = ["File", "Sample name", "Type", "Level", "Dilution factor", "Internal standard", "Subtract blank"]
 NO_IS = "(none)"  # in the sample list or the override table: no internal-standard correction
@@ -57,6 +58,37 @@ def _number(text):
     import re
     m = re.findall(r"(\d+(?:[.,]\d+)?)", text.replace("_", " "))
     return m[-1].replace(",", ".") if m else ""
+
+
+def checkbox_values(series, field, default=False):
+    """Normalize imported checkboxes explicitly; strings such as 'False' are never truthy flags."""
+    yes={'true','yes','y','t','1','1.0','1,0','is','istd','internal','internal standard'}
+    no={'false','no','n','f','0','0.0','0,0','analyte','target','compound','standard','external','external standard','not internal standard'}
+    blank={'','none','nan','na','n/a','<na>'}
+    values=[];invalid=[]
+    for value in series:
+        token=' '.join(str(value).strip().casefold().split())
+        if pd.isna(value) or token in blank:values.append(bool(default))
+        elif token in yes:values.append(True)
+        elif token in no:values.append(False)
+        else:invalid.append(value);values.append(bool(default))
+    if invalid:
+        examples=', '.join(repr(v) for v in invalid[:3])
+        raise ValueError(f'{field}: unrecognised checkbox value(s) {examples}. Use True/False, Yes/No or 1/0; leave blank for the default.')
+    return pd.Series(values,index=series.index,name=series.name,dtype=bool)
+
+
+def method_editor_table(method):
+    """Supply optional fields and editor-compatible dtypes without requiring a full method."""
+    m=method.copy()
+    text={'Compound','Formula','Adduct','Internal standard','Group','More qualifier m/z','Polarity'}
+    for col in METHOD_COLUMNS:
+        if col not in m:m[col]='' if col in text else np.nan
+    for col in text:m[col]=m[col].fillna('').astype(str)
+    m['Polarity']=m['Polarity'].replace('', 'From adduct')
+    m['Is internal standard']=checkbox_values(m['Is internal standard'],'Is internal standard')
+    m['Full-run RT fallback']=checkbox_values(m['Full-run RT fallback'],'Full-run RT fallback')
+    return m
 
 
 def method_numbers(series, field):
@@ -106,11 +138,7 @@ def mass_half_width(mz, ppm=5.0, da=np.nan):
 
 def prepare_method(method):
     """Clean the compound table: m/z computed, defaults filled, duplicates refused."""
-    m = method.copy()
-    for c in METHOD_COLUMNS:
-        if c not in m:
-            m[c] = np.nan if c not in ("Compound", "Formula", "Adduct", "Internal standard", "Group",
-                                       "More qualifier m/z") else ""
+    m = method_editor_table(method)
     m = m[m["Compound"].astype(str).str.strip().ne("") & m["Compound"].notna()].reset_index(drop=True)
     m["Compound"] = m["Compound"].astype(str).str.strip()
     if m["Compound"].duplicated().any():
@@ -145,7 +173,7 @@ def prepare_method(method):
     m["Tolerance (ppm)"] = np.asarray(widths) / m["m/z"].to_numpy(float) * 1e6
     m["RT (min)"] = pd.to_numeric(m["RT (min)"], errors="coerce")
     m["Qualifier m/z"] = pd.to_numeric(m["Qualifier m/z"], errors="coerce")
-    m["Is internal standard"] = m["Is internal standard"].fillna(False).astype(bool)
+    m["Is internal standard"] = checkbox_values(m["Is internal standard"], "Is internal standard")
     m["MS level"] = pd.to_numeric(m["MS level"], errors="coerce").fillna(1).astype(int)
     m["Function"] = pd.to_numeric(m["Function"], errors="coerce")       # empty = any function
     m["Precursor m/z"] = pd.to_numeric(m["Precursor m/z"], errors="coerce")  # MS2: product ions of this precursor
@@ -206,7 +234,7 @@ def _windows(method, extra=0.5):
         if pd.notna(r.get("Q1 (MRM/SIR)", np.nan)):
             continue  # MRM / SIR compounds come from stored chromatograms (see _transitions)
         lo, hi = (r["RT (min)"] - r["RT window (min)"] - extra, r["RT (min)"] + r["RT window (min)"] + extra) \
-            if pd.notna(r["RT (min)"]) else (-np.inf, np.inf)
+            if pd.notna(r["RT (min)"]) and not r.get("Full-run RT fallback",False) else (-np.inf, np.inf)
         sel = (int(r.get("MS level", 1) if pd.notna(r.get("MS level", 1)) else 1),
                int(r["Function"]) if pd.notna(r.get("Function", np.nan)) else None,
                float(r["Precursor m/z"]) if pd.notna(r.get("Precursor m/z", np.nan)) else None, polarity_policy(r))
@@ -302,7 +330,7 @@ def _transitions(source, method, extra=0.5):
         channel='*' if policy=='any' else _polarity(getattr(selected_quant[0],'polarity','')) if selected_quant else None
         selected_chroms=chroms if channel=='*' else [c for c in chroms if _polarity(getattr(c,'polarity',''))==channel] if channel is not None else []
         lo, hi = (r["RT (min)"] - r["RT window (min)"] - extra, r["RT (min)"] + r["RT window (min)"] + extra) \
-            if pd.notna(r["RT (min)"]) else (-np.inf, np.inf)
+            if pd.notna(r["RT (min)"]) and not r.get("Full-run RT fallback",False) else (-np.inf, np.inf)
         for kind, q3 in (("quant", r["Q3 (MRM)"]), ("qual", r["Qualifier Q3 (MRM)"])):
             if kind == "qual" and pd.isna(q3):
                 continue
@@ -636,6 +664,13 @@ def peaks(xics, method, samples=None, overrides=None, smooth=5, min_sn=3.0, base
             rt, y = x.get((c, "quant"), (np.array([]), np.array([])))
             se = overrides.get((f, c))
             p = integrate(rt, y, r["RT (min)"], r["RT window (min)"], *(se or (None, None)), smooth=smooth, **opts)
+            fallback_used=False
+            if se is None and r.get('Full-run RT fallback',False) and np.isfinite(r['RT (min)']) and (
+                    not p['Found'] or (np.isfinite(p['S/N']) and p['S/N'] < min_sn)):
+                alternative=integrate(rt,y,np.nan,r['RT window (min)'],smooth=smooth,**opts)
+                if alternative['Found'] and (not np.isfinite(alternative['S/N']) or alternative['S/N']>=min_sn):
+                    p=alternative;fallback_used=True
+            outside=bool(p['Found'] and np.isfinite(r['RT (min)']) and abs(p['RT']-r['RT (min)'])>r['RT window (min)'])
             finite = np.isfinite(rt) & np.isfinite(y)
             inside = finite & (np.ones(len(rt), bool) if not np.isfinite(r["RT (min)"]) else
                                np.abs(rt - r["RT (min)"]) <= r["RT window (min)"])
@@ -655,7 +690,9 @@ def peaks(xics, method, samples=None, overrides=None, smooth=5, min_sn=3.0, base
                 status = "Peak detected; S/N unavailable — review required"
             else:
                 status = "Manually integrated" if se else "Peak detected"
+            if fallback_used:status='Full-run m/z fallback candidate; review expected RT and identity'
             row = {"File": f, "Compound": c, **p, "Manual": se is not None,
+                   "RT fallback used":fallback_used,"RT outside expected":outside,
                    "Detection status": status, "Trace points": int(finite.sum()),
                    "Points in RT window": int(inside.sum()),
                    "Maximum XIC intensity": float(np.max(y[finite])) if finite.any() else np.nan}
@@ -1032,6 +1069,9 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
                     f.append(f"ion ratio {k}")
             if r["Type"] in ("Standard", "QC") and np.isfinite(r["Accuracy %"]) and abs(r["Accuracy %"] - 100) > 20:
                 f.append("accuracy > ±20 %")
+        if r.get('RT outside expected',False):
+            f.append('outside expected RT: m/z candidate; review identity')
+        if r.get('RT fallback used',False):f.append('full-run RT fallback')
         if np.isfinite(r.get("Blank subtracted", np.nan)) and r.get("Before blank", np.nan) <= r["Blank subtracted"] \
                 and r["Blank subtracted"] > 0:
             f.append("≤ blank")
@@ -1042,6 +1082,8 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
     has_q = d[[c_ for c_ in ratio_cols if c_ in d]].notna().any(axis=1) if any(c_ in d for c_ in ratio_cols) \
         else pd.Series(False, index=d.index)
     d["Confirm"] = np.where(~d["Found"] | ~has_q, "", np.where(d["Flags"].str.contains("ion ratio"), "✗", "✓"))
+    if 'RT outside expected' in d:
+        d.loc[d['RT outside expected'].fillna(False),'Confirm']='RT review'
     keep = ["File", "Sample name", "Type", "Level", "Compound", "Found", "RT", "Area", "Height", "S/N",
             "Raw response", "IS used", "IS response", "Response", "Nominal", "Before blank", "Blank subtracted",
             "Calculated", "Dilution factor", "Concentration",
@@ -1049,7 +1091,7 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
             "Confirm", "Start", "End", "Points", "Peaks in window", "Fit R²", "Measured m/z", "Mass error (ppm)",
             "m/z spread (ppm)", "m/z trend (ppm)", "FWHM (min)", "Width 5% (min)", "Tailing (USP)", "Asymmetry (10%)",
             "Plates", "Resolution", "Purity (qualifier r)", "Manual", "Flags",
-            "Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity"]
+            "Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity", "RT fallback used", "RT outside expected"]
     return cal, d[[k for k in keep if k in d]].reset_index(drop=True), fits
 
 

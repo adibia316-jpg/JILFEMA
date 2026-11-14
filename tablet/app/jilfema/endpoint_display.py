@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Adibia .U. Nathan. All rights reserved.
 """Compact endpoint display derived from the existing evidence, without pooling studies."""
 import hashlib
 import json
@@ -74,7 +75,7 @@ def matrix(table, selected, base, compounds, groups, levels, include_source=Fals
 
 def spreadsheet_safe(frame):
     """Write source text literally, including text beginning with spreadsheet operators."""
-    return frame.map(lambda v: "'"+v if isinstance(v,str) and v.lstrip().startswith(('=','+','-','@')) else v)
+    return frame.apply(lambda column: column.map(lambda v: "'"+v if isinstance(v,str) and v.lstrip().startswith(('=','+','-','@')) else v))
 
 
 def workbook(compact, selected, evidence):

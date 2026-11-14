@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Adibia .U. Nathan. All rights reserved.
 """One compact endpoint table, with source choices and expandable original evidence."""
 import pandas as pd
 import streamlit as st

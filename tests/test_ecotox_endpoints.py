@@ -88,6 +88,11 @@ def test_filters_and_cyano_only_chart():
         assert len(figure.data)==1 and 'Cyanobacteria' in figure.data[0].name
         assert list(figure.data[0].y)==['Demo A'] and list(figure.data[0].x)==[.02]
         assert figure.layout.xaxis.type=='log' and figure.data[0].orientation=='h'
+        at.radio(key='ep_endpoint_chart_layout').set_value('Vertical').run()
+        assert not at.exception,at.exception
+        vertical=next(v['fig'] for k,v in at.session_state['_gallery'].items() if k.endswith('|ep_endpoint_plot_mg_L'))
+        assert list(vertical.data[0].x)==['Demo A'] and list(vertical.data[0].y)==[.02] and vertical.layout.yaxis.type=='log'
+        at.radio(key='ep_endpoint_chart_layout').set_value('Horizontal').run()
         at.selectbox(key='ep_endpoint_level').set_value('10%').run()
         table=at.session_state['ep_endpoint_table']
         assert set(table['Effect level (%)'])=={10} and table.Compound.tolist()==['Demo A']

@@ -1,4 +1,7 @@
+# Copyright (c) 2026 Adibia .U. Nathan. All rights reserved.
 """JILFEMA — offline statistics for chemical analysis.
+
+Developed by Adibia .U. Nathan.
 
 Run with:  streamlit run app.py
 """
@@ -188,6 +191,12 @@ def project_box(sb):
 def sidebar():
     sb = st.sidebar
     sb.title("⚗️ JILFEMA")
+    from jilfema import __author__, __version__, __copyright__
+    with sb.expander('About JILFEMA'):
+        st.write(f'Developed by {__author__}')
+        st.caption(f'Version {__version__}')
+        st.caption(__copyright__)
+        st.caption("Source credits and bibliography: open Report → Credits & references.")
     sb.selectbox("🌐 Language", list(i18n.LANGUAGES), key="ui_lang", format_func=i18n.label,
                  on_change=lambda: i18n.save_language(st.session_state["ui_lang"]),
                  help="Language of the menus, buttons and help texts that have been translated (others stay in "

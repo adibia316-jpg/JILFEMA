@@ -131,7 +131,8 @@ def test_raw_smiles_chart_name_and_local_colours():
     assert not at.exception,at.exception
     gallery=at.session_state['_gallery']
     fig=next(v['fig'] for v in gallery.values() if 'Aquatic effect concentrations' in v['title'])
-    assert list(fig.data[0].x)==['Compound 1']
+    assert list(fig.data[0].y)==['Compound 1']
+    assert fig.data[0].orientation=='h' and fig.layout.xaxis.type=='log'
     at.radio(key='ep_endpoint_colour_mode').set_value('Custom colours').run()
     picker=next(p for p in at.color_picker if p.label=='Fish')
     picker.set_value('#654321').run()

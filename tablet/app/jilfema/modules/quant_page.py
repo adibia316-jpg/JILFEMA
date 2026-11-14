@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Adibia .U. Nathan. All rights reserved.
 """🧬 MS identification → 📊 Quantitation batch: many compounds in many LC-MS files (standards, QCs, blanks,
 samples), with views to switch between — compound view (calibration curve, peak and every injection), sample
 view, results matrix, calibration summary and peak review. Calculations in jilfema.ms.quant."""
@@ -108,7 +109,9 @@ def _is_names():
     m = S.get("qb_method")
     if m is None or "Is internal standard" not in m:
         return []
-    return [str(c) for c, f in zip(m["Compound"], m["Is internal standard"]) if bool(f) and pd.notna(c)]
+    try:flags=Q.checkbox_values(m["Is internal standard"],"Is internal standard")
+    except ValueError:return []  # The method editor reports the invalid value before processing.
+    return [str(c) for c, f in zip(m["Compound"], flags) if f and pd.notna(c)]
 
 
 def _sample_box(names):
@@ -125,7 +128,7 @@ def _sample_box(names):
                          "Type": old.get("Type", t), "Level": old.get("Level", lv),
                          "Dilution factor": old.get("Dilution factor", 1.0),
                          "Internal standard": old.get("Internal standard", ""),
-                         "Subtract blank": bool(old.get("Subtract blank", True))})
+                         "Subtract blank": old.get("Subtract blank", True)})
         cur = pd.DataFrame(rows)
     if "Subtract blank" not in cur:
         cur["Subtract blank"] = True
@@ -186,6 +189,12 @@ def _sample_box(names):
             st.rerun()
         st.download_button("⬇️ Sample list (CSV)", cur.to_csv(index=False).encode(), "sample_list.csv", "text/csv",
                            key="qb_samples_dl")
+    cur=cur.copy()
+    cur["Level"]=cur["Level"].fillna("").astype(str)
+    cur["Internal standard"]=cur["Internal standard"].fillna("").astype(str)
+    try:cur["Subtract blank"]=Q.checkbox_values(cur["Subtract blank"],"Subtract blank",default=True)
+    except ValueError as exc:
+        st.error(str(exc));st.stop()
     cur = st.data_editor(cur, hide_index=True, key=f"qb_samples_ed_{len(names)}_{S.get('qb_samples_ver', 0)}",
                          disabled=["File"], height=260,
                          column_config={"Type": st.column_config.SelectboxColumn(options=Q.TYPES, required=True),
@@ -219,11 +228,15 @@ def _method_box():
     m = S.get("qb_method")
     if m is None:
         m = pd.DataFrame(columns=Q.METHOD_COLUMNS)
-    if "Polarity" not in m:
-        m=m.copy();m["Polarity"]="From adduct"
-    if "Tolerance (Da)" not in m:
-        m = m.copy()
-        m["Tolerance (Da)"] = np.nan
+    try:m=Q.method_editor_table(m)
+    except ValueError as exc:
+        st.error(str(exc));return None
+    st.caption("Minimum input: Compound and m/z. Formula, RT and internal standard are optional. "
+               "Missing RT searches the full trace; defaults are MS1, 5 ppm and no internal-standard correction. "
+               "Add optional columns to adjust Da/ppm tolerance, polarity, acquisition function or other settings. "
+               "Peak areas and responses need no calibration; concentrations require standards with levels.")
+    optional=st.multiselect('Optional compound columns',[c for c in Q.METHOD_COLUMNS if c not in ('Compound','m/z')],
+                            default=[],key='qb_method_visible_optional',help='Hiding a column keeps its stored settings. Compound and m/z always remain visible. A formula can supply m/z when the mass is blank.')
     with st.expander("Load or save the compound list · method templates"):
         up = st.file_uploader("Compound or mass list (CSV/TXT/Excel — any column names: you map them below)",
                               type=["csv", "xlsx", "txt", "tsv"], key="qb_method_up")
@@ -238,12 +251,14 @@ def _method_box():
                    "ToF-MRM); a function number restricts the compound to one acquisition function (e.g. MSᴱ "
                    "function 2 = high energy, or a second full-scan function). Empty = MS1 of any function.")
     m = st.data_editor(m, hide_index=True, num_rows="dynamic", key=f"qb_method_ed_{S.get('qb_method_ver', 0)}",
-                       height=260,
+                       height=260,column_order=['Compound','m/z']+optional,
                        column_config={"Is internal standard": st.column_config.CheckboxColumn(),
+                                      "Full-run RT fallback":st.column_config.CheckboxColumn(),
                                       "Polarity": st.column_config.SelectboxColumn(options=Q.POLARITIES),
                                       "Adduct": st.column_config.SelectboxColumn(
                                           options=["[M+H]+", "[M+Na]+", "[M+NH4]+", "[M+K]+", "[M]+", "[M-H]-",
                                                    "[M+Cl]-", "[M+HCOO]-", "[M]-"])})
+    m["Is internal standard"]=Q.checkbox_values(m["Is internal standard"],"Is internal standard")
     S["qb_method"] = m
     try:
         meth = Q.prepare_method(m)
@@ -319,7 +334,7 @@ MAP_FIELDS = {"Compound": ["compound", "compound name", "analyte", "name", "peak
               "Q3 (MRM)": ["q3", "product", "daughter"], "Qualifier Q3 (MRM)": ["qualifier q3", "q3 qual"],
               "Group": ["group", "class", "category"], "Limit": ["limit", "eqs", "mrl", "threshold"]}
 SETTING_KEYS = ["qb_resp", "qb_model", "qb_weight", "qb_origin", "qb_sn", "qb_smooth", "qb_base", "qb_pmodel",
-                "qb_pick", "qb_rttol", "qb_irtol"]
+                "qb_pick", "qb_rttol", "qb_irtol", "qb_rt_fallback"]
 
 
 def _guess_col(cols, words, used):
@@ -366,14 +381,12 @@ def _mapping_import(up):
     rt_unit = st.radio("Imported retention-time units", ["Minutes", "Seconds"], horizontal=True, key="qb_map_rt_unit")
     if st.button("✅ Use this list", type="primary", key="qb_map_use"):
         out = pd.DataFrame({f: t[col] for f, col in mapping.items()}).reindex(columns=Q.METHOD_COLUMNS)
-        if "Is internal standard" in mapping:
-            v = t[mapping["Is internal standard"]].astype(str).str.lower()
-            out["Is internal standard"] = v.str.contains("internal|istd|^is$|true|yes|1", regex=True)
         out = out.dropna(subset=["Compound"])
         if rt_unit == "Seconds":
             for col in ("RT (min)", "RT window (min)"):
                 out[col] = pd.to_numeric(out[col], errors="coerce") / 60
         try:
+            out["Is internal standard"]=Q.checkbox_values(out["Is internal standard"],"Is internal standard")
             Q.prepare_method(out)
         except (ValueError, KeyError) as exc:
             st.error(f"Compound list not imported: {exc}")
@@ -528,6 +541,10 @@ def render():
             st.info("Add at least one compound.")
             return
         st.markdown("**4. Settings and processing**")
+        fallback=st.checkbox('Search full run if no peak is found near the expected RT',False,key='qb_rt_fallback',
+                            help='Quantification: keep a full-run XIC, try the expected RT first, then search the full trace if there is no detected peak or it is below minimum S/N. Reprocess after changing this option. Out-of-window candidates are flagged for identity review. MS level, function, polarity and mass windows still apply.')
+        meth['Full-run RT fallback']=meth['Full-run RT fallback'] | fallback
+        if fallback:st.caption('Full-run fallback is enabled. Reprocess the batch to retain the full trace; outside-RT results are candidates requiring review. Leave RT blank for an unconditional full-run m/z search.')
         c = st.columns(5)
         response = c[0].selectbox("Response", ["Area", "Height"], key="qb_resp")
         model = c[1].selectbox("Calibration model", Q.MODELS, key="qb_model")

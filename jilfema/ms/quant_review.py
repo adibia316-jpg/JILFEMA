@@ -18,6 +18,8 @@ def method_changes(used, current):
                 changes.append((name,field,'Re-extract'))
         if str(x.get('More qualifier m/z','') or '') != str(y.get('More qualifier m/z','') or ''):
             changes.append((name,'More qualifier m/z','Re-extract'))
+        if bool(x.get('Full-run RT fallback',False)) != bool(y.get('Full-run RT fallback',False)):
+            changes.append((name,'Full-run RT fallback','Re-extract'))
         if 'Polarity' not in used or polarity_policy(x) != polarity_policy(y):
             changes.append((name,'Polarity policy','Re-extract'))
         old_rt,new_rt=x.get('RT (min)',np.nan),y.get('RT (min)',np.nan)

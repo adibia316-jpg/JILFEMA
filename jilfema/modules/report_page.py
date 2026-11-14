@@ -134,6 +134,8 @@ def render(df):
         if st.session_state.pop("_methods_msg", None):
             st.success("Added at the top of the report (and the references at the end). Edit them below.")
     activity_box()
+    from jilfema.modules.bibliography_page import panel as bibliography_panel
+    bibliography_panel()
     its = report.items()
     if not its:
         st.info("The report is empty. Go to any module and click **➕ Add table to report** or "

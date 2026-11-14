@@ -111,3 +111,11 @@ Version 1.0.16 includes offline mode-of-action summaries, referenced annotations
 ## Compact endpoint comparison (1.0.17)
 
 The shared endpoint view supports removable/restorable columns, source-result choices, expandable study details and horizontal log-axis charts. CSV exports match the visible compact columns; Excel includes the comparison and source evidence sheets. Synthetic Linux browser tests do not establish physical iPad compatibility.
+
+## Minimal target method (1.0.18)
+
+Compound and m/z suffice for peak extraction; optional columns retain stored method settings. Imported checkbox/text fields are normalized before editing. Calibrated concentration requires standards and levels. Physical iPad execution remains unverified.
+
+## Credits and references (1.0.18)
+
+Report → Credits & references collects saved source metadata, allows manual review, exports APA-style or numbered drafts and inserts a bibliography into reports. Software metadata availability depends on the browser runtime. References and selection choices remain local and persist in project files.

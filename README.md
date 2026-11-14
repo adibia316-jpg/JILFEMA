@@ -472,3 +472,9 @@ recognised as separators, including European decimal commas when `;` separates t
 ![Design space](docs/modr.png)
 ![Desirability](docs/desirability.png)
 ![Parent → TP kinetics](docs/kinetics.png)
+
+## Developer credit
+
+Developed by **Adibia .U. Nathan**. The app and source metadata retain this credit.
+
+Copyright (c) 2026 Adibia .U. Nathan. All rights reserved. See [COPYRIGHT.md](COPYRIGHT.md).

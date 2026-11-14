@@ -137,6 +137,19 @@ class LazyRun(Run):
             pass
         self._reader = None
 
+    def close(self):
+        """Release the indexed source file explicitly, including on Windows."""
+        with self._lock:
+            self._reopen()
+            self._lru.clear()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
+        return False
+
     def load(self, scan_id):
         """One full spectrum from the file. The file handle is shared, so reads are serialised (Streamlit can run
         two reruns at once); a failed read is retried once with a fresh handle before reporting a damaged scan."""

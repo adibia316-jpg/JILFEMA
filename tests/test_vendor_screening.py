@@ -101,15 +101,19 @@ def test_indexed_xic_reads_only_selected_polarity_and_rt_range():
     run=Run('synthetic',scans,'synthetic')
     with tempfile.TemporaryDirectory() as folder:
         path=str(Path(folder)/'bounded.mzML');I.write_mzml(run,path)
-        lazy=I.read_run(path,lazy=True)
-        loaded=[];original=lazy.load
-        def counted(scan_id):
-            loaded.append(scan_id);return original(scan_id)
-        lazy.load=counted
-        x,y=lazy.xic(200.,exact=True,polarity='positive',rt_range=(.8,1.2))
-        fx,fy=run.xic(200.,polarity='positive',rt_range=(.8,1.2))
-        np.testing.assert_allclose(x,fx);np.testing.assert_allclose(y,fy)
-        assert len(loaded)==len(x)==5
+        with I.read_run(path,lazy=True) as lazy:
+            loaded=[];original=lazy.load
+            def counted(scan_id):
+                loaded.append(scan_id);return original(scan_id)
+            lazy.load=counted
+            x,y=lazy.xic(200.,exact=True,polarity='positive',rt_range=(.8,1.2))
+            fx,fy=run.xic(200.,polarity='positive',rt_range=(.8,1.2))
+            np.testing.assert_allclose(x,fx);np.testing.assert_allclose(y,fy)
+            assert len(loaded)==len(x)==5
+        assert lazy._reader is None
+        moved=Path(path).with_name('closed.mzML')
+        Path(path).rename(moved)  # Windows rejects this if the source handle is still open.
+        moved.unlink()
 
 
 def test_screening_unknown_noise_requires_review_instead_of_absence():

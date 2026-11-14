@@ -26,6 +26,13 @@ def panel(context,key):
         st.caption('Links open in your browser when clicked. Automated lookups use the Online look-ups switch. '
                    'A reference link does not mean its models run inside JILFEMA. Cite the specific record/study, '
                    'model/version and access date for a value; a directory link alone is not its evidence.')
+        credit=st.multiselect('Reference sites to credit', [r[0] for r in rows],key=key+'_credit_sites')
+        if st.button('Add selected sites to bibliography',disabled=not credit,key=key+'_credit_add'):
+            from jilfema import bibliography as B
+            incoming=[B.record(Title=name,URL=url,Context=note,Type='Reference site (user-selected)') for name,url,note,_ in rows if name in credit]
+            st.session_state['bibliography_records']=B.merge(st.session_state.get('bibliography_records',[]),incoming)
+            st.session_state['bib_version']=st.session_state.get('bib_version',0)+1
+            st.success('Added to Report → Credits & references. Review metadata before citing.')
         frame=pd.DataFrame([{'Source':r[0],'URL':r[1],'Use / access':r[2]} for r in rows])
         st.download_button('Download reference-site directory',frame.to_csv(index=False).encode(),
                            'reference_sites.csv','text/csv',key=key+'_directory')
