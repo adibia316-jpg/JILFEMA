@@ -158,7 +158,8 @@ def render(base):
             front=['Compound','Kind','Parameter / model','Endpoint','Value','Qualifier','MinValue','MinQualifier','MaxValue','MaxQualifier','Unit','Evidence type','DomainResult','Domain check','MetaData']
             ordered=table[[c for c in front if c in table]+[c for c in table if c not in front]]
             st.dataframe(ordered,hide_index=True,use_container_width=True)
-        st.download_button('Download Toolbox evidence CSV',table.to_csv(index=False).encode('utf-8-sig'),'toolbox_evidence.csv','text/csv',key='tb_csv')
+            st.download_button('Download Toolbox evidence CSV',table.to_csv(index=False).encode('utf-8-sig'),'toolbox_evidence.csv','text/csv',key='tb_csv')
+        else:st.warning('The saved responses contain no tabular evidence rows. CSV export is unavailable. Review the raw response and retrieval errors, or save JSON for diagnosis.')
         st.download_button('Save full Toolbox evidence JSON',json.dumps(records,indent=2,ensure_ascii=False),'toolbox_evidence.json','application/json',key='tb_json')
         with st.expander('Raw Toolbox responses and references'):st.json(records)
         if st.button('Clear saved Toolbox evidence',key='tb_clear_records'):

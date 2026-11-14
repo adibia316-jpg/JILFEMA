@@ -1535,4 +1535,29 @@ SECTIONS = [('',
   'context validation, deduplication, CSV identity rejection, project persistence/clearing and offline UI behaviour. '
   'The live PubChem adapter was exercised for clarithromycin. Broader regression checks cover ecotoxicology, '
   'property tables, endpoint filtering, MS workflows, help and tablet consistency. Physical Windows/iPad execution '
-  "and the user's local Toolbox instance are not revalidated by this feature.")]
+  "and the user's local Toolbox instance are not revalidated by this feature."),
+ ('1.0.17 · Compact endpoint comparison',
+  '1.0.17 · Compact endpoint comparison',
+  'Choose results and sources selects one result per compound, organism, endpoint and unit when alternatives exist. '
+  'Exposure hours and evidence type remain in each compact cell; fish LC50 is never renamed EC50. No data means '
+  'missing under the current filters, while Choose result means alternatives need review. Results are not '
+  'automatically pooled into medians and row counts are not represented as study counts. Reviewed selections persist '
+  'in project files; changed structures or records require a new choice. Display choices do not overwrite model '
+  'inputs or PNEC/GHS calculations.\n'
+  'Charts default to horizontal logarithmic concentration axes and the selected table results. Chart options offers '
+  'all filtered evidence, vertical layout and organism selection; Chart colours retains palette, shades and custom '
+  'colours. Bounds remain in the table and are omitted from exact-value bars. Aquatic mg/L and receptor nM remain '
+  'separate. Excel exports include Comparison, Selected evidence and All filtered evidence sheets. Empty Toolbox '
+  'responses now disable CSV export and show a diagnostic message; raw JSON remains available. This does not recover '
+  'records absent from a Toolbox response.'),
+ ('1.0.17 · Compact endpoint comparison',
+  'Validation and limits',
+  'Synthetic-data tests verify source selection, structure/value invalidation, missing values, endpoint separation, '
+  'qualifiers, column removal, project persistence, workbook sheet contents and horizontal logarithmic charts. '
+  'Browser screenshots show the running Python application with synthetic records. Original chat example values are '
+  'not loaded as verified evidence. This update does not introduce a new EC50 estimator or online database '
+  'integration. Toolbox records absent from the source response cannot be reconstructed. Physical Windows and iPad '
+  'testing is still required.\n'
+  'Optional source display: Show source beside each value adds provider names inside the endpoint cells. Hide or '
+  'restore the separate Data Source column with Columns to display. Hiding a source label does not delete references '
+  'or change measured/predicted labels.')]

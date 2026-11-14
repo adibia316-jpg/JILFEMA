@@ -107,3 +107,7 @@ Version 1.0.14 adds saved Toolbox evidence review. Live Toolbox access requires 
 Version 1.0.15 adds endpoint evidence entry/import, cyanobacteria and AR/ER context, EC10/EC50 table filters and selectable organism plots. Missing prediction values remain missing. Physical iPad execution is unverified.
 
 Version 1.0.16 includes offline mode-of-action summaries, referenced annotations, CSV/JSON evidence and optional PubChem lookup. Physical iPad execution remains unverified.
+
+## Compact endpoint comparison (1.0.17)
+
+The shared endpoint view supports removable/restorable columns, source-result choices, expandable study details and horizontal log-axis charts. CSV exports match the visible compact columns; Excel includes the comparison and source evidence sheets. Synthetic Linux browser tests do not establish physical iPad compatibility.

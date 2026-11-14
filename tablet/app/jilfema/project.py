@@ -24,7 +24,7 @@ STORE = "_jilfema_kept_widgets"
 PAGE_OF = "_jilfema_key_page"
 # session values saved besides the kept widget settings (all plain text/numbers)
 EXTRA_KEYS = ["nav_page", "data_name", "rep_title", "rep_author", "rep_project", "rep_summary", "help_chat",
-              "help_chat_ctx", "ep_epi_records", "ep_chart_labels", "tb_records", "ec_extra_records", "moa_records", "seq_source_metadata", "seq_online_reference_fasta", "seq_online_reference_metadata"]
+              "help_chat_ctx", "ep_epi_records", "ep_chart_labels", "tb_records", "ec_extra_records", "ep_endpoint_choices", "moa_records", "seq_source_metadata", "seq_online_reference_fasta", "seq_online_reference_metadata"]
 
 
 # ------------------------------------------------------------------------------------------------ encoding
@@ -177,10 +177,12 @@ def read(data):
 def apply(S, proj):
     """Put an opened project into the session-state mapping S (replacing the current session's work)."""
     from jilfema import activity
+    # Isolate source-choice widgets from the session being replaced.
+    S["ep_endpoint_choice_version"]=int(S.get("ep_endpoint_choice_version",0))+1
     for k in (STORE, "report_items", "built", "mi_result", "seq_tree_result", "seq_ident", "_help_memory",
               "seq_source_metadata", "seq_online_reference_fasta", "seq_online_reference_metadata", "seq_records", "seq_aln",
               "ep_epi_records", "ep_epi_toxicity", "ep_epi_errors", "ep_chart_labels",
-              "ec_extra_records", "ep_endpoint_table", "moa_records", "moa_table", "tb_client", "tb_connection", "tb_matches", "tb_records", "tb_calculators", "tb_models", "tb_positions", "tb_endpoints", "tb_errors", "tb_retrieval_errors"):
+              "ec_extra_records", "ep_endpoint_choices", "ep_compact_table", "ep_compact_selected", "ep_endpoint_table", "moa_records", "moa_table", "tb_client", "tb_connection", "tb_matches", "tb_records", "tb_calculators", "tb_models", "tb_positions", "tb_endpoints", "tb_errors", "tb_retrieval_errors"):
         if k in S:
             del S[k]
     kept = proj["settings"].get("kept", {})

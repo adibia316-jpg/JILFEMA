@@ -1,6 +1,13 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### Compact endpoint table and horizontal chart (1.0.17)
+Fate & toxicity prediction now uses a compact comparison as the default endpoint table. Choose 50%, 10% or all effect levels, compounds and organisms. Columns to display adds or removes columns without deleting evidence; exports of the compact view use the displayed columns. Show source beside each value optionally adds provider names inside endpoint cells; the separate Data Source column can also be hidden or restored. References remain saved when source labels are hidden. More filters contains exact endpoint types and data sources. Study details and references expands the original records within the same view.
+
+Choose results and sources selects one result per compound, organism, endpoint and unit when alternatives exist. Exposure hours and evidence type remain in each compact cell; fish LC50 is never renamed EC50. No data means missing under the current filters, while Choose result means alternatives need review. Results are not automatically pooled into medians and row counts are not represented as study counts. Reviewed selections persist in project files; changed structures or records require a new choice. Display choices do not overwrite model inputs or PNEC/GHS calculations.
+
+Charts default to horizontal logarithmic concentration axes and the selected table results. Chart options offers all filtered evidence, vertical layout and organism selection; Chart colours retains palette, shades and custom colours. Bounds remain in the table and are omitted from exact-value bars. Aquatic mg/L and receptor nM remain separate. Excel exports include Comparison, Selected evidence and All filtered evidence sheets. Empty Toolbox responses now disable CSV export and show a diagnostic message; raw JSON remains available. This does not recover records absent from a Toolbox response.
+
 ### Modes of action and targets (1.0.16)
 Open Mode of action · mechanisms, targets and biological context in Fate & toxicity prediction or the MS Compound property table. Review structure-matched offline mechanisms, targets, action type, organism relevance and source references. Enable Online look-ups to retrieve PubChem mechanism references for selected structures; unknown mechanisms remain unknown. Add/import referenced mechanisms, hypotheses or predictions and save CSV/JSON or a project.
 

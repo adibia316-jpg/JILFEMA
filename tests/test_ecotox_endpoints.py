@@ -86,7 +86,8 @@ def test_filters_and_cyano_only_chart():
         assert not at.exception,at.exception
         figure=next(v['fig'] for k,v in at.session_state['_gallery'].items() if k.endswith('|ep_endpoint_plot_mg_L'))
         assert len(figure.data)==1 and 'Cyanobacteria' in figure.data[0].name
-        assert list(figure.data[0].x)==['Demo A'] and list(figure.data[0].y)==[.02]
+        assert list(figure.data[0].y)==['Demo A'] and list(figure.data[0].x)==[.02]
+        assert figure.layout.xaxis.type=='log' and figure.data[0].orientation=='h'
         at.selectbox(key='ep_endpoint_level').set_value('10%').run()
         table=at.session_state['ep_endpoint_table']
         assert set(table['Effect level (%)'])=={10} and table.Compound.tolist()==['Demo A']
@@ -94,10 +95,11 @@ def test_filters_and_cyano_only_chart():
         at.multiselect(key='ep_endpoint_compounds').set_value(['Demo B']).run()
         assert at.session_state['ep_endpoint_table'].empty
         at.selectbox(key='ep_endpoint_level').set_value('50%').run()
+        at.multiselect(key='ep_endpoint_groups').set_value(['AR','ER']).run()
         at.multiselect(key='ep_endpoint_plot_groups').set_value(['AR','ER']).run()
         assert not at.exception,at.exception
         figure=next(v['fig'] for k,v in at.session_state['_gallery'].items() if k.endswith('|ep_endpoint_plot_nM'))
-        assert len(figure.data)==2 and {float(t.y[0]) for t in figure.data}=={500.,10.}
+        assert len(figure.data)==2 and {float(t.x[0]) for t in figure.data}=={500.,10.}
         assert all('Antagonist' not in t.name for t in figure.data)  # qualified IC50 excluded from exact bars
 
 

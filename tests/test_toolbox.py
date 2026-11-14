@@ -144,6 +144,18 @@ def test_ms_property_page_exposes_local_connector_without_auto_requests():
         assert at.button(key='tb_connect').disabled
 
 
+def test_empty_response_does_not_offer_an_empty_csv():
+    from streamlit.testing.v1 import AppTest
+    code="import streamlit as st,pandas as pd\nfrom jilfema.modules.toolbox_page import render\n"
+    code+="st.session_state.setdefault('tb_records',[{'Compound':'Demo','SMILES':'CCO','Kind':'Database','Result':[]}])\n"
+    code+="render(pd.DataFrame([{'Compound':'Demo','SMILES':'CCO'}]))\n"
+    at=AppTest.from_string(code,default_timeout=30).run()
+    assert not at.exception,at.exception
+    assert any('no tabular evidence rows' in w.value for w in at.warning)
+    buttons=at.get('download_button')
+    assert len(buttons)==1 and buttons[0].label=='Save full Toolbox evidence JSON'
+
+
 if __name__=='__main__':
     for name,fn in list(globals().items()):
         if name.startswith('test_'):fn();print('passed:',name,flush=True)

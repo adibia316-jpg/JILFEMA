@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.17 · Compact endpoint comparison
+
+- Reuse the existing endpoint view as a compact compound-by-organism comparison with removable/restorable columns, expandable study details and source-result choices.
+- Keep endpoint labels, qualifiers, exposure time, missing values and prediction labels; do not silently pool alternatives or invent study counts. Persist reviewed choices with source/structure invalidation.
+- Default to horizontal log-axis charts linked to selected results; retain chart colours, vertical layout, filters and all-evidence review.
+- Export nonempty compact CSV and multi-sheet Excel with selected and supporting evidence; prevent empty Toolbox evidence CSV downloads. Update help, manuals, screenshots and tablet copy.
+
 ## 1.0.16 · Source-linked modes of action and targets
 
 - Add an MoA panel in ecotoxicology and MS properties with 15 structure-linked offline pharmacological summaries, targets, biological context and original references.
