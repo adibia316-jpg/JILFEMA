@@ -30,10 +30,16 @@ def _db_table(dbs):
     if not dbs:
         return pd.DataFrame(columns=["Name", "Formula", "Mass"])
     d = pd.concat(dbs, ignore_index=True)
-    if "Mass" not in d or d["Mass"].isna().all():
-        d["Mass"] = [chem.monoisotopic_mass(chem.parse_formula(f)) if isinstance(f, str) and f else np.nan
-                     for f in d.get("Formula", pd.Series([""] * len(d)))]
-    d["Mass"] = pd.to_numeric(d["Mass"], errors="coerce")
+    if 'Mass' not in d:d['Mass']=np.nan
+    d['_mass_source']='Provided neutral mass'
+    d['Mass']=pd.to_numeric(d['Mass'],errors='coerce')
+    missing=~np.isfinite(d['Mass'])
+    d.loc[missing,'_mass_source']='Calculated from formula'
+    for index in d.index[missing]:
+        formula=d.at[index,'Formula'] if 'Formula' in d else ''
+        try:d.at[index,'Mass']=chem.monoisotopic_mass(chem.parse_formula(formula)) if isinstance(formula,str) and formula else np.nan
+        except ValueError:d.at[index,'Mass']=np.nan
+    d.loc[~np.isfinite(d['Mass'])|(d['Mass']<=0),'Mass']=np.nan
     rtc = next((c for c in d.columns if str(c).lower() in ("rt", "rt (min)", "retention time", "retention_time")),
                None)
     d["_rt"] = pd.to_numeric(d[rtc], errors="coerce") if rtc else np.nan
@@ -70,19 +76,21 @@ def ms2_index(runs, progress=None):
     for k, n in enumerate(names):
         r = runs[n]
         for i, s in enumerate(r.spectra):
-            if s.ms_level >= 2 and np.isfinite(s.precursor_mz) and np.isfinite(s.rt):
-                rows.append((n, i, float(s.precursor_mz), float(s.rt), float(s.tic)))
+            if s.ms_level >= 2 and np.isfinite(s.precursor_mz) and s.precursor_mz>0 and np.isfinite(s.rt) and np.isfinite(s.tic) and s.tic>0:
+                rows.append((n, i, float(s.precursor_mz), float(s.rt), float(s.tic),str(s.polarity),int(s.function)))
         if progress:
             progress((k + 1) / len(names))
-    return pd.DataFrame(rows, columns=["run", "i", "precursor", "rt", "tic"])
+    return pd.DataFrame(rows, columns=["run", "i", "precursor", "rt", "tic", "polarity", "function"])
 
 
-def best_ms2(runs, idx, mz, rt, ppm=10.0, rt_tol=0.1, prec_tol_da=0.02):
+def best_ms2(runs, idx, mz, rt, ppm=10.0, rt_tol=0.1, prec_tol_da=0.02, polarity=None, function=None):
     """The most intense MS/MS scan of a precursor near (mz, rt), or None."""
     if idx is None or idx.empty:
         return None
     tol = max(prec_tol_da, mz * ppm * 1e-6)
     m = idx[(np.abs(idx["precursor"] - mz) <= tol) & (np.abs(idx["rt"] - rt) <= rt_tol)]
+    if polarity is not None and 'polarity' in m:m=m[m['polarity'].eq(polarity)]
+    if function is not None and 'function' in m:m=m[m['function'].eq(function)]
     if m.empty:
         return None
     r = m.loc[m["tic"].idxmax()]
@@ -137,7 +145,7 @@ def annotate(table, samples, polarity="positive", dbs=None, libraries=None, runs
     pred_tol = max(rt_tol, float(rt_model["rmse_cv"])) if rt_model is not None else rt_tol
     for k, f in enumerate(feats):
         mz, rt = float(table.at[f, "mz"]), float(table.at[f, "rt"])
-        ms2 = best_ms2(runs, idx, mz, rt) if idx is not None else None
+        ms2 = best_ms2(runs, idx, mz, rt,ppm=ppm,polarity=polarity) if idx is not None else None
         hits = None
         if ms2 is not None and libraries:
             try:
@@ -151,17 +159,20 @@ def annotate(table, samples, polarity="positive", dbs=None, libraries=None, runs
             neutral = chem.ADDUCTS[ad].neutral(mz) if hasattr(chem.ADDUCTS[ad], "neutral") else None
             if neutral is None:
                 continue
-            tol = neutral * ppm * 1e-6
+            tol = mz * ppm * 1e-6 / (1-ppm*1e-6)
             lo, hi = np.searchsorted(masses, [neutral - tol, neutral + tol])
             for j in range(lo, hi):
                 c = db.iloc[j]
                 theo_mz = chem.ADDUCTS[ad].mz(float(c["Mass"]))
-                cands.append((c, ad, (mz - theo_mz) / theo_mz * 1e6))
+                error=(mz-theo_mz)/theo_mz*1e6
+                if abs(error)<=ppm:cands.append((c,ad,error))
         formulas = {str(c.get("Formula", "")) for c, _, _ in cands}
         for c, ad, err in cands:
             r = {"Feature": f, "m/z": mz, "RT": rt, "Name": c.get("Name", ""), "Formula": c.get("Formula", ""),
                  "Adduct": ad, "Error (ppm)": err, "Mass score": float(np.exp(-0.5 * (err / (ppm / 2)) ** 2)),
-                 "Unique formula": len(formulas) == 1,
+                 "Unique formula": len(formulas) == 1, "Mass source":c.get('_mass_source',''),
+                 "Source":c.get('Source',c.get('Provider','')), "Source URL":c.get('Source URL',c.get('Record URL','')),
+                 "Reference":c.get('Reference',''),
                  "Reference standard verified": verified(c.get("Reference standard verified", False)),
                  "Formula verified": verified(c.get("Formula verified", False)),
                  "Candidate origin": c.get("Candidate origin", "Database / suspect list"),

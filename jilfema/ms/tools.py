@@ -16,8 +16,23 @@ from jilfema.ms import chem
 # ---------------------------------------------------------------- spectral entropy
 
 
+def _valid_spectrum(mz,inten):
+    mz,inten=np.asarray(mz,float),np.asarray(inten,float)
+    if mz.ndim!=1 or inten.ndim!=1 or mz.shape!=inten.shape:raise ValueError('Spectrum masses and intensities must be matching one-dimensional arrays.')
+    keep=np.isfinite(mz)&np.isfinite(inten)&(mz>0)&(inten>0)
+    order=np.argsort(mz[keep],kind='stable')
+    return mz[keep][order],inten[keep][order]
+
+
+def _check_tolerance(tol,unit):
+    if unit not in ('ppm','Da','mDa') or not np.isfinite(tol) or tol<=0:raise ValueError('Spectrum tolerance must be positive and finite, in ppm, Da or mDa.')
+    if unit=='ppm' and tol>=1e6:raise ValueError('Spectrum tolerance in ppm must be less than 1,000,000.')
+
+
 def _centroid(mz, inten, tol, unit):
     """Merge peaks within the tolerance, most intense first (intensity-weighted m/z, summed intensity)."""
+    _check_tolerance(tol,unit)
+    mz,inten=_valid_spectrum(mz,inten)
     while True:
         order = np.argsort(mz)
         mz, inten = mz[order], inten[order].copy()
@@ -30,11 +45,13 @@ def _centroid(mz, inten, tol, unit):
             lo = np.searchsorted(mz, mz[i] - left, "left")
             hi = np.searchsorted(mz, mz[i] + right, "right")
             w = inten[lo:hi]
-            new_mz.append(float((w * mz[lo:hi]).sum() / w.sum()))
+            weights=w/w.max();anchor=mz[lo]
+            new_mz.append(float(anchor+(weights*(mz[lo:hi]-anchor)).sum()/weights.sum()))
             new_int.append(float(w.sum()))
             inten[lo:hi] = 0
         o = np.argsort(new_mz)
         mz, inten = np.array(new_mz)[o], np.array(new_int)[o]
+        if not np.isfinite(mz).all() or not np.isfinite(inten).all():raise ValueError('Spectrum values exceed the supported numerical range.')
         gaps = np.diff(mz)
         need = mz[1:] * tol * 1e-6 if unit == "ppm" else chem.tol_da(0, tol, unit)
         if len(mz) <= 1 or np.all(gaps >= need):
@@ -44,13 +61,16 @@ def _centroid(mz, inten, tol, unit):
 def clean_spectrum(mz, inten, tol=0.02, unit="Da", noise=0.01, max_mz=None):
     """Spectrum prepared for entropy scoring: centroided within 2x tol, peaks below noise x max removed,
     peaks at or above max_mz removed (e.g. precursor m/z - 1.6), intensities summing to 1."""
-    mz, inten = np.asarray(mz, float), np.asarray(inten, float)
-    ok = (mz > 0) & (inten > 0)
+    _check_tolerance(2*tol,unit)
+    if not np.isfinite(noise) or not 0<=noise<=1:raise ValueError('Spectrum noise fraction must be between 0 and 1.')
+    mz, inten = _valid_spectrum(mz,inten)
+    ok = np.ones(len(mz),bool)
     if max_mz:
         ok &= mz <= max_mz
     mz, inten = mz[ok], inten[ok]
     if not len(mz):
         return mz, inten
+    inten=inten/np.max(inten)  # Scale before weighted sums to avoid overflow; final output is normalized.
     mz, inten = _centroid(mz, inten, 2 * tol, unit)
     keep = inten >= noise * inten.max()
     mz, inten = mz[keep], inten[keep]

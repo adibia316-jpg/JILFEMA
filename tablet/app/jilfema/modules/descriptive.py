@@ -13,7 +13,7 @@ def summarize(s, conf):
     mean, sd = s.mean(), s.std(ddof=1)
     sem = sd / np.sqrt(n) if n > 1 else np.nan
     half = stats.t.ppf(0.5 + conf / 2, n - 1) * sem if n > 1 else np.nan
-    sw_p = stats.shapiro(s).pvalue if 3 <= n <= 5000 else np.nan
+    sw_p = stats.shapiro(s).pvalue if 3 <= n <= 5000 and s.nunique() > 1 else np.nan
     return pd.Series({
         "n": n, "Mean": mean, "SD": sd, "RSD %": 100 * sd / mean if mean else np.nan,
         "SEM": sem, f"CI{int(conf * 100)} low": mean - half, f"CI{int(conf * 100)} high": mean + half,
@@ -53,6 +53,9 @@ def render(df):
         show_fig(px.histogram(df, x=var, color=color, marginal="box", barmode="overlay", opacity=0.7))
     with c2:
         s = df[var].dropna()
+        if len(s) < 2 or not np.isfinite(s).all():
+            st.info("Q–Q plotting needs at least two finite observations.")
+            return
         (osm, osr), (slope, intercept, _) = stats.probplot(s)
         fig = px.scatter(x=osm, y=osr, labels={"x": "Theoretical quantiles", "y": f"Ordered {var}"},
                          title="Normal Q-Q plot")

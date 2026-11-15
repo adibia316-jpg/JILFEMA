@@ -108,12 +108,8 @@ def _polarity(general):
 
 
 def _cache_path(raw):
-    parts = []
-    for f in sorted(os.listdir(raw)):
-        if f.upper().endswith((".DAT", ".IDX")):
-            st = os.stat(os.path.join(raw, f))
-            parts.append(f"{f}:{st.st_size}:{int(st.st_mtime)}")
-    key = f"{os.path.abspath(raw)}|{'|'.join(parts)}|{READER_VERSION}|{CACHE_PEAKS}"
+    from jilfema.ms.io import source_metadata_key
+    key=f"{source_metadata_key(raw)}|{READER_VERSION}|{CACHE_PEAKS}"
     return os.path.join(CACHE_DIR, "waters_" + hashlib.sha1(key.encode()).hexdigest() + ".npz")
 
 

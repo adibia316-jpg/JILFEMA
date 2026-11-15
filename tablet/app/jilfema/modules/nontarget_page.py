@@ -671,7 +671,7 @@ def network_tab(res, table, keep, runs):
     tol = c[4].number_input("Fragment tolerance (Da)", 0.001, 0.5, 0.02, key="nt_mn_tol")
     if st.button("▶️ Build the network", type="primary", key="nt_mn_go"):
         with st.spinner("Collecting MS/MS spectra and comparing them…"):
-            spec = N.feature_spectra(table[keep], runs)
+            spec = N.feature_spectra(table[keep], runs,polarity=res.get('polarity') if res.get('polarity') in ('positive','negative') else None)
             S["nt_net"] = (N.molecular_network(spec, ms, mp, tk, mc, tol), len(spec))
     out = S.get("nt_net")
     if not out:

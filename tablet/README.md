@@ -123,3 +123,7 @@ Report → Credits & references collects saved source metadata, allows manual re
 ## Quan peak tolerance (1.0.19)
 
 The quantification peak panel supports ppm/Da tolerance edits and optional active-batch re-extraction when raw runs are loaded. Stored traces alone cannot change extraction windows. Full reprocessing remains subject to browser memory limits; physical iPad operation is not verified.
+
+## MS workflow audit (1.0.20)
+
+The shared Python MS code includes stronger method/level validation, numerical calibration and confirmation checks, spectrum filtering, library/suspect fixes and selected-peak diagnostic ZIPs. R documentation is a method reference only. Vendor converters still require a desktop; browser memory and physical iPad verification limits remain.

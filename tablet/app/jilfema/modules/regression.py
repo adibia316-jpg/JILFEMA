@@ -26,12 +26,13 @@ def render(df):
             fig = px.imshow(corr, text_auto=".2f", color_continuous_scale="RdBu_r", zmin=-1, zmax=1,
                             title=f"{method.title()} correlation")
             show_fig(fig)
-            pvals = pd.DataFrame(np.ones((len(cols), len(cols))), index=cols, columns=cols)
+            pvals = pd.DataFrame(np.full((len(cols), len(cols)), np.nan), index=cols, columns=cols)
             fn = {"pearson": stats.pearsonr, "spearman": stats.spearmanr, "kendall": stats.kendalltau}[method]
             for i, a in enumerate(cols):
                 for b in cols[i + 1:]:
-                    d = df[[a, b]].dropna()
-                    pvals.loc[a, b] = pvals.loc[b, a] = fn(d[a], d[b])[1]
+                    d = df[[a, b]].replace([np.inf, -np.inf], np.nan).dropna()
+                    if len(d) >= 3 and d[a].nunique() > 1 and d[b].nunique() > 1:
+                        pvals.loc[a, b] = pvals.loc[b, a] = fn(d[a], d[b])[1]
             with st.expander("p-values"):
                 st.dataframe(pvals.style.format(precision=4))
             download_df(corr, "correlation_matrix")
@@ -48,6 +49,11 @@ def render(df):
             logy = c2.checkbox("log10(Y)")
             note(df, [x, y])
             d = df[[x, y]].dropna()
+            if (not np.isfinite(d.to_numpy(float)).all() or len(d) <= deg + 1
+                    or d[x].nunique() <= deg or (logx and (d[x] <= 0).any())
+                    or (logy and (d[y] <= 0).any())):
+                st.warning("Use finite data, more observations than coefficients, distinct X values, and positive values for log transforms.")
+                return
             xv = np.log10(d[x]) if logx else d[x]
             yv = np.log10(d[y]) if logy else d[y]
             X = sm.add_constant(np.column_stack([xv ** i for i in range(1, deg + 1)]), has_constant="add")
@@ -83,7 +89,12 @@ def render(df):
         xs = st.multiselect("Predictors (X)", [c for c in num if c != y], key="mr_x")
         if xs:
             d = df[[y] + xs].dropna()
-            res = sm.OLS(d[y], sm.add_constant(d[xs], has_constant="add")).fit()
+            design = sm.add_constant(d[xs], has_constant="add")
+            if (not np.isfinite(d.to_numpy(float)).all() or len(d) <= design.shape[1]
+                    or np.linalg.matrix_rank(design) < design.shape[1]):
+                st.warning("Multiple regression needs finite complete observations, residual degrees of freedom, and independent predictors.")
+                return
+            res = sm.OLS(d[y], design).fit()
             m = st.columns(3)
             m[0].metric("R²", f"{res.rsquared:.4f}")
             m[1].metric("Adj. R²", f"{res.rsquared_adj:.4f}")

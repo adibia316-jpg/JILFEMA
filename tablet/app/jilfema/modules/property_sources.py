@@ -95,9 +95,28 @@ def panel(table,ph,key):
                                             'Value':st.column_config.NumberColumn(),
                                             'Evidence type':st.column_config.SelectboxColumn(options=['Experimental (reported)','Reported (review)','Predicted','User-entered / existing'])})
         upload=st.file_uploader('Import property evidence (CSV / Excel)',type=['csv','tsv','xlsx'],key=key+'_upload')
-        if st.button('Add imported / entered evidence for review',key=key+'_import'):
+        frame = manual
+        import_error = False
+        if upload is not None:
             try:
-                frame=pd.read_excel(upload) if upload is not None and upload.name.endswith('.xlsx') else pd.read_csv(upload,sep=None,engine='python') if upload is not None else manual
+                from jilfema.common import read_table
+                sheet = None
+                if upload.name.lower().endswith('.xlsx'):
+                    book = pd.ExcelFile(upload)
+                    sheet = st.selectbox('Worksheet', book.sheet_names, key=key+'_sheet')
+                header = st.number_input('Header row (1 = first row)', min_value=1, value=1, step=1, key=key+'_header')
+                upload.seek(0)
+                frame = read_table(upload, sheet_name=sheet, header=int(header)-1)
+                if frame.empty:
+                    raise ValueError('The selected table has no data rows. Choose another worksheet/header or export populated records.')
+                st.caption(f'Import preview · {len(frame)} rows · {len(frame.columns)} columns')
+                st.dataframe(frame.head(100), hide_index=True)
+                st.caption('Required evidence columns: Compound, Property, Value and Units. Keep Provider, Record URL and Reference for attribution.')
+            except Exception as exc:
+                import_error = True
+                st.error(f'Cannot preview evidence: {exc}')
+        if st.button('Add imported / entered evidence for review', key=key+'_import', disabled=import_error):
+            try:
                 current=E.import_evidence(current,frame)
                 st.success('Evidence added for review. Select the values to use.')
                 st.session_state[key+'_needs_rerun']=True

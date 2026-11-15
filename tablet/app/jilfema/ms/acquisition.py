@@ -43,7 +43,7 @@ def describe(run):
         elif lvl == 1:
             if len(sp) < 0.2 * biggest and len(full_ms1) > 1:
                 mode = "Lock mass / reference (likely)"
-            elif len(full_ms1) > 1 and func > 1 and func == min(f for f, lv, t in full_ms1 if f > 1):
+            elif len(full_ms1) > 1 and func > 1 and any(f>1 for f,lv,t in full_ms1) and func == min(f for f, lv, t in full_ms1 if f > 1):
                 mode = "MSᴱ / All Ions — high energy (likely)"
             elif len(full_ms1) > 1:
                 mode = "MSᴱ / All Ions — low energy (likely)" if func == min(f for f, _, _ in full_ms1) else "Full-scan MS"
@@ -136,7 +136,12 @@ def integrate(t, y, lo=None, hi=None, baseline="linear"):
     """Peak area (intensity × min and × s), height, apex time, width at half height and signal-to-noise between
     lo and hi (whole trace if None). Baseline: 'linear' between the window ends, or 'none'."""
     t, y = np.asarray(t, float), np.asarray(y, float)
-    o = np.argsort(t)
+    if t.ndim!=1 or y.ndim!=1 or t.shape!=y.shape:raise ValueError('Chromatogram times and intensities must have matching shapes.')
+    if baseline not in ('linear','none'):raise ValueError('Choose linear or none baseline.')
+    finite=np.isfinite(t)&np.isfinite(y);t,y=t[finite],y[finite]
+    if not len(t):return {'Area (×min)':0.,'Area (×s)':0.,'Height':0.,'Apex RT':np.nan,'FWHM (s)':np.nan,'S/N':np.nan,'Points':0}
+    if lo is not None and hi is not None and hi<lo:raise ValueError('Integration end must follow the start.')
+    o = np.argsort(t,kind='stable')
     t, y = t[o], y[o]
     if lo is None or hi is None:
         lo, hi = t[0], t[-1]
@@ -151,7 +156,7 @@ def integrate(t, y, lo=None, hi=None, baseline="linear"):
     k = int(np.argmax(sig))
     h = float(sig[k])
     above = np.nonzero(sig >= h / 2)[0]
-    fwhm = (tw[above[-1]] - tw[above[0]]) * 60 if len(above) > 1 else np.nan
+    fwhm = (tw[above[-1]] - tw[above[0]]) * 60 if h>0 and len(above) > 1 else np.nan
     outside = y[~m]
     noise = 1.4826 * np.median(np.abs(outside - np.median(outside))) if len(outside) >= 5 else np.nan
     sn = h / noise if noise and np.isfinite(noise) and noise > 0 else np.nan
@@ -162,6 +167,7 @@ def integrate(t, y, lo=None, hi=None, baseline="linear"):
 def auto_window(t, y, half_width_min=0.15):
     """Integration window around the highest point of the trace."""
     t, y = np.asarray(t, float), np.asarray(y, float)
+    finite=np.isfinite(t)&np.isfinite(y);t,y=t[finite],y[finite]
     if not len(t):
         return None, None
     a = t[int(np.argmax(y))]
@@ -179,10 +185,10 @@ def _trace(scans, mz, tol_da, exact=False):
         if not exact and hasattr(s, "cached_peaks"):
             smz, sint = s.cached_peaks()
             if len(smz) or s.n_peaks == 0:
-                lo, hi = np.searchsorted(smz, [mz - tol_da, mz + tol_da])
+                lo, hi = (np.searchsorted(smz,mz-tol_da,side='left'),np.searchsorted(smz,mz+tol_da,side='right'))
                 y[k] = sint[lo:hi].sum()
                 continue
-        lo, hi = np.searchsorted(s.mz, [mz - tol_da, mz + tol_da])
+        lo, hi = (np.searchsorted(s.mz,mz-tol_da,side='left'),np.searchsorted(s.mz,mz+tol_da,side='right'))
         y[k] = s.intensity[lo:hi].sum()
     return t, y
 

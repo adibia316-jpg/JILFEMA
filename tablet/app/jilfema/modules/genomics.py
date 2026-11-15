@@ -160,7 +160,7 @@ def alignment_page():
     c2.metric("Columns with gaps", f"{100 * np.mean(gap > 0):.1f} %")
     c3.metric("Mean identity", f"{seq.identity_matrix(aln).to_numpy()[np.triu_indices(len(aln), 1)].mean():.1f} %"
               if len(aln) > 1 else "—")
-    start = st.slider("Show columns from", 1, max(1, L - 1), 1, key="seq_aln_start") - 1
+    start = st.slider("Show columns from", 1, L - 1, 1, key="seq_aln_start") - 1 if L > 2 else 0
     width = 150
     sub = M[:, start:start + width]
     if kind == "DNA":

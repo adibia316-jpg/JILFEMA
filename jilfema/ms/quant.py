@@ -190,6 +190,12 @@ def prepare_method(method):
     m["RT (min)"] = pd.to_numeric(m["RT (min)"], errors="coerce")
     m["Qualifier m/z"] = pd.to_numeric(m["Qualifier m/z"], errors="coerce")
     m["Is internal standard"] = checkbox_values(m["Is internal standard"], "Is internal standard")
+    for field in ('RT window (min)','Qualifier m/z','Precursor m/z','Q1 (MRM/SIR)','Q3 (MRM)','Qualifier Q3 (MRM)'):
+        if (m[field].notna() & (m[field]<=0)).any():raise ValueError(field+': use positive values or leave optional fields blank.')
+    if (m['RT (min)'].notna() & (m['RT (min)']<0)).any():raise ValueError('RT (min): retention time cannot be negative.')
+    for field in ('MS level','Function'):
+        values=m[field].dropna()
+        if ((values<1)|(values!=np.floor(values))).any():raise ValueError(field+': use positive whole numbers, not fractions.')
     m["MS level"] = pd.to_numeric(m["MS level"], errors="coerce").fillna(1).astype(int)
     m["Function"] = pd.to_numeric(m["Function"], errors="coerce")       # empty = any function
     m["Precursor m/z"] = pd.to_numeric(m["Precursor m/z"], errors="coerce")  # MS2: product ions of this precursor
@@ -201,6 +207,11 @@ def prepare_method(method):
     bad = set(m["Internal standard"]) - set(m["Compound"]) - {""}
     if bad:
         raise ValueError("Unknown internal standard(s): " + ", ".join(sorted(bad)))
+    is_names=set(m.loc[m['Is internal standard'],'Compound'])
+    assigned=m.loc[m['Internal standard'].ne('')]
+    if any(r['Internal standard']==r['Compound'] for _,r in assigned.iterrows()):raise ValueError('A compound cannot be its own internal standard.')
+    unmarked=set(assigned['Internal standard'])-is_names
+    if unmarked:raise ValueError('Mark the referenced compound(s) as internal standards: '+', '.join(sorted(unmarked)))
     return m
 
 
@@ -364,10 +375,17 @@ def extract(source, method, extra=0.5):
     """All XICs of one file in one pass: {(compound, 'quant'|'qual'): (rt, intensity)}, each from the scans its
     compound uses (MS level, function, precursor) and kept only within its retention-time window ± `extra` min.
     MRM / SIR compounds (with a Q1) are taken from the chromatograms stored in the file."""
-    if isinstance(source, str):
+    owned=None
+    if isinstance(source,str):
         from jilfema.ms import io as msio
-        if msio.vendor_kind(source) or source.lower().endswith(".gz"):
-            source = msio.read_any(source, lazy=False)  # vendor data: read (or convert) once, then as a Run
+        if msio.vendor_kind(source) or source.lower().endswith('.gz'):
+            owned=msio.read_any(source,lazy=True);source=owned
+    try:return _extract_source(source,method,extra)
+    finally:
+        if owned is not None and callable(getattr(owned,'close',None)):owned.close()
+
+
+def _extract_source(source,method,extra=.5):
     mrm = _transitions(source, method, extra)
     wins = _windows(method, extra)
     if not wins:
@@ -624,7 +642,8 @@ def integrate(rt, y, rt_expected=np.nan, window=0.3, start=None, end=None, smoot
         if pick == PEAK_PICKS[1] and np.isfinite(rt_expected):
             apex = int(min(maxima, key=lambda i: abs(rt[i] - rt_expected)))
         else:
-            apex = int(cand[np.argmax(ys[cand])])
+            apex = int(max(maxima,key=lambda i:ys[i]))
+        if np.isfinite(rt_expected) and not (0<apex<len(ys)-1 and ys[apex]>=ys[apex-1] and ys[apex]>ys[apex+1]):return nan
         h = ys[apex]
         if h <= 0:
             return nan
@@ -712,6 +731,8 @@ def peaks(xics, method, samples=None, overrides=None, smooth=5, min_sn=3.0, base
                    "Detection status": status, "Trace points": int(finite.sum()),
                    "Points in RT window": int(inside.sum()),
                    "Maximum XIC intensity": float(np.max(y[finite])) if finite.any() else np.nan}
+            in_peak=finite & (rt>=p['Start']) & (rt<=p['End'])
+            row['Signal scans']=int(len(np.unique(rt[in_peak & (y>0)])))
             if (c, "mz") in x:
                 from jilfema.ms import massacc
                 mrt, mzs = x[(c, "mz")]
@@ -757,8 +778,16 @@ def fit_curve(x, y, model="Linear", weight="None", origin="Include intercept"):
     (linear: 3.3 and 10 × Sy/x / slope) and the equation text. Returns None for insufficient usable standards
     or an ambiguous inverse over the calibration range."""
     x, y = np.asarray(x, float), np.asarray(y, float)
+    if x.ndim!=1 or y.ndim!=1 or x.shape!=y.shape:raise ValueError('Calibration concentrations and responses must be matching one-dimensional arrays.')
+    if model not in MODELS or weight not in WEIGHTS or origin not in ORIGINS:raise ValueError('Choose a supported calibration model, weighting and origin.')
+    real=x[np.isfinite(x)&np.isfinite(y)]
+    if len(real) and (real<0).any():raise ValueError('Calibration concentrations cannot be negative.')
+    finite_y=y[np.isfinite(x)&np.isfinite(y)]
+    if len(np.unique(real))>1 and len(finite_y)>1 and np.ptp(finite_y)<=64*np.finfo(float).eps*max(np.max(np.abs(finite_y)),np.finfo(float).tiny):return None
+    measured=np.ones(len(x),bool)
     if origin.startswith("Include origin"):  # (0, 0) as an extra standard (Xcalibur 'Include')
         x, y = np.r_[x, 0.0], np.r_[y, 0.0]
+        measured=np.r_[measured,False]
     okx = np.isfinite(x) & np.isfinite(y)
     n_lev = len(np.unique(x[okx & (x > 0)]))
     if n_lev == 1:  # one calibration level: single-point calibration through the origin (response factor)
@@ -775,23 +804,29 @@ def fit_curve(x, y, model="Linear", weight="None", origin="Include intercept"):
         model = "Linear"  # a parabola needs three levels
     w = _weights(x, y, weight)
     if origin.startswith("Include origin"):
-        w = np.where(np.isfinite(w), w, np.nanmax(w[np.isfinite(w)]) if np.isfinite(w).any() else 1.0)
+        w[-1]=float(np.max(w[np.isfinite(w)])) if np.isfinite(w).any() else 1.0
     ok = np.isfinite(x) & np.isfinite(y) & np.isfinite(w)
+    real=x[ok & measured]
+    if not len(real):return None
     x, y, w = x[ok], y[ok], w[ok]
+    if len(y)>1 and np.ptp(y)<=64*np.finfo(float).eps*max(np.max(np.abs(y)),np.finfo(float).tiny):return None
     deg = 2 if model == "Quadratic" else 1
     through0 = origin.startswith("Force")
     need = deg + (0 if through0 else 1)  # unknowns: 2 points define a line, 1 a line through zero
     if len(np.unique(x)) < need or len(x) < need:
         return None
-    cols = [x ** k for k in range(0 if not through0 else 1, deg + 1)]
+    scale=float(np.max(np.abs(x))) if len(x) else 1.
+    if scale<=0:return None
+    cols = [(x/scale) ** k for k in range(0 if not through0 else 1, deg + 1)]
     X = np.column_stack(cols)
     sw = np.sqrt(w)
-    beta, *_ = np.linalg.lstsq(X * sw[:, None], y * sw, rcond=None)
+    beta, _,rank,_ = np.linalg.lstsq(X * sw[:, None], y * sw, rcond=None)
+    if rank<X.shape[1]:return None
     a = 0.0 if through0 else float(beta[0])
     rest = beta[1:] if not through0 else beta
-    b = float(rest[0])
-    c = float(rest[1]) if deg == 2 else 0.0
-    pred = a + b * x + c * x ** 2
+    b = float(rest[0])/scale
+    c = float(rest[1])/scale**2 if deg == 2 else 0.0
+    pred = X@beta
     res = y - pred
     ybar = np.sum(w * y) / np.sum(w)
     sst = np.sum(w * (y - ybar) ** 2) if not through0 else np.sum(w * y ** 2)
@@ -806,14 +841,14 @@ def fit_curve(x, y, model="Linear", weight="None", origin="Include intercept"):
         if edge_slopes.min() < 0 < edge_slopes.max():
             return None  # Two concentrations can explain one response inside this calibration range.
     out = {**coef, "R²": r2, "Sy/x": syx, "n": int(len(x)), "Equation": eq, "Model": model, "Weighting": weight,
-           "Origin": origin, "Min std": float(x.min()), "Max std": float(x.max())}
+           "Origin": origin, "Min std": float(real.min()), "Max std": float(real.max()), "Fit points":int(len(x)), "n measured":int(len(real))}
     # LOD/LOQ from the residual SD expected at the lowest standard: with weighting, the weighted residual SD
     # scaled to that level (variance ∝ 1/w); unweighted, Sy/x
     sw_res = float(np.sqrt(np.sum(w * res ** 2) / dof)) if dof > 0 else np.nan
-    w_low = float(w[np.argmin(x)])
+    w_low = float(w[np.flatnonzero(x==real.min())[0]])
     sd_low = sw_res / np.sqrt(w_low) if weight != "None" and w_low > 0 else syx
     out["SD at lowest standard"] = sd_low
-    slope0 = b + 2 * c * x.min()
+    slope0 = b + 2 * c * real.min()
     out["LOD"] = 3.3 * sd_low / slope0 if slope0 > 0 and np.isfinite(sd_low) else np.nan
     out["LOQ"] = 10 * sd_low / slope0 if slope0 > 0 and np.isfinite(sd_low) else np.nan
     return out
@@ -828,6 +863,7 @@ def _fit_avg_rf(x, y, min_levels=2):
         return None
     rf = y / x
     b = float(rf.mean())
+    if not np.isfinite(b) or b<=0:return None
     rsd = float(100 * rf.std(ddof=1) / b) if len(rf) > 1 and b else np.nan
     res = y - b * x
     sst = np.sum(y ** 2)
@@ -906,21 +942,31 @@ def inverse(fit, y):
 
 
 def standard_levels(samples, method, levels=None):
-    """Nominal concentration of every standard and QC for every compound: from a level table (rows = compounds,
-    columns = level names) or, without one, from the Level column read as a number (same for all compounds)."""
-    rows = []
-    for _, s in samples.iterrows():
-        if s["Type"] not in ("Standard", "QC"):
-            continue
-        lv = str(s.get("Level", "")).strip()
-        for c in method["Compound"]:
-            v = np.nan
-            if levels is not None and lv in levels.columns and c in levels.index:
-                v = pd.to_numeric(pd.Series([levels.at[c, lv]]), errors="coerce").iloc[0]
-            elif lv:
-                v = pd.to_numeric(pd.Series([lv.replace(",", ".")]), errors="coerce").iloc[0]
-            rows.append({"File": s["File"], "Compound": c, "Nominal": v})
-    return pd.DataFrame(rows, columns=["File", "Compound", "Nominal"])
+    """Map explicit level IDs without silently treating an unmapped ID as a concentration."""
+    def key(value):
+        token=str(value).strip().replace(',','.')
+        try:
+            number=float(token)
+            return format(number,'.15g') if np.isfinite(number) else token
+        except ValueError:return token
+    table=None
+    if levels is not None:
+        table=levels.copy();table.index=table.index.map(lambda v:str(v).strip());table.columns=table.columns.map(key)
+        if table.index.duplicated().any() or table.columns.duplicated().any():raise ValueError('Level table needs unique compounds and unambiguous level names.')
+    rows=[]
+    for _,sample in samples.iterrows():
+        if sample['Type'] not in ('Standard','QC'):continue
+        label=key(sample.get('Level',''))
+        for compound in method['Compound']:
+            value=np.nan
+            if table is not None:
+                if label in table.columns and compound in table.index:
+                    value=method_numbers(pd.Series([table.at[compound,label]]),'Level table concentration').iloc[0]
+            elif label:
+                value=pd.to_numeric(pd.Series([label]),errors='coerce').iloc[0]
+            if pd.notna(value) and (not np.isfinite(value) or value<0):raise ValueError('Nominal concentrations must be finite and nonnegative.')
+            rows.append({'File':sample['File'],'Compound':compound,'Nominal':value})
+    return pd.DataFrame(rows,columns=['File','Compound','Nominal'])
 
 
 def resolve_is(d, method, samples=None, overrides=None):
@@ -957,6 +1003,13 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
     is_overrides: {(file, compound): internal standard or NO_IS}. When injections of a compound use different
     internal standards, a calibration is made for each (the standards ratioed to that internal standard).
     Returns (calibration table, results table, fits {compound: fit with its main internal standard})."""
+    if samples['File'].duplicated().any() or pk.duplicated(['File','Compound']).any():raise ValueError('Duplicate injection or file/compound results would duplicate quantification; use unique rows.')
+    if not samples['Type'].isin(TYPES).all():raise ValueError('Sample types must be Standard, QC, Blank, Sample or Skip.')
+    if set(pk['File'])-set(samples['File']):raise ValueError('Peak results include files absent from the sample list.')
+    samples=samples.copy()
+    if 'Dilution factor' not in samples:samples['Dilution factor']=1.
+    samples['Dilution factor']=method_numbers(samples['Dilution factor'],'Dilution factor').fillna(1.)
+    if (samples['Dilution factor']<=0).any():raise ValueError('Dilution factors must be positive.')
     excluded = excluded or set()
     per_compound = per_compound or {}
     cols = [c for c in ["File", "Sample name", "Type", "Level", "Dilution factor"] if c in samples]
@@ -968,6 +1021,8 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
     bad = set(d["IS used"]) - known - {""}
     if bad:
         raise ValueError("Unknown internal standard(s): " + ", ".join(sorted(bad)))
+    allowed=set(method.loc[method['Is internal standard'],'Compound'])
+    if set(d['IS used'])-allowed-{''}:raise ValueError('Assigned reference compounds must be marked as internal standards.')
     is_resp = d.set_index(["File", "Compound"])["Raw response"].to_dict()
     d["IS response"] = [is_resp.get((f, k), np.nan) if k else np.nan for f, k in zip(d["File"], d["IS used"])]
     d["Response"] = np.where(d["IS used"].ne(""), d["Raw response"] / d["IS response"].replace(0, np.nan),
@@ -981,12 +1036,17 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
     for c, g in d.groupby("Compound", sort=False):
         mdl, wt, org = per_compound.get(c, (model, weight, origin))
         if c in is_names:
+            references = g[(g["Type"] == "Standard") & g["Found"]
+                           & ~g["File"].map(lambda f: (f, c) in excluded)]
+            for col in ['Ion ratio'] + [f'Ion ratio {k}' for k in range(2, MAX_QUALIFIERS + 1)]:
+                if col in references and references[col].notna().any():
+                    d.loc[g.index, col + ' ref'] = references[col].median()
             cal_rows.append({"Compound": c, "Role": "Internal standard",
                              "n": int(((g["Type"] == "Standard") & g["Found"]).sum())})
             continue
         std_all = g[(g["Type"] == "Standard") & g["Nominal"].notna() & g["Found"]
                     & ~g["File"].map(lambda f: (f, c) in excluded)]
-        found_std = g[(g["Type"] == "Standard") & g["Found"]]
+        found_std = std_all
         rt_ref = float(found_std["RT"].median()) if len(found_std) else ref_rt.get(c, np.nan)
         ratio_ref = float(found_std["Ion ratio"].median()) if "Ion ratio" in g and found_std["Ion ratio"].notna().any() \
             else np.nan
@@ -1005,11 +1065,11 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
                 cal_rows.append({"Compound": c, "Role": role, "n": len(std_all), "Internal standard": k,
                                  "Note": "No invertible curve: check usable standards, response monotonicity and model requirements."})
                 continue
-            cal_rows.append({"Compound": c, "Role": role, "n": fit["n"], "Equation": fit["Equation"],
+            cal_rows.append({"Compound": c, "Role": role, "n": fit.get('n measured',fit['n']), "Fit points":fit['n'], "Equation": fit["Equation"],
                              "R²": fit["R²"], "Slope": fit["b"], "Intercept": fit["a"], "Quadratic term": fit["c"],
                              "Sy/x": fit["Sy/x"], "LOD": fit["LOD"], "LOQ": fit["LOQ"],
-                             "Range": f"{fit['Min std']:g}–{fit['Max std']:g}", "Model": mdl, "Weighting": wt,
-                             "Origin": org, "Mean RT": rt_ref, "Ion ratio (standards)": ratio_ref,
+                             "Range": f"{fit['Min std']:g}–{fit['Max std']:g}", "Model": fit['Model'], "Weighting": fit['Weighting'],
+                             "Origin": fit['Origin'], "Requested model":mdl, "Mean RT": rt_ref, "Ion ratio (standards)": ratio_ref,
                              "Internal standard": k or NO_IS})
             rows = g[g["IS used"] == k]
             conc = inverse(fit, rows["Response"].to_numpy())
@@ -1017,6 +1077,7 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
             d.loc[rows.index, "LOD"] = fit["LOD"]
             d.loc[rows.index, "LOQ"] = fit["LOQ"]
             d.loc[rows.index, "Max std"] = fit["Max std"]
+            d.loc[rows.index, "Min std"] = fit["Min std"]
         d.loc[g.index, "Mean RT"] = rt_ref
         d.loc[g.index, "Ion ratio ref"] = ratio_ref
         for k in range(2, MAX_QUALIFIERS + 1):
@@ -1044,7 +1105,7 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
     d["Accuracy %"] = np.where(d["Nominal"].notna() & (d["Nominal"] > 0), 100 * d["Calculated"] / d["Nominal"],
                                np.nan)
     cal = pd.DataFrame(cal_rows)
-    for col in ("LOD", "LOQ", "Max std"):
+    for col in ("LOD", "LOQ", "Min std", "Max std"):
         if col not in d:
             d[col] = np.nan
     is_ref = d[d["Type"] == "Standard"].groupby("Compound")["Raw response"].mean().to_dict()
@@ -1054,6 +1115,7 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
         f = []
         c = r["Compound"]
         if c in is_names:
+            if not r['Found']:f.append('internal standard not found')
             ref = is_ref.get(c, np.nan)
             if ref and np.isfinite(ref) and r["Raw response"] < is_min / 100 * ref:
                 f.append(f"IS < {is_min:g} % of standards")
@@ -1062,6 +1124,10 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
         else:
             if not np.isfinite(r.get("S/N", np.nan)):
                 f.append("S/N unavailable: review peak")
+            if r['IS used'] and (not np.isfinite(r['IS response']) or r['IS response']<=0):f.append('internal standard missing or not detected')
+            if not np.isfinite(r['Calculated']):f.append('no usable calibration / response')
+            if np.isfinite(r['Calculated']) and r['Calculated']<0:f.append('negative concentration: review calibration')
+            if np.isfinite(r.get('Min std',np.nan)) and np.isfinite(r['Calculated']) and r['Calculated']<r['Min std']:f.append('below calibration range')
             if np.isfinite(r["Calculated"]):
                 if np.isfinite(r["LOD"]) and r["Calculated"] < r["LOD"]:
                     f.append("< LOD")
@@ -1085,6 +1151,8 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
                     f.append(f"ion ratio {k}")
             if r["Type"] in ("Standard", "QC") and np.isfinite(r["Accuracy %"]) and abs(r["Accuracy %"] - 100) > 20:
                 f.append("accuracy > ±20 %")
+        if r['Found'] and r.get('Signal scans',3)<3:f.append('sparse peak: fewer than 3 signal-bearing scan times')
+        if c not in is_names and r['Type'] in ('Standard','QC') and not np.isfinite(r['Nominal']):f.append('nominal concentration missing or level not mapped')
         if r.get('RT outside expected',False):
             f.append('outside expected RT: m/z candidate; review identity')
         if r.get('RT fallback used',False):f.append('full-run RT fallback')
@@ -1093,11 +1161,24 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
             f.append("≤ blank")
         flags.append(", ".join(f))
     d["Flags"] = flags
-    # Confirm: every confirming ion within its ratio window (✓), any outside (✗), no confirming ion ('')
-    ratio_cols = ["Ion ratio"] + [f"Ion ratio {k}" for k in range(2, MAX_QUALIFIERS + 1) if f"Ion ratio {k}" in d]
-    has_q = d[[c_ for c_ in ratio_cols if c_ in d]].notna().any(axis=1) if any(c_ in d for c_ in ratio_cols) \
-        else pd.Series(False, index=d.index)
-    d["Confirm"] = np.where(~d["Found"] | ~has_q, "", np.where(d["Flags"].str.contains("ion ratio"), "✗", "✓"))
+    # A ratio without a retained reference is not a confirming-ion pass.
+    confirmations=[]
+    configured=method.set_index('Compound')
+    for _,r in d.iterrows():
+        compound=configured.loc[r['Compound']]
+        columns=(['Ion ratio'] if pd.notna(compound.get('Qualifier m/z')) or pd.notna(compound.get('Qualifier Q3 (MRM)')) else [])
+        columns += [f'Ion ratio {kind[4:]}' for kind,_ in extra_qualifiers(compound)]
+        if not r['Found'] or not columns:state=''
+        elif any(not np.isfinite(r.get(col+' ref',np.nan)) or r.get(col+' ref',0)<=0 for col in columns):state='Reference missing'
+        elif any(not np.isfinite(r.get(col,np.nan)) for col in columns):state='Qualifier missing'
+        elif any(abs(r[col]/r[col+' ref']-1)*100>ion_ratio_tol for col in columns):state='✗'
+        else:state='✓'
+        if r.get('Signal scans',3)<3 and r['Found']:state='Peak review'
+        if state in ('Reference missing','Qualifier missing'):
+            detail='ion ratio '+state.lower()
+            d.at[r.name,'Flags']=', '.join(filter(None,[str(d.at[r.name,'Flags']),detail]))
+        confirmations.append(state)
+    d['Confirm']=confirmations
     if 'RT outside expected' in d:
         d.loc[d['RT outside expected'].fillna(False),'Confirm']='RT review'
     keep = ["File", "Sample name", "Type", "Level", "Compound", "Found", "RT", "Area", "Height", "S/N",
@@ -1107,7 +1188,7 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
             "Confirm", "Start", "End", "Points", "Peaks in window", "Fit R²", "Measured m/z", "Mass error (ppm)",
             "m/z spread (ppm)", "m/z trend (ppm)", "FWHM (min)", "Width 5% (min)", "Tailing (USP)", "Asymmetry (10%)",
             "Plates", "Resolution", "Purity (qualifier r)", "Manual", "Flags",
-            "Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity", "RT fallback used", "RT outside expected"]
+            "Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity", "Signal scans", "RT fallback used", "RT outside expected"]
     return cal, d[[k for k in keep if k in d]].reset_index(drop=True), fits
 
 

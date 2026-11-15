@@ -214,6 +214,11 @@ def render(df):
     sig = hashlib.sha1(json.dumps([[i["id"], i["title"], i["note"], content(i)] for i in its]
                                   + [{k: str(v) for k, v in meta.items() if k != "data"}, landscape, include_data])
                        .encode()).hexdigest()
+    with st.expander("Review draft before building files", expanded=False):
+        st.caption("Live content preview: current order, titles, notes, tables and interactive charts. "
+                   "This is a web layout; inspect the built PDF for page breaks and print layout.")
+        import streamlit.components.v1 as components
+        components.html(report.build_html(its, meta).decode("utf-8"), height=800, scrolling=True)
     if st.button("📄 Build report files", type="primary"):
         figs = [report.figure(i) for i in its if i["kind"] == "figure"]
         with st.spinner(f"Building report{f' and converting {len(figs)} chart(s) to images' if figs else ''}…"):
@@ -232,6 +237,8 @@ def render(df):
 
     built = st.session_state.get("built")
     if built and built["sig"] == sig:
+        preview(built, its, meta)
+        st.subheader("Download reviewed report")
         stem = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in meta["Title"]).strip().replace(" ", "_")
         c = st.columns(4)
         for col, (key, label, mime) in zip(c, [("docx", "⬇️ Word (.docx)", DOCX), ("pdf", "⬇️ PDF", "application/pdf"),
@@ -250,7 +257,6 @@ def render(df):
                 st.button("Download chart engine (one-time, ~150 MB)", on_click=set_up_chart_engine)
         else:
             st.success("Report ready. Check it below, edit above if needed (then build again), and download.")
-        preview(built, its, meta)
     elif built:
         st.caption("The report has changed since the files were built — click *Build report files* again.")
     msg = st.session_state.pop("engine_msg", None)
@@ -280,7 +286,7 @@ def _pdf_pages(pdf_bytes, scale=1.4):
 def preview(built, its, meta):
     """Look at the report before downloading: the PDF pages as they will print, or the document as a web page."""
     st.subheader("👁️ Preview before downloading")
-    st.caption("The Word file has the same sections, tables and charts in the same order as the PDF. To change "
+    st.caption("Word contains the same ordered content; pagination can differ from the PDF. To change "
                "something, edit the titles, comments, tables or charts (✏️ Edit chart) above and click "
                "*Build report files* again.")
     tabs = st.tabs(["PDF pages", "Document (web view)"])

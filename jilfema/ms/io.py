@@ -767,6 +767,20 @@ def list_data(folder, open_formats=(".mzml", ".mzxml", ".mzml.gz", ".mzxml.gz"),
     return out
 
 
+def source_metadata_key(path):
+    """File-tree metadata fingerprint; intentionally does not hash potentially multi-GB contents."""
+    path=os.path.abspath(os.fspath(path));items=[]
+    if os.path.isdir(path):
+        def failed(error):raise error
+        for folder,_,files in os.walk(path,onerror=failed):
+            for name in files:
+                full=os.path.join(folder,name);stat=os.stat(full)
+                items.append((os.path.relpath(full,path),stat.st_size,stat.st_mtime_ns))
+    else:
+        stat=os.stat(path);items=[('',stat.st_size,stat.st_mtime_ns)]
+    return hashlib.sha256(repr((path,sorted(items))).encode()).hexdigest()
+
+
 def open_vendor(path, progress=None, direct=True, lockmass=None, centroid=True):
     """Open a vendor raw file or folder in one step: Waters .raw folders are read directly (verified against the
     stored TIC, see jilfema.ms.waters_run); everything else — and Waters functions that cannot be decoded
@@ -802,9 +816,9 @@ def open_vendor(path, progress=None, direct=True, lockmass=None, centroid=True):
             "ProteoWizard (msconvert, Windows; reads Waters, Thermo, Agilent, Sciex and Bruker — all acquisition modes "
             "including DDA, DIA, MRM and SIR)" + (" or ThermoRawFileParser (any system)" if kind == "thermo" else "")
             + ", then open the file again." + (f" {note}" if note else ""))
-    st_ = os.stat(path)
     from jilfema.ms.lazy import CACHE_DIR
-    key = hashlib.sha1(f"{os.path.abspath(path)}|{st_.st_mtime}|{lockmass}|{centroid}".encode()).hexdigest()[:16]
+    fingerprint=source_metadata_key(path)
+    key = hashlib.sha256(f"{fingerprint}|{lockmass}|{centroid}|{tool}|{tools[tool]}".encode()).hexdigest()[:24]
     outdir = os.path.join(CACHE_DIR, "converted", key)
     out = converted_file(path, outdir)
     if not out:

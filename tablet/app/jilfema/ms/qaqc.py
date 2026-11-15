@@ -126,6 +126,9 @@ def check(res, cal, method, samples, rules=None):
                     rec = 100 * (float(a.iloc[0]) - base) / added
                     rows.append(_row("Spike recovery", s["File"], c, rec, f"{R['rec_min']:g}–{R['rec_max']:g} %",
                                      R["rec_min"] <= rec <= R["rec_max"]))
+    if 'Signal scans' in d:
+        for _,r in d[d['Found'] & d['Compound'].isin(analytes)].iterrows():
+            if np.isfinite(r['Signal scans']):rows.append(_row('Peak sampling',r['File'],r['Compound'],int(r['Signal scans']),'≥ 3 signal-bearing scan times (screening cue)',r['Signal scans']>=3,'Review extraction and peak shape; this is not a regulatory acceptance threshold.'))
     out = pd.DataFrame(rows, columns=["Rule", "Injection", "Compound", "Value", "Limit", "Result", "Note"])
     return out
 
@@ -214,8 +217,8 @@ def screening(res, cal, method, rt_tol=0.1, isotope_tol=20.0, sn_min=3.0, identi
     theoretical ratio. Identified = all `identify` criteria pass; Confirmed = identified and all `confirm` criteria
     pass (criteria that cannot be checked for a compound are skipped)."""
     from jilfema.ms.annotate import _theo_m1
-    identify = identify or CRITERIA[:3]
-    confirm = confirm or CRITERIA[3:]
+    identify = list(CRITERIA[:3] if identify is None else identify)
+    confirm = list(CRITERIA[3:] if confirm is None else confirm)
     mi = method.set_index("Compound")
     is_names = set(method.loc[method["Is internal standard"], "Compound"])
     mean_rt = cal.drop_duplicates("Compound").set_index("Compound")["Mean RT"] if "Mean RT" in cal else pd.Series()
@@ -237,18 +240,22 @@ def screening(res, cal, method, rt_tol=0.1, isotope_tol=20.0, sn_min=3.0, identi
         me = r.get("Mass error (ppm)", np.nan)
         crit["Mass accuracy"] = None if not np.isfinite(me) else bool(abs(me) <= mi.at[c, "Tolerance (ppm)"])
         cf = r.get("Confirm", "")
-        crit["Confirming ions"] = None if not cf else cf == "✓"
+        crit["Confirming ions"] = None if not cf or cf in ('Reference missing','Qualifier missing') else cf == "✓"
         t = theo.get(c, np.nan)
         obs = r.get("Ion ratio", np.nan)
         crit["Isotope ratio (M+1)"] = None if not (np.isfinite(t) and np.isfinite(obs) and t > 0) else \
             bool(abs(obs / t - 1) * 100 <= isotope_tol)
-        ident = r["Found"] and all(crit[k] is not False for k in identify) and crit["Detected (S/N)"] is True
-        conf = ident and all(crit[k] is not False for k in confirm) and any(crit[k] is True for k in confirm)
+        sparse=r.get('Signal scans',3)<3
+        ident = bool(identify) and r['Found'] and all(crit[k] is True for k in identify) and crit['Detected (S/N)'] is True and not sparse
+        # Isotope confirmation applies only where the method actually specifies an isotope ion.
+        active_confirm=[k for k in confirm if k!='Isotope ratio (M+1)' or c in theo]
+        conf = ident and bool(active_confirm) and all(crit[k] is True for k in active_confirm)
+        needs_review=sparse or not identify or any(crit[k] is None for k in identify+active_confirm)
         rows.append({"Injection": r["File"], "Sample name": r["Sample name"], "Type": r["Type"], "Compound": c,
                      **{k: ("✓" if v else "✗") if v is not None else "–" for k, v in crit.items()},
                      "Identified": bool(ident), "Confirmed": bool(conf),
                      "Result": "confirmed" if conf else "identified" if ident else
-                     "review required" if r["Found"] and crit["Detected (S/N)"] is None else
+                     "review required" if r["Found"] and needs_review else
                      "detected" if crit["Detected (S/N)"] else "not found",
                      "Concentration": r.get("Concentration", np.nan)})
     return pd.DataFrame(rows)

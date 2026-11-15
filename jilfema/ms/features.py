@@ -38,18 +38,20 @@ def _ms1(run, ms_level=1, function=None, polarity=None):
     if function is None:
         function = main_function(run, ms_level, polarity)
     sp = [s for s in run.spectra if s.ms_level == ms_level and (function is None or s.function == function)
-          and (polarity is None or s.polarity == polarity)]
+          and (polarity is None or s.polarity == polarity) and np.isfinite(s.rt)]
     return sorted(sp, key=lambda s: s.rt)
 
 
 def mass_traces(scans, ppm=5.0, noise=0.0, min_scans=5, max_gap=2):
     """Regions of interest: peaks of consecutive scans within ±ppm of the trace's mean m/z (centWave-like).
     Returns a list of (scan indices, m/z values, intensities)."""
+    if not np.isfinite(ppm) or ppm<=0 or not np.isfinite(noise) or noise<0:raise ValueError('ROI tolerance must be positive and noise must be nonnegative.')
+    if min_scans<2 or int(min_scans)!=min_scans or max_gap<0 or int(max_gap)!=max_gap:raise ValueError('ROI minimum scans must be a whole number ≥2 and maximum gap a nonnegative whole number.')
     active_mz, active = [], []   # sorted mean m/z of the open traces, and the traces themselves
     done = []
     for i, s in enumerate(scans):
         mz, it = np.asarray(s.mz, float), np.asarray(s.intensity, float)
-        keep = it > noise
+        keep = np.isfinite(mz)&np.isfinite(it)&(mz>0)&(it>noise)
         mz, it = mz[keep], it[keep]
         taken = set()
         for j in np.argsort(-it):  # most intense first, so the main peak claims the trace

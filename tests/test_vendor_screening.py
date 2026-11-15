@@ -123,8 +123,8 @@ def test_screening_unknown_noise_requires_review_instead_of_absence():
                     'Compound':['A']*3,'Found':[True,True,False],'S/N':[np.nan,10.,0.],
                     'RT':[1.,1.,np.nan],'Concentration':[1.,1.,np.nan]})
     out=QA.screening(r,pd.DataFrame(),m)
-    assert list(out.Result)==['review required','identified','not found']
-    assert list(out.Identified)==[False,True,False]
+    assert list(out.Result)==['review required','review required','not found']
+    assert list(out.Identified)==[False,False,False]
     assert out['Detected (S/N)'].iloc[0]=='–'
     matrix=QA.screening_matrix(out)
     assert matrix.at['s1','A']=='?'

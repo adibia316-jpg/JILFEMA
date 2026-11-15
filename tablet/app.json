@@ -1,5 +1,5 @@
 {
- "version": "5566b2552182",
+ "version": "e06afaeca350",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -115,6 +115,7 @@
   "jilfema/ms/combine.py",
   "jilfema/ms/compounds.py",
   "jilfema/ms/demo.py",
+  "jilfema/ms/diagnostics.py",
   "jilfema/ms/eicprint.py",
   "jilfema/ms/features.py",
   "jilfema/ms/gcms.py",

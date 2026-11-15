@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.20 · Combined application and MS workflow review
+
+- Add pre-build report review and show built previews before downloads; add Excel evidence worksheet/header preview, mixed decimal-comma imports and interface-reference credits.
+- Correct equal-rate parent/TP kinetics and nonnegative decay fitting; validate regression, general calibration, statistical edge cases and short sequence controls.
+- Tighten method/sample/level mapping validation and numerical calibration stability; report actual fallback models and measured versus added-origin fit points.
+- Correct internal-standard, missing calibration, qualifier-reference and sparse-peak review states; exclude rejected standards from RT/ratio references and require available identification evidence.
+- Fix rising-tail selection, baseline shading, shared-RT spectrum selection, polarity/function review, suspect formula fallbacks, library bounds/MSP records and invalid spectral points.
+- Improve large compressed-file reading, owned-reader cleanup and vendor cache identity; add a small selected-peak diagnostic ZIP.
+- Keep Python execution, add R method-reference links, and update help, manuals, audit notes, screenshots and tablet copy.
+
 ## 1.0.19 · Editable mass tolerance on the Quan peak
 
 - Default Quan peak to a switchable peak-centered view; retain full-run review, original signal points, source-aligned overlays, six-decimal target mass and sparse-scan support warnings. Zoom does not change measured intensities or integration.

@@ -1,5 +1,14 @@
 """Official reference destinations. Links are separate from automated data connectors."""
 SITES = [
+ ('MZmine raw data overview', 'https://mzmine.github.io/mzmine_documentation/latest/visualization_modules/raw_data_overview/raw_data_overview.html', 'Linked chromatogram/spectrum interface reference; not an executed dependency.', 'ms'),
+ ('Agilent MassHunter quantitative review', 'https://www.agilent.com/en/p/software-informatics/mass-spectrometry/quantitative-analysis', 'Batch and exception review interface reference.', 'ms'),
+ ('Thermo TraceFinder 5.0 user guide', 'https://documents.thermofisher.com/TFS-Assets/CMD/manuals/man-xcali-97863-tracefinder-50-user-efs-manxcali97863-en.pdf', 'Quantitation-review layout reference; no vendor equivalence claimed.', 'ms'),
+ ('jamovi results and annotations', 'https://www.jamovi.org/getting-started.html', 'Interface reference for editable results, notes and sharing.', 'statistics,report'),
+ ('JASP analysis and export guide', 'https://jasp-stats.org/wp-content/uploads/2020/11/Statistical-Analysis-in-JASP-A-Students-Guide-v14-Nov2020.pdf', 'Results/export interface reference.', 'statistics,report'),
+
+ ('R stats weighted least squares reference','https://search.r-project.org/R/refmans/stats/html/lm.html','Method reference only: JILFEMA uses Python weighted least squares and numerical cross-checks; R is not required.','ms'),
+ ('XCMS preprocessing reference','https://bioconductor.org/packages/release/bioc/vignettes/xcms/inst/doc/xcms.html','Reference for ROI, peak detection and preprocessing concepts. JILFEMA does not run XCMS or claim identical output.','ms'),
+ ('CAMERA annotation reference','https://bioconductor.org/packages/release/bioc/manuals/CAMERA/man/CAMERA.pdf','Reference for isotope/adduct annotation concepts, not an executed R dependency.','ms'),
  ('CompTox Chemicals Dashboard','https://comptox.epa.gov/dashboard/','Chemical identities, properties, bioactivity and exposure; CTX property connector requires your EPA API key.','chemical,ms,ecotox,prediction'),
  ('ECHA CHEM','https://chem.echa.europa.eu/','Regulatory substance and endpoint records; browse or import referenced values.','chemical,ms,ecotox,prediction'),
  ('EPA EPI Web Suite (beta)','https://episuite.dev/','Direct property/ECOSAR retrieval in Fate & toxicity prediction; preserve inputs, references and applicability.','chemical,ms,ecotox,prediction'),

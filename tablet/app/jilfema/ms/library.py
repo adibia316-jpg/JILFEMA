@@ -72,6 +72,9 @@ def iter_msp(path):
                     yield meta, peaks
                 meta, peaks, in_peaks = {}, [], False
                 continue
+            if in_peaks and s.lower().startswith('name:'):
+                yield meta,peaks
+                meta,peaks,in_peaks={},[],False
             if in_peaks:
                 for pair in s.split(";"):
                     nums = re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", pair)
@@ -221,6 +224,8 @@ def build_index(path, name=None, progress=None, min_peaks=1):
         except ValueError:
             pmz = np.nan
         a = np.array(peaks, float)
+        a=a[np.isfinite(a).all(axis=1)&(a[:,0]>0)&(a[:,1]>0)]
+        if len(a)<min_peaks:continue
         a = a[np.argsort(a[:, 0])]
         prec.append(pmz)
         pol.append(_polarity(meta.get("ion_mode", meta.get("ionmode", meta.get("charge", "")))))
@@ -296,7 +301,8 @@ class Library:
         return self.mz[a:b], self.intensity[a:b].astype(float)
 
     def candidates(self, precursor_mz, tol_da, polarity=0):
-        lo, hi = np.searchsorted(self.prec, [precursor_mz - tol_da, precursor_mz + tol_da])
+        lo=np.searchsorted(self.prec,precursor_mz-tol_da,side='left')
+        hi=np.searchsorted(self.prec,precursor_mz+tol_da,side='right')
         idx = np.arange(lo, hi)
         if polarity:
             idx = idx[(self.pol[idx] == polarity) | (self.pol[idx] == 0)]
@@ -306,6 +312,8 @@ class Library:
 def search(libraries, mz, intensity, precursor_mz, precursor_tol=10.0, precursor_unit="ppm", tol=0.02, unit="Da",
            polarity=0, method="Entropy (weighted)", min_score=0.5, top=10, min_matched=1):
     """Search one MS/MS spectrum in the libraries. Returns a DataFrame of hits (best first)."""
+    if not np.isfinite(precursor_mz) or precursor_mz<=0:raise ValueError('Library search needs a finite positive precursor m/z.')
+    mstools._check_tolerance(precursor_tol,precursor_unit)
     mz, intensity = np.asarray(mz, float), np.asarray(intensity, float)
     ptol = chem.tol_da(precursor_mz, precursor_tol, precursor_unit)
     rows = []

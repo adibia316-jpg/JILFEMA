@@ -249,13 +249,13 @@ def components(E):
     return list(groups.values())
 
 
-def feature_spectra(table, runs, features=None, ppm=10.0, rt_tol=0.1):
+def feature_spectra(table, runs, features=None, ppm=10.0, rt_tol=0.1, polarity=None):
     """Best MS/MS spectrum of each feature from the runs (DDA / PRM scans with a precursor)."""
     from jilfema.ms import annotate as A
     idx = A.ms2_index(runs)
     out = {}
     for f in features if features is not None else table.index:
-        s = A.best_ms2(runs, idx, float(table.at[f, "mz"]), float(table.at[f, "rt"]), ppm, rt_tol)
+        s = A.best_ms2(runs, idx, float(table.at[f, "mz"]), float(table.at[f, "rt"]), ppm, rt_tol,polarity=polarity)
         if s is not None and len(s.mz):
             out[f] = (np.asarray(s.mz, float), np.asarray(s.intensity, float), float(table.at[f, "mz"]))
     return out

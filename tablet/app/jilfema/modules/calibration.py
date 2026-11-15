@@ -15,13 +15,20 @@ WEIGHTS = {"None": None, "1/x": lambda x, y: 1 / x, "1/x²": lambda x, y: 1 / x 
 
 
 def fit(x, y, model, weight, origin):
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    if x.ndim != 1 or y.shape != x.shape or not np.isfinite(x).all() or not np.isfinite(y).all() or (x < 0).any():
+        raise ValueError("Use matching finite calibration values and nonnegative concentrations.")
     cols = [x] if model == "Linear" else [x, x ** 2]
     X = np.column_stack(cols)
     if not origin:
         X = sm.add_constant(X, has_constant="add")
     w = np.ones_like(x) if WEIGHTS[weight] is None else WEIGHTS[weight](x, y)
-    if not np.all(np.isfinite(w)):
+    if not np.all(np.isfinite(w)) or np.any(w <= 0):
         raise ValueError("Weighting undefined for zero values — remove blanks or choose another weighting.")
+    if len(x) <= X.shape[1] or np.linalg.matrix_rank(X) < X.shape[1]:
+        raise ValueError("Calibration needs independent concentration levels and more observations than fitted coefficients.")
+    if np.ptp(y) == 0:
+        raise ValueError("A constant response cannot quantify unknown concentrations.")
     return sm.WLS(y, X, weights=w).fit(), X
 
 
@@ -35,10 +42,15 @@ def inverse(y0, params, model, origin):
     c = 0.0 if origin else params[0]
     b = params[0] if origin else params[1]
     if model == "Linear":
-        return (y0 - c) / b
+        return (y0 - c) / b if b != 0 else np.full_like(np.asarray(y0, float), np.nan)
     a2 = params[-1]
+    y0 = np.asarray(y0, float)
+    if a2 == 0:
+        return (y0 - c) / b if b != 0 else np.full_like(y0, np.nan)
     disc = b ** 2 - 4 * a2 * (c - y0)
-    return (-b + np.sqrt(disc)) / (2 * a2)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        # Root continuous with the linear model; rationalized to avoid cancellation.
+        return 2 * (y0 - c) / (b + np.copysign(np.sqrt(disc), b))
 
 
 def lack_of_fit(x, y, res, n_params):
@@ -81,7 +93,7 @@ def calibration(df):
     syx = np.sqrt(np.sum((y - res.fittedvalues) ** 2) / (n - k))
     slope = p[0] if origin else p[1]
     r2 = 1 - np.sum((y - res.fittedvalues) ** 2) / np.sum((y - y.mean()) ** 2)
-    lod, loq = 3.3 * syx / slope, 10 * syx / slope
+    lod, loq = (3.3 * syx / slope, 10 * syx / slope) if slope > 0 else (np.nan, np.nan)
 
     names = (["Slope"] if model == "Linear" else ["Slope (b)", "Quadratic (c)"])
     names = names if origin else ["Intercept"] + names
@@ -89,7 +101,7 @@ def calibration(df):
                            "95 % CI high": res.conf_int()[:, 1], "p-value": res.pvalues}, index=names)
     m = st.columns(5)
     m[0].metric("R²", f"{r2:.5f}")
-    m[1].metric("r", f"{np.sqrt(max(r2, 0)):.5f}")
+    m[1].metric("Pearson r" if model == "Linear" else "√R²", f"{stats.pearsonr(x, y).statistic if model == 'Linear' else np.sqrt(max(r2, 0)):.5f}")
     m[2].metric("Sy/x", f"{syx:.4g}")
     m[3].metric("LOD (3.3·Sy/x/b)", f"{lod:.4g}")
     m[4].metric("LOQ (10·Sy/x/b)", f"{loq:.4g}")
@@ -106,7 +118,7 @@ def calibration(df):
         lin = fit(x, y, "Linear", weight, origin)[0]
         quad = fit(x, y, "Quadratic", weight, origin)[0]
         s1, s2 = lin.ssr / (n - len(lin.params)), quad.ssr / (n - len(quad.params))
-        f_m = ((n - len(lin.params)) * s1 - (n - len(quad.params)) * s2) / s2
+        f_m = ((n - len(lin.params)) * s1 - (n - len(quad.params)) * s2) / s2 if s2 > 0 else np.nan
         p_m = stats.f.sf(f_m, 1, n - len(quad.params))
         st.write(f"**Mandel's fitting test** (linear vs quadratic): F = {f_m:.3f}, p = {fmt_p(p_m)} — "
                  + ("linear model is adequate." if p_m >= 0.05 else "quadratic model fits significantly better."))
@@ -180,7 +192,13 @@ def standard_addition(df):
     note(df, [xcol, ycol])
     d = df[[xcol, ycol]].dropna()
     x, y = d[xcol].to_numpy(float), d[ycol].to_numpy(float)
+    if len(x) < 3 or not np.isfinite(d.to_numpy(float)).all() or np.unique(x).size < 2 or dil <= 0:
+        st.warning("Standard addition needs three finite observations, distinct added concentrations, and a positive dilution factor.")
+        return
     b, a, r, _, _ = stats.linregress(x, y)
+    if b <= 0:
+        st.warning("Standard addition requires a positive signal slope to estimate concentration.")
+        return
     n = len(x)
     syx = np.sqrt(np.sum((y - (a + b * x)) ** 2) / (n - 2))
     c = a / b

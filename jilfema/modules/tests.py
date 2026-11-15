@@ -32,6 +32,8 @@ NONPAR = ["Mann-Whitney U (2 groups)", "Kruskal-Wallis (≥2 groups)", "Wilcoxon
 def grubbs(x, alpha):
     x = np.asarray(x, float)
     n = len(x)
+    if n < 3 or not np.isfinite(x).all() or np.std(x, ddof=1) == 0:
+        raise ValueError("Grubbs requires at least three finite, nonconstant observations.")
     idx = int(np.argmax(np.abs(x - x.mean())))
     g = abs(x[idx] - x.mean()) / x.std(ddof=1)
     t = stats.t.ppf(1 - alpha / (2 * n), n - 2)
@@ -52,6 +54,9 @@ def two_groups(df, y, by, key):
     c1, c2 = st.columns(2)
     a = c1.selectbox("Group 1", levels, key=f"{key}a")
     b = c2.selectbox("Group 2", levels, index=min(1, len(levels) - 1), key=f"{key}b")
+    if a == b:
+        st.warning("Choose two different groups.")
+        st.stop()
     return a, b, df.loc[df[by] == a, y].dropna(), df.loc[df[by] == b, y].dropna()
 
 
@@ -69,7 +74,7 @@ def render(df):
         x = df[y].dropna()
         res = stats.ttest_1samp(x, mu)
         st.write(f"Mean = **{x.mean():.4g}**, SD = {x.std(ddof=1):.4g}, n = {len(x)}, "
-                 f"bias = {x.mean() - mu:.4g} ({100 * (x.mean() - mu) / mu:.2f} %)")
+                 f"bias = {x.mean() - mu:.4g} ({100 * (x.mean() - mu) / mu if mu != 0 else np.nan:.2f} %)")
         st.write(f"t = {res.statistic:.4f}, df = {len(x) - 1}")
         verdict(res.pvalue, alpha)
         fig = px.strip(x=[y] * len(x), y=x, labels={"x": "", "y": y})
@@ -217,7 +222,11 @@ def render(df):
     else:  # outliers
         y = st.selectbox("Variable", num, key="ht_y")
         x = df[y].dropna()
-        idx, g, g_crit = grubbs(x.values, alpha)
+        try:
+            idx, g, g_crit = grubbs(x.values, alpha)
+        except ValueError as exc:
+            st.info(str(exc))
+            return
         suspect = x.iloc[idx]
         st.write(f"**Grubbs test** — most extreme value {suspect:.4g}: G = {g:.4f}, G-crit = {g_crit:.4f}")
         (st.error if g > g_crit else st.success)(

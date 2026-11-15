@@ -30,15 +30,21 @@ def group_cols(df, max_levels=50):
     return out
 
 
-def read_table(uploaded, sheet_name=None):
+def read_table(uploaded, sheet_name=None, header=0):
     name = uploaded.name.lower()
     if name.endswith((".xlsx", ".xls")):
-        return pd.read_excel(uploaded, sheet_name=0 if sheet_name is None else sheet_name)
+        return pd.read_excel(uploaded, sheet_name=0 if sheet_name is None else sheet_name, header=header)
     raw = uploaded.getvalue().decode("utf-8", errors="replace")
     # sep=None lets pandas sniff comma, semicolon or tab separators
-    df = pd.read_csv(io.StringIO(raw), sep=None, engine="python")
-    if df.shape[1] > 1 and df.select_dtypes("number").shape[1] == 0 and ";" in raw:
-        df = pd.read_csv(io.StringIO(raw), sep=";", decimal=",")
+    df = pd.read_csv(io.StringIO(raw), sep=None, engine="python", header=header)
+    # Sniffed semicolon tables can mix integer and comma-decimal columns.
+    import csv
+    try:
+        delimiter = csv.Sniffer().sniff(raw[:8192]).delimiter
+    except csv.Error:
+        delimiter = None
+    if delimiter == ";":
+        df = pd.read_csv(io.StringIO(raw), sep=";", decimal=",", header=header)
     return df
 
 

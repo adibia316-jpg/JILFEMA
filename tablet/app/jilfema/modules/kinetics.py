@@ -27,8 +27,23 @@ MODELS = {
 }
 
 
+def parent_tp(tt, a0, k1, k2, f):
+    """Consecutive first-order solution, stable also when the two rates coincide."""
+    t = np.asarray(tt, dtype=float)[:len(tt) // 2]
+    parent = a0 * np.exp(-k1 * t)
+    delta = abs(k2 - k1)
+    factor = t if delta == 0 else -np.expm1(-delta * t) / delta
+    product = f * k1 * a0 * np.exp(-min(k1, k2) * t) * factor
+    return np.r_[parent, product]
+
+
 def r2(y, f):
-    return 1 - np.sum((y - f) ** 2) / np.sum((y - np.mean(y)) ** 2)
+    denom = np.sum((y - np.mean(y)) ** 2)
+    return 1 - np.sum((y - f) ** 2) / denom if denom > 0 else np.nan
+
+
+def valid_data(d):
+    return len(d) >= 3 and np.isfinite(d.to_numpy(float)).all() and (d >= 0).all().all() and d.iloc[:, 0].nunique() >= 3
 
 
 def render(df):
@@ -46,18 +61,21 @@ def render(df):
         fig = go.Figure()
         for y in ycols:
             note(df, [tcol, y])
-            d = df[[tcol, y]].dropna()
+            d = df[[tcol, y]].dropna().sort_values(tcol)
+            if not valid_data(d):
+                st.warning(f"{y}: need at least three distinct finite nonnegative times and nonnegative concentrations.")
+                continue
             t, c = d[tcol].to_numpy(float), d[y].to_numpy(float)
             fig.add_scatter(x=t, y=c, mode="markers", name=y)
             ts = np.linspace(0, t.max(), 200)
             for name, (fn, half_life) in MODELS.items():
                 try:
-                    p, cov = curve_fit(fn, t, c, p0=[c.max(), 0.1 / max(t.max(), 1e-9)], maxfev=20000)
-                except RuntimeError:
+                    p, cov = curve_fit(fn, t, c, p0=[c.max(), 0.1 / max(t.max(), 1e-9)], bounds=(0, np.inf), maxfev=20000)
+                except (RuntimeError, ValueError):
                     continue
                 f = fn(t, *p)
                 rows.append({"Compound": y, "Model": name, "C0": p[0], "k": p[1],
-                             "k std. error": np.sqrt(np.diag(cov))[1], "Half-life (DT50)": half_life(*p),
+                             "k std. error": np.sqrt(np.diag(cov))[1], "Half-life (DT50)": half_life(*p) if p[1] > 0 and p[0] > 0 else np.inf,
                              "DT90": np.log(10) / p[1] if name.startswith("First") else np.nan,
                              "R²": r2(c, f), "RMSE": np.sqrt(np.mean((c - f) ** 2))})
                 fig.add_scatter(x=ts, y=fn(ts, *p), mode="lines", name=f"{y} – {name}",
@@ -82,22 +100,19 @@ def render(df):
         pcol = c1.selectbox("Parent", [c for c in num if c != tcol], key="kp")
         tpcol = c2.selectbox("Transformation product", [c for c in num if c not in (tcol, pcol)], key="ktp")
         note(df, [tcol, pcol, tpcol])
-        d = df[[tcol, pcol, tpcol]].dropna()
+        d = df[[tcol, pcol, tpcol]].dropna().sort_values(tcol)
+        if not valid_data(d):
+            st.info("Need at least three distinct finite nonnegative times and nonnegative parent/product concentrations.")
+            return
         t, a, b = (d[c].to_numpy(float) for c in (tcol, pcol, tpcol))
 
-        def both(tt, a0, k1, k2, f):
-            n = len(tt) // 2
-            tt = tt[:n]
-            pa = a0 * np.exp(-k1 * tt)
-            kk = k2 - k1 if abs(k2 - k1) > 1e-9 else 1e-9
-            pb = f * k1 * a0 / kk * (np.exp(-k1 * tt) - np.exp(-k2 * tt))
-            return np.r_[pa, pb]
+        both = parent_tp
 
         k_guess = 1 / max(t.max(), 1e-9)
         try:
             p, cov = curve_fit(both, np.r_[t, t], np.r_[a, b], p0=[a.max(), 2 * k_guess, k_guess, 0.8],
                                bounds=([0, 0, 0, 0], [np.inf, np.inf, np.inf, 1.5]), maxfev=50000)
-        except RuntimeError:
+        except (RuntimeError, ValueError):
             st.error("The fit did not converge for these data.")
             return
         se = np.sqrt(np.diag(cov))
@@ -108,13 +123,13 @@ def render(df):
         download_df(out, "parent_tp_fit")
         fit = both(np.r_[t, t], *p)
         m = st.columns(4)
-        m[0].metric("Parent DT50", f"{np.log(2) / k1:.3g}")
+        m[0].metric("Parent DT50", f"{np.log(2) / k1:.3g}" if k1 > 0 else "∞")
         m[1].metric("TP DT50", f"{np.log(2) / k2:.3g}" if k2 > 0 else "∞")
-        tmax = np.log(k2 / k1) / (k2 - k1) if k1 > 0 and k2 > 0 and k1 != k2 else np.nan
+        tmax = np.log(k2 / k1) / (k2 - k1) if k1 > 0 and k2 > 0 and k1 != k2 else (1 / k1 if k1 > 0 and k1 == k2 else np.nan)
         m[2].metric("Time of TP maximum", f"{tmax:.3g}")
         m[3].metric("R² (both)", f"{r2(np.r_[a, b], fit):.4f}")
         st.caption("Formation fraction = share of the parent that converts to this TP (molar units give the "
-                   "most meaningful value). A good joint fit supports the parent–TP link.")
+                   "most meaningful value). A joint fit alone does not establish a transformation pathway.")
         ts = np.linspace(0, t.max(), 300)
         ff = both(np.r_[ts, ts], *p)
         fig = go.Figure()

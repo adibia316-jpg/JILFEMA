@@ -910,7 +910,10 @@ def peak_fig(c, f, row, meth, small=False):
     if row is not None and row.get("Found") and np.isfinite(row.get("Start", np.nan)):
         m = (rt >= row["Start"]) & (rt <= row["End"])
         if m.any():
-            base = np.interp(rt[m], [rt[m][0], rt[m][-1]], [y[m][0], y[m][-1]])
+            baseline=S.get('qb_base',Q.BASELINES[0])
+            base=(np.zeros(int(m.sum())) if baseline==Q.BASELINES[2] else
+                  np.full(int(m.sum()),min(y[m][0],y[m][-1])) if baseline==Q.BASELINES[1] else
+                  np.interp(rt[m], [rt[m][0], rt[m][-1]], [y[m][0], y[m][-1]]))
             fig.add_scatter(x=np.r_[rt[m], rt[m][::-1]], y=np.r_[y[m], base[::-1]], fill="toself",
                             fillcolor="rgba(31,111,139,0.3)", line=dict(width=0), name="Integrated",
                             hoverinfo="skip")
@@ -1631,7 +1634,7 @@ def comparative_view(meth, res, analytes):
 # ------------------------------------------------------------------------------------------------ data review
 DR_LAYOUTS = ["4 windows: quan peak · internal standard · confirming ion · calibration",
               "2 windows: quan peak · calibration"]
-SEVERE = ("not found", "above range", "ion ratio", "RT shift", "IS <", "accuracy", "mass error")
+SEVERE = ("not found", "above range", "ion ratio", "RT shift", "IS <", "accuracy", "mass error", "no usable calibration", "internal standard missing", "sparse peak", "nominal concentration missing", "negative concentration")
 
 
 def _set_expected_rt(c, rt):
@@ -1791,7 +1794,7 @@ def _dr_table(d, c):
     with np.errstate(all="ignore"):
         cv = d.groupby(key, dropna=False)["Response"].transform(
             lambda v: 100 * v.std(ddof=1) / v.mean() if len(v) > 1 and v.mean() > 0 else np.nan)
-    for col in ("Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity"):
+    for col in ("Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity", "Signal scans"):
         if col in d:
             t[col] = d[col].to_numpy()
     t.insert(9, "%CV", np.where(d["Type"].isin(["Standard", "QC"]), cv.values, np.nan))
@@ -2281,6 +2284,20 @@ def _draw_window(name, ctx, h, key, mini=False):
             if support['With signal']<3:
                 st.warning('Fewer than 3 signal-bearing scan times support this integration. This may be an isolated spike; review exact m/z, tolerance and acquisition function before treating it as a chromatographic peak.')
         _quan_tolerance_box(c,mi.loc[c],key)
+        with st.expander('Peak diagnostics · small ZIP'):
+            st.caption('Export this injection’s extracted traces, method, settings and result. The large raw data file is not included.')
+            import hashlib,json
+            from jilfema.ms import diagnostics as D
+            processed=mi.loc[c].to_dict()
+            requested=Q.prepare_method(S['qb_method']).set_index('Compound').loc[c].to_dict()
+            settings={k:S.get(k) for k in SETTING_KEYS}
+            signature=hashlib.sha256(json.dumps(D.clean([c,sel,processed,requested,row,settings,id(S['qb_xics'])]),sort_keys=True).encode()).hexdigest()
+            if st.button('Prepare peak diagnostic ZIP',key=f'qb_diagnostic_{key}_{c}_{sel}'):
+                try:S['qb_diagnostic_zip']=(signature,D.peak_zip(S['qb_xics'][sel],c,sel,processed,requested,row,settings))
+                except (ValueError,KeyError) as exc:st.error(str(exc))
+            saved=S.get('qb_diagnostic_zip')
+            if saved and saved[0]==signature:
+                st.download_button('Download peak diagnostics',saved[1],'peak_diagnostics.zip','application/zip',key=f'qb_diagnostic_dl_{key}_{c}_{sel}')
         if row and row.get("Found") and np.isfinite(row.get("RT", np.nan)):
             exp = mi.at[c, "RT (min)"]
             if not np.isfinite(exp) or abs(row["RT"] - exp) >= 0.005:

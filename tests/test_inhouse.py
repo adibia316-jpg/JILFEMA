@@ -31,7 +31,7 @@ def _batch():
         gb = np.exp(-0.5 * ((s.rt - b["RT (min)"]) / 0.03) ** 2)
         if ga > 0.3:  # DDA MS/MS of atrazine's precursor
             sp.append(msio.Spectrum(np.array([79.0, 104.0, 174.06]), np.array([2e3, 5e3, 1e4]) * ga, 2,
-                                    s.rt + 0.001, precursor_mz=a["m/z"]))
+                                    s.rt + 0.001, precursor_mz=a["m/z"], polarity="positive"))
         # MSE high energy: two simazine fragments follow its peak, one ion is constant (another compound)
         sp.append(msio.Spectrum(np.array([96.06, 124.09, 132.03]), np.array([8e3 * gb + 5, 2e4 * gb + 5, 9e3]), 1,
                                 s.rt + 0.002, function=2))

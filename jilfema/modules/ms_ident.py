@@ -432,7 +432,7 @@ def waters_decode(path, q):
                      "Do not use these spectra; please report this.")
         st.dataframe(chk.style.format(precision=4), hide_index=True)
         download_df(chk, f"waters_tic_check_f{func}")
-        scan = st.slider("Scan", 0, len(chk) - 1, 0, key=f"wd_s_{path}")
+        scan = st.slider("Scan", 0, len(chk) - 1, 0, key=f"wd_s_{path}") if len(chk) > 1 else 0
         mz, inten, _ = waters.read_scan(path, func, int(scan))
         sp = msio.Spectrum(mz=mz, intensity=inten, ms_level=1, rt=float(chk.loc[scan, "RT (min)"]),
                            scan_id=str(scan), centroided=False, function=func)
@@ -494,7 +494,7 @@ def spectrum_fig(s, title, top=10, rel=True, mirror=None, mirror_title=""):
     fig = go.Figure()
 
     def trace(sp, sign, color, name):
-        y = sp.intensity / sp.intensity.max() * 100 if rel and len(sp.intensity) else sp.intensity
+        y = sp.intensity / sp.intensity.max() * 100 if rel and len(sp.intensity) and sp.intensity.max()>0 else sp.intensity
         if sp.centroided:
             xs = np.repeat(sp.mz, 3)
             ys = np.column_stack([np.zeros_like(y), sign * y, np.full_like(y, np.nan)]).ravel()
@@ -654,11 +654,21 @@ def viewer_page():
 
     st.subheader("Spectra")
     levels = sorted({s.ms_level for s in run.spectra})
+    if not levels:
+        st.info('This file contains stored chromatograms but no mass spectra. Use MRM / SIR quantification or the quantification batch to review those traces.')
+        return
     c1, c2, c3 = st.columns(3)
     lv = c1.selectbox("MS level", levels, index=levels.index(2) if 2 in levels else 0, key="ms_lv")
     top = c2.slider("Label top peaks", 0, 30, 10, key="ms_top")
     rel = c3.checkbox("Relative intensity", True, key="ms_rel")
     pool = [s for s in run.spectra if s.ms_level == lv]
+    selection=st.columns(2)
+    functions=sorted({s.function for s in pool})
+    selected_function=selection[0].selectbox('Spectrum acquisition function',['All functions']+functions,key='ms_spectrum_function')
+    selected_polarity=selection[1].selectbox('Spectrum polarity',['All polarities']+sorted({s.polarity or 'Unknown' for s in pool}),key='ms_spectrum_polarity')
+    pool=[s for s in pool if (selected_function=='All functions' or s.function==selected_function) and (selected_polarity=='All polarities' or (s.polarity or 'Unknown')==selected_polarity)]
+    if not pool:
+        st.info('No spectra match the selected function and polarity.');return
     if lv > 1:
         c1, c2 = st.columns(2)
         target = c1.number_input("Filter by precursor m/z (0 = all)", 0.0, value=0.0, format="%.4f", key="ms_pfilt")
@@ -666,7 +676,7 @@ def viewer_page():
         if target:
             pool = [s for s in pool if abs(s.precursor_mz - target) <= ptol]
         table = pd.DataFrame([{"Scan": s.scan_id, "RT (min)": s.rt, "Precursor m/z": s.precursor_mz,
-                               "Charge": s.precursor_charge or None, "CE": s.collision_energy, "Peaks": s.n_peaks,
+                               "Charge": s.precursor_charge or None, "Function":str(s.function) if s.function else 'Unknown', "Polarity":s.polarity or 'Unknown', "CE": s.collision_energy, "Peaks": s.n_peaks,
                                "Base peak m/z": s.base_peak[0], "Name": s.name} for s in pool])
         if table.empty:
             st.info("No spectra match.")
@@ -679,12 +689,15 @@ def viewer_page():
         download_df(table, f"ms{lv}_spectra_list")
     else:
         rts = np.array([s.rt for s in pool])
-        if len(pool) > 1 and not np.all(np.isnan(rts)):
-            t = st.slider("Retention time (min)", float(np.nanmin(rts)), float(np.nanmax(rts)),
-                          float(rts[int(np.argmax([s.tic for s in pool]))]), key="ms_rt_pick")
-            spec = pool[int(np.nanargmin(np.abs(rts - t)))]
-        else:
-            spec = pool[0]
+        finite=np.flatnonzero(np.isfinite(rts))
+        if len(finite)>1 and np.ptp(rts[finite])>0:
+            default=int(finite[np.argmax([pool[i].tic for i in finite])])
+            t=st.slider('Retention time (min)',float(rts[finite].min()),float(rts[finite].max()),float(rts[default]),key='ms_rt_pick')
+            spec=pool[int(finite[np.argmin(np.abs(rts[finite]-t))])]
+        elif len(pool)>1:
+            index=int(st.number_input('Scan number (shared or unavailable RT)',1,len(pool),1,key='ms_scan_index'))-1
+            spec=pool[index]
+        else:spec=pool[0]
 
     mirror = None
     others = [(rn, s) for rn, r in runs().items() for s in r.spectra if s.ms_level == spec.ms_level and s is not spec]
@@ -706,10 +719,11 @@ def viewer_page():
                 c2.metric("Cosine similarity", f"{cos:.3f}", help=f"{n} matched peaks, {tol_label(mt, mu)}.")
         else:
             st.caption("Load a second spectrum (e.g. a library MSP/MGF) to compare.")
+    st.caption(f"Selected spectrum: MS{spec.ms_level} · function {spec.function or 'Unknown'} · {spec.polarity or 'Unknown polarity'}")
     title = spectrum_label(run.name, spec)
     show_fig(spectrum_fig(spec, title, top, rel, mirror, spectrum_label("reference", mirror) if mirror else ""))
     peaks = pd.DataFrame({"m/z": spec.mz, "Intensity": spec.intensity,
-                          "Relative %": spec.intensity / spec.intensity.max() * 100 if len(spec.intensity) else []})
+                          "Relative %": spec.intensity / spec.intensity.max() * 100 if len(spec.intensity) and spec.intensity.max()>0 else np.zeros_like(spec.intensity)})
     with st.expander(f"Peak list ({len(peaks)} peaks)"):
         st.dataframe(peaks.style.format({"m/z": "{:.5f}", "Intensity": "{:.4g}", "Relative %": "{:.2f}"}),
                      hide_index=True, height=250)
@@ -1302,7 +1316,9 @@ def mrm_page():
     sel = [c for c in sel if c[0] in pick]
     if not sel:
         return
-    t_all = np.concatenate([c[2] for c in sel])
+    t_all = np.concatenate([c[2] for c in sel]);t_all=t_all[np.isfinite(t_all)]
+    if not len(t_all) or t_all.max()<=t_all.min():
+        st.info('These transitions have no finite RT span to integrate. Choose a trace with at least two distinct retention times.');return
     c1, c2, c3 = st.columns(3)
     mode = c1.radio("Integration window", ["Around the highest peak", "Manual"], key="mrm_mode")
     if mode == "Manual":
