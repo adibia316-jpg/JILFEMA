@@ -4,6 +4,7 @@
 
 - Add pre-build report review and show built previews before downloads; add Excel evidence worksheet/header preview, mixed decimal-comma imports and interface-reference credits.
 - Correct equal-rate parent/TP kinetics and nonnegative decay fitting; validate regression, general calibration, statistical edge cases and short sequence controls.
+- Make empty internal-standard lookup arithmetic explicitly numeric with pandas 2/3 and Arrow-backed strings; include new audit checks in the focused Actions suite.
 - Tighten method/sample/level mapping validation and numerical calibration stability; report actual fallback models and measured versus added-origin fit points.
 - Correct internal-standard, missing calibration, qualifier-reference and sparse-peak review states; exclude rejected standards from RT/ratio references and require available identification evidence.
 - Fix rising-tail selection, baseline shading, shared-RT spectrum selection, polarity/function review, suspect formula fallbacks, library bounds/MSP records and invalid spectral points.

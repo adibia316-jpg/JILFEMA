@@ -54,7 +54,7 @@ jobs:
           failed=0
           tests=(tests/test_*.py)
           if [[ "$JILFEMA_TEST_SUITE" == "Quantification and endpoint regressions" ]]; then
-            tests=(tests/test_bibliography.py tests/test_chemical_inputs.py tests/test_quant.py tests/test_quant_channels.py tests/test_quant_detection.py tests/test_quant_minimal_inputs.py tests/test_ms_cache_sources.py tests/test_peak_review.py tests/test_sequence_import.py tests/test_sequence_workflow.py tests/test_vendor_screening.py tests/test_endpoint_display.py tests/test_ecotox_endpoints.py tests/test_episuite.py tests/test_toolbox.py tests/test_project.py tests/test_help.py tests/test_tablet.py)
+            tests=(tests/test_app_audit.py tests/test_ms_audit.py tests/test_inhouse.py tests/test_bibliography.py tests/test_chemical_inputs.py tests/test_quant.py tests/test_quant_channels.py tests/test_quant_detection.py tests/test_quant_minimal_inputs.py tests/test_ms_cache_sources.py tests/test_peak_review.py tests/test_sequence_import.py tests/test_sequence_workflow.py tests/test_vendor_screening.py tests/test_endpoint_display.py tests/test_ecotox_endpoints.py tests/test_episuite.py tests/test_toolbox.py tests/test_project.py tests/test_help.py tests/test_tablet.py)
           fi
           for t in "${tests[@]}"; do
             echo "::group::$t"

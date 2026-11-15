@@ -80,7 +80,10 @@ def test_missing_internal_standard_is_flagged_and_never_zero_filled():
     method=Q.prepare_method(pd.DataFrame({'Compound':['A','IS'],'m/z':[200.,210.],'Is internal standard':[False,True],'Internal standard':['IS','']}))
     _,samples,pk=batch();samples=samples.iloc[[2]].copy();pk=pk.iloc[[2]].copy()
     missing=pk.copy();missing['Compound']='IS';missing['Found']=False;missing['Area']=0.
-    _,res,_=Q.quantify(pd.concat([pk,missing],ignore_index=True),samples,method)
+    combined=pd.concat([pk,missing],ignore_index=True)
+    combined['File']=combined['File'].astype('string[pyarrow]')
+    samples['File']=samples['File'].astype('string[pyarrow]')
+    _,res,_=Q.quantify(combined,samples,method)
     analyte=res[res.Compound.eq('A')].iloc[0]
     assert np.isnan(analyte.Response) and np.isnan(analyte.Calculated)
     assert 'internal standard missing' in analyte.Flags

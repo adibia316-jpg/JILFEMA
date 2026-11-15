@@ -1054,8 +1054,10 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
         main = default_is.get(c, "") if default_is.get(c, "") in used else (used[0] if used else "")
         for k in sorted(used, key=lambda v: v != main):
             # standards ratioed to IS k (whatever IS the standards themselves were set to use)
-            resp = std_all["Raw response"] / (std_all["File"].map(lambda f: is_resp.get((f, k), np.nan))
-                                              .replace(0, np.nan) if k else 1.0)
+            # Empty Arrow/string File mappings retain their string dtype in pandas 3.
+            denominator = (pd.to_numeric(std_all["File"].map(lambda f: is_resp.get((f, k), np.nan)),
+                                         errors="coerce").astype(float).replace(0, np.nan) if k else 1.0)
+            resp = std_all["Raw response"] / denominator
             fit = fit_curve(std_all["Nominal"], resp, mdl, wt, org)
             if k == main:
                 fits[c] = fit
