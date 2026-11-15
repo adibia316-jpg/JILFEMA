@@ -38,6 +38,8 @@ def test_connectors_keep_reported_context_and_bounded_requests():
     assert 'Original source record: 123' in result['Notes']
     changed=base();changed['SMILES']='CCC';reject(lambda:X.confirmed(r,changed,context))
     unknown={**r,'Qualifier':''};reject(lambda:X.confirmed(unknown,base(),{k:v for k,v in context.items() if k!='Qualifier'}))
+    reject(lambda:X.confirmed(r,base(),{**context,'Endpoint':'EC50'}))
+    reject(lambda:X.confirmed(r,base(),{**context,'Qualifier':'='}))
     assert len(X.merge(rows,rows))==1
     assert len(X.merge(rows,[{**r,'Source':'Other provider'}]))==2
     reject(lambda:X.chembl_activities(base().iloc[0],'CHEMBL1&limit=999'))

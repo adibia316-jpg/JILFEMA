@@ -226,8 +226,15 @@ def confirmed(record, base, context):
     if not current([record], base):
         raise ValueError('This evidence belongs to a different compound or structure.')
     quantity=str(record.get('Endpoint') or '').strip().upper()
-    if quantity in ('PNEC','EQS','AA-EQS','MAC-EQS','NOEC','NOAEC','NOEL','LOEC','LOAEL','KI','KD'):
+    if quantity in ('PNEC','EQS','AA-EQS','MAC-EQS','NOEC','NOAEC','NOEL','LOEC','LOAEL','KI','KD','CHV','MATC'):
         raise ValueError('This source quantity is not an effect concentration at 10% or 50%; it cannot be relabelled as EC50.')
+    try:reported_endpoint=E.parsed_endpoint(record.get('Endpoint'))[0]
+    except ValueError:reported_endpoint=None
+    if reported_endpoint and context.get('Endpoint',reported_endpoint)!=reported_endpoint:
+        raise ValueError('Retain the reported endpoint: LC50, EC50 and IC50 cannot be relabelled as each other.')
+    reported_relation=record.get('Qualifier')
+    if reported_relation in ('=','<','>','<=','>=') and context.get('Qualifier',reported_relation)!=reported_relation:
+        raise ValueError('Retain the reported qualifier; a bound cannot be converted to an exact point.')
     source_type=str(record.get('Evidence type') or '')
     if source_type in ('Predicted','Read-across') and context.get('Evidence type',source_type)!=source_type:
         raise ValueError('Predicted/read-across source evidence cannot be relabelled as measured.')
