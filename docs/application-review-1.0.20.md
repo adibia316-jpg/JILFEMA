@@ -50,3 +50,7 @@ Synthetic demonstrations, not experimental results:
 - Waters. (n.d.). *TargetLynx does not integrate some of the peaks in the method* (WKB2423). https://support.waters.com/KB_Inf/MassLynx/WKB2423_Targetlynx_will_not_integrate_some_peaks_in_the_method_but_will_integrate_others_peaks
 
 Accessed 15 November 2026. These are interface/method references, not the provenance of measured compound values. Third parties retain their rights. [Detailed MS review](ms-workflow-audit.md).
+
+## Verification results
+
+See the [validation record](validation-1.0.20.md) for the full local run, the pandas 3 issue discovered by the first full Actions runs, and the corrected Linux/Windows regression results.
