@@ -104,6 +104,8 @@ def _load_example():
 
 
 def render():
+    from jilfema.modules.ms_sources_page import panel as sources_panel
+    sources_panel('nt_sources')
     st.caption("Detects candidate features (m/z × retention time) across your samples, lines them up across samples "
                "(with retention-time correction), fills in missing values from the raw data, and flags features "
                "that are in the blanks, unstable in the QCs or rare. The result is one feature table for PCA, a "

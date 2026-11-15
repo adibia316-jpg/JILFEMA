@@ -1,0 +1,31 @@
+Source,URL,Access in JILFEMA,Scope / limitations
+EPA ECOTOX,https://www.epa.gov/comptox-tools/ecotoxicology-ecotox-knowledgebase-resource-hub,Import / website,Experimental aquatic and terrestrial studies; export selected results and map columns. No public search API assumed.
+ECHA CHEM,https://chem.echa.europa.eu/,Import / website,"Regulatory study summaries. Retain original study reliability, method, qualifier and citation; coverage/access vary."
+IUCLID,https://iuclid6.echa.europa.eu/public-api,Import / external installation,Map tabular exports. Native .i6z archives and installation-specific REST authentication are not automatically parsed or connected.
+OECD eChemPortal,https://www.oecd.org/en/data/tools/echemportal-global-portal-to-information-on-chemical-substances.html,Website / discovery,"Cross-database discovery; cite the underlying study/database, not the portal as an independent replicate."
+ChEMBL,https://www.ebi.ac.uk/chembl/,Direct API,"Search identity, retrieve reported effect concentrations, then explicitly confirm assay target and conditions."
+PubChem BioAssay,https://pubchem.ncbi.nlm.nih.gov/,Existing connector,"Use BioAssay/phenotype CID/AID/SID retrieval; confirm readout, units and target before transferring endpoints."
+Europe PMC,https://europepmc.org/,Direct literature API,Search papers and retain bibliographic metadata. No EC50 is inferred from a title or abstract.
+PubMed,https://pubmed.ncbi.nlm.nih.gov/,Direct literature API,Search original studies; numerical endpoints require review of the paper.
+NORMAN Ecotoxicology,https://www.norman-network.com/nds/ecotox/,Direct PNEC API / website,NSID lookup returns reference thresholds. PNECs are never relabelled as measured EC50 values; study access may require membership.
+EnviroTox,https://envirotoxdatabase.org/,Import / website,Curated aquatic studies; availability and export permissions depend on the provider.
+UBA ETOX,https://recherche.chemikalieninfo.de/etox,Import / website,Aquatic/terrestrial test information and environmental quality criteria; keep criteria separate from effect concentrations.
+EFSA OpenFoodTox,https://www.efsa.europa.eu/en/data-report/chemical-hazards-database-openfoodtox,Import / website,EFSA hazard summaries and related opinions; identify the original ecotoxicological endpoint and study.
+CompTox / ToxCast / Tox21,https://comptox.epa.gov/dashboard/,Existing property connector / endpoint import,Property connector uses your EPA key; bioactivity tables can be mapped from exports. AC50 is not automatically aquatic EC50.
+EPA ToxValDB,https://www.epa.gov/comptox-tools/downloadable-computational-toxicology-data,Import / download,"Toxicity values and assessment quantities; import only explicitly identified effect endpoints, not NOAEL/PNEC as EC50."
+BindingDB,https://www.bindingdb.org/,Import / website,Binding/bioactivity records; Ki and Kd remain binding evidence and cannot populate EC50 plots.
+NITE CHRIP,https://www.chem-info.nite.go.jp/en/chem/chrip/chrip_search/srhInput,Website / discovery,Japanese chemical/regulatory information; follow and cite the original endpoint source.
+J-CHECK,https://www.nite.go.jp/chem/jcheck/top.action?request_locale=en,Import / website,"Japanese safety-testing information; review species, conditions, reliability and source documents."
+OECD QSAR Toolbox,https://www.oecd.org/en/data/tools/oecd-qsar-toolbox.html,Existing local connector,"Existing local WebAPI workflow: database observations, QSAR and read-across remain distinguishable."
+EPA EPI Suite / ECOSAR,https://www.epa.gov/tsca-screening-tools/ecological-structure-activity-relationships-ecosar-predictive-model,Existing prediction connector / import,Existing EPI/ECOSAR workflow. Predictions retain model/class and applicability; not experimental literature data.
+EPA T.E.S.T.,https://www.epa.gov/chemical-research/toxicity-estimation-software-tool-test,Prediction import / external tool,Import explicit model outputs and version/applicability; models are not executed through a fabricated online API.
+VEGA HUB,https://www.vegahub.eu/,Prediction import / external tool,Import supported endpoints with model/version and applicability; distinguish predictions from measurements.
+OCHEM,https://ochem.eu/,Prediction import / website,Model-specific permissions and endpoints apply. Review model applicability and retain its reference.
+QsarDB,https://qsardb.org/,Model discovery / prediction import,Model repository; availability of an executable model depends on the record. No universal prediction API assumed.
+Swiss Ecotox Centre dossiers,https://www.ecotoxcentre.ch/expert-service/quality-criteria/quality-criteria-for-surface-waters,Dossier / tabular import,"Swiss quality criteria and derivation dossiers. EQS/PNEC are thresholds, not EC50; extract underlying study endpoints with their original citations."
+Swiss FOEN chemicals,https://www.bafu.admin.ch/bafu/en/home/topics/chemicals.html,Dossier / website,Swiss chemical assessments and linked regulatory information; identify the underlying study and endpoint before import.
+Danish EPA chemical assessments,https://eng.mst.dk/chemicals/chemicals-in-products/consumer-and-consumer-products/chemicals-in-consumer-products-database,Dossier / website,"National chemical assessments and source documents; retain study context, reliability and original citation."
+Danish (Q)SAR Database (DTU),https://qsardb.food.dtu.dk/database/index.html,Prediction export / website,"Precalculated QSAR outputs and model documentation; predicted values must remain labelled Predicted, with model/version and applicability."
+Danish (Q)SAR Models (DTU),https://qsarmodels.food.dtu.dk/,External prediction tool / import,Provider-generated model reports; no universal unauthenticated API assumed. Retain model and prediction applicability.
+EU Water Framework Directive / EQS,https://environment.ec.europa.eu/topics/water/surface-water_en,Dossier / website,EU priority-substance and quality-standard context. A regulatory limit cannot be relabelled as an experimental EC50.
+EU Pesticides Database,https://ec.europa.eu/food/plant/pesticides/eu-pesticides-database/start/screen/active-substances,Dossier / website,"Active-substance approvals and assessment resources; use ecotoxicological study endpoints from referenced dossiers, not approval limits."

@@ -23,6 +23,36 @@ def colours(labels,key):
     return dict(zip(labels,chosen))
 
 
+def endpoint_figure(frame,labels,colmap,orientation='Vertical',log_axis=True,values=True):
+    fig=go.Figure()
+    contexts=list(dict.fromkeys(tuple(r) for r in frame[['Organism','Duration','Endpoint']].fillna('').to_numpy()))
+    for (chemical_class,organism,duration,endpoint),data in frame.groupby(['ECOSAR class','Organism','Duration','Endpoint'],sort=False,dropna=False):
+        names=data.Compound.map(lambda v:labels.get(v,v))
+        trace_name=chemical_class if len(contexts)==1 else chemical_class+' · '+' · '.join(str(v) or 'Not stated' for v in (organism,duration,endpoint))
+        horizontal=orientation=='Horizontal'
+        fig.add_bar(x=data['Concentration (mg/L)'] if horizontal else names,
+                    y=names if horizontal else data['Concentration (mg/L)'],orientation='h' if horizontal else 'v',
+                    name=trace_name,marker_color=colmap.get(chemical_class,'#1f6f8b'),
+                    text=data['Concentration (mg/L)'].map(lambda v:f'{v:.4g}') if values else None,textposition='outside' if values else 'none',
+                    customdata=data[['Organism','Duration','Endpoint','Warnings','Compound']].to_numpy(),
+                    hovertemplate=('%{y}: %{x:.6g} mg/L' if horizontal else '%{x}: %{y:.6g} mg/L')+'<br>%{customdata[0]} · %{customdata[1]} · %{customdata[2]}<br>%{customdata[3]}<extra>%{fullData.name}</extra>')
+    context=contexts[0] if len(contexts)==1 else None
+    title=('ECOSAR '+str(context[0]).lower()+' '+str(context[1])+' '+str(context[2])) if context else 'ECOSAR selected organisms and endpoints'
+    fig.update_layout(title=title+' · separate chemical classes',barmode='group',
+                      xaxis_title='Predicted effect concentration (mg/L)' if orientation=='Horizontal' else 'Compound',
+                      yaxis_title='Compound' if orientation=='Horizontal' else 'Predicted effect concentration (mg/L)',
+                      height=max(480,len(frame.Compound.unique())*32) if orientation=='Horizontal' else 520)
+    if orientation=='Horizontal':fig.update_xaxes(type='log' if log_axis else 'linear',tickformat='.3g')
+    else:fig.update_yaxes(type='log' if log_axis else 'linear',tickformat='.3g')
+    return fig
+
+
+def _default_inputs():
+    st.session_state['ep_epi_identity']='Prefer CAS when available'
+    st.session_state['ep_epi_override']=False
+
+
+
 def render(base,labels=None):
     labels=labels or dict(zip(base.Compound,base.Compound))
     st.subheader('EPI Web Suite / ECOSAR results')
@@ -31,18 +61,20 @@ def render(base,labels=None):
                'No sample files are sent. All ECOSAR predictions remain separate from measured endpoints and the local model.')
     st.link_button('Open EPI Web Suite','https://episuite.dev/')
     selected=st.multiselect('Compounds to retrieve',base.Compound.tolist(),default=base.Compound.tolist()[:10],key='ep_epi_compounds')
+    st.button('Set EPI default inputs (CAS preferred, no property overrides)',on_click=_default_inputs,key='ep_epi_defaults')
     mode=st.radio('EPI identity input',['Prefer CAS when available','Use the supplied SMILES'],horizontal=True,key='ep_epi_identity')
     override=st.checkbox('Send current log Kow and solubility as explicit EPI input overrides',False,key='ep_epi_override',
                          help='Leave off to reproduce EPI default property selection. Turning on sends the displayed input values, not log D.')
     extended=st.checkbox('Also retrieve physical properties and additional fate models',False,key='ep_epi_extended',help='Adds melting/boiling point, vapour pressure, Henry constant, log Koa, atmospheric/volatilisation estimates and available hydrolysis information. Unsupported modules are disclosed.')
     if not online.enabled():st.info('Enable Online look-ups in Online services to fetch. Previously saved JSON/ECOSAR CSV can be imported offline.')
+    fresh=st.checkbox('Refresh from EPI instead of reusing the local 30-day response cache',False,key='ep_epi_fresh')
     if st.button('Fetch EPI Suite / ECOSAR predictions',type='primary',disabled=not online.enabled() or not selected,key='ep_epi_fetch'):
         records=st.session_state.get('ep_epi_records',[])
         errors=[]
         bar=st.progress(0.)
         for i,(_,row) in enumerate(base[base.Compound.isin(selected)].iterrows()):
             try:
-                result=E.lookup(row,prefer_cas=mode.startswith('Prefer'),overrides=override,extended=extended)
+                result=E.lookup(row,prefer_cas=mode.startswith('Prefer'),overrides=override,extended=extended,refresh=fresh)
                 records=[r for r in records if r['Compound']!=row['Compound']]+[result]
             except Exception as exc:
                 # A failed new request must not leave an old successful result labelled as the new run.
@@ -76,10 +108,25 @@ def render(base,labels=None):
                 st.warning(f'{r["Compound"]} / {key}: {value.get("message") or value.get("error")}')
     provenance=pd.DataFrame([{k:r[k] for k in ('Compound','Source URL','API version','Accessed (UTC)','Identity check')} for r in records])
     with st.expander('Request provenance · exact inputs, versions and source outputs'):
-        st.dataframe(provenance,hide_index=True)
+        st.dataframe(E.inputs_table(records),hide_index=True)
+        st.caption('Selected properties are the values returned by EPI. Compare identity mode, overrides, molecular weight/formula, selected log Kow/solubility, model versions and retrieval time. A cached response can predate a provider update.')
+        st.download_button('Download exact EPI input/provenance comparison',E.inputs_table(records).to_csv(index=False).encode(),
+                           'epi_inputs_and_provenance.csv','text/csv',key='ep_epi_inputs_csv')
         for r in records:
             with st.expander(r['Compound']+' · source model output'):
                 st.json(r['payload'])
+    with st.expander('Compare with an EPI website export or another saved run'):
+        st.caption('Import the website JSON/ECOSAR CSV to compare the same compound, class, organism, duration and endpoint. Values remain unchanged; missing rows are not filled with zeros. Images alone do not contain the complete inputs or precision.')
+        comparison=st.file_uploader('Reference EPI result (JSON or ECOSAR CSV)',type=['json','csv'],key='ep_epi_compare_file')
+        if comparison is not None:
+            try:
+                refs=E.import_csv(comparison.getvalue(),base) if comparison.name.lower().endswith('.csv') else E.import_json(comparison.getvalue(),base)
+                delta=E.compare_results(records,refs)
+                st.dataframe(delta,hide_index=True,column_config={c:st.column_config.NumberColumn(format='%.6g') for c in delta if c.startswith(('Current','Reference','Difference'))})
+                st.dataframe(E.inputs_table(refs),hide_index=True)
+                st.download_button('Download EPI result differences',delta.to_csv(index=False).encode(),
+                                   'epi_result_comparison.csv','text/csv',key='ep_epi_comparison_csv')
+            except (ValueError,TypeError,KeyError) as exc:st.error(f'EPI comparison: {exc}')
     tox=E.toxicity(records);props=E.properties(records)
     if not props.empty:
         st.subheader('EPI bioconcentration and environmental fate')
@@ -102,6 +149,9 @@ def render(base,labels=None):
         st.warning('EPI returned no usable ECOSAR organic-class predictions. Inspect the source output; no local fallback is applied.')
     else:
         st.warning('ECOSAR values are predictions. Retain solubility, domain and model alerts; do not average classes or treat them as measured data. Green algae predictions are not cyanobacteria-specific results.')
+        with st.expander('Chemical family versus ECOSAR model classes'):
+            st.markdown('A compound can match several ECOSAR functional-group models. These are not alternative identities, purity grades or pharmaceutical families. For example, clarithromycin is a macrolide antibiotic; its amine and lactone groups can lead to Aliphatic Amines and Esters model rows. Keep applicable class predictions and domain/solubility warnings separate. Do not average classes or choose one solely because it is popular or gives a lower concentration.')
+            st.caption('For biological interpretation, compare reliable measured endpoints for the relevant species and exposure. An abstract alone does not supply a verified numerical EC50.')
         st.session_state['ep_epi_toxicity']=tox
         classes=st.multiselect('ECOSAR classes to display',list(dict.fromkeys(tox['ECOSAR class'])),default=list(dict.fromkeys(tox['ECOSAR class'])),key='ep_epi_classes')
         acute=st.checkbox('Show LC50/EC50 only (hide ChV)',True,key='ep_epi_acute')
@@ -110,14 +160,37 @@ def render(base,labels=None):
         front=['Compound','ECOSAR class','Organism','Duration','Endpoint','Concentration (mg/L)','Max log Kow','Warnings','EPI selected log Kow','EPI selected solubility (mg/L)']
         st.dataframe(shown[front],hide_index=True,use_container_width=True,
                      column_config={'Concentration (mg/L)':st.column_config.NumberColumn(format='%.4g')})
+        with st.expander('ECOSAR plot controls · organisms, endpoints and compounds',expanded=True):
+            c=st.columns(3)
+            organisms=list(dict.fromkeys(shown.Organism))
+            organism=c[0].selectbox('Organism to plot',organisms,key='ep_epi_plot_organism') if organisms else None
+            subset=shown[shown.Organism.eq(organism)]
+            durations=list(dict.fromkeys(subset.Duration.fillna('')))
+            duration=c[1].selectbox('Exposure duration to plot',durations,format_func=lambda v:v or 'Not stated by source',key='ep_epi_plot_duration') if durations else None
+            endpoints=list(dict.fromkeys(subset.loc[subset.Duration.fillna('').eq(duration),'Endpoint']))
+            endpoint=c[2].selectbox('Endpoint to plot',endpoints,key='ep_epi_plot_endpoint') if endpoints else None
+            compare=st.checkbox('Compare several organism / duration / endpoint contexts',False,key='ep_epi_plot_compare')
+            contexts=[]
+            if compare:
+                options=list(dict.fromkeys(tuple(r) for r in shown[['Organism','Duration','Endpoint']].fillna('').to_numpy()))
+                contexts=st.multiselect('Source endpoint contexts',options,default=options[:3],
+                            format_func=lambda v:' · '.join(x or 'Not stated' for x in v),key='ep_epi_plot_contexts')
+            c=st.columns(3)
+            compounds=c[0].multiselect('Compounds in ECOSAR plot',list(dict.fromkeys(shown.Compound)),default=list(dict.fromkeys(shown.Compound)),key='ep_epi_plot_compounds')
+            orientation=c[1].radio('ECOSAR chart orientation',['Vertical','Horizontal'],horizontal=True,key='ep_epi_plot_orientation')
+            log_axis=c[2].checkbox('Log concentration axis',True,key='ep_epi_plot_log')
+            values=c[2].checkbox('Show concentration labels',len(compounds)<=10,key='ep_epi_plot_values')
         colmap=colours(classes,'ep_epi')
-        fish=shown[(shown.Organism=='Fish') & (shown.Duration=='96-hr') & (shown.Endpoint.str.upper()=='LC50')]
-        fig=go.Figure()
-        for name in classes:
-            d=fish[fish['ECOSAR class']==name]
-            if len(d):fig.add_bar(x=d.Compound.map(labels),y=d['Concentration (mg/L)'],name=name,marker_color=colmap[name],text=d['Concentration (mg/L)'].map(lambda v:f'{v:.2f}'),textposition='outside',customdata=d[['Warnings']].to_numpy(),hovertemplate='%{x}<br>%{y:.4g} mg/L<br>%{customdata[0]}<extra>%{fullData.name}</extra>')
-        fig.update_layout(title='ECOSAR fish 96-hour LC50 · separate chemical classes',barmode='group',xaxis_title='Compound',yaxis_title='Predicted LC50 (mg/L)')
-        fig.update_yaxes(type='log',tickformat='.3g')
-        show_fig(fig,key='ep_epi_fish_fig')
+        if compare:
+            selected_contexts=set(contexts)
+            plotted=shown.loc[pd.Series([tuple(r) in selected_contexts for r in shown[['Organism','Duration','Endpoint']].fillna('').itertuples(index=False,name=None)],index=shown.index,dtype=bool)]
+        else:plotted=shown[shown.Organism.eq(organism)&shown.Duration.fillna('').eq(duration)&shown.Endpoint.eq(endpoint)]
+        plotted=plotted[plotted.Compound.isin(compounds)]
+        if plotted.empty:st.info('No ECOSAR results match these plot selections. Green algae are not substituted for cyanobacteria.')
+        else:
+            fig=endpoint_figure(plotted,labels,colmap,orientation,log_axis,values)
+            show_fig(fig,key='ep_epi_endpoint_fig')
+        st.caption('Each chemical class and organism/duration/endpoint context is kept separate. No class average is calculated. '
+                   'Uncheck the LC50/EC50-only table filter to make returned chronic endpoints available. ECOSAR green algae results are not cyanobacteria-specific predictions.')
         st.download_button('Download all ECOSAR endpoints and references',tox.to_csv(index=False),'ecosar_predictions.csv','text/csv',key='ep_epi_tox_csv')
     st.download_button('Save full EPI evidence for offline reuse (JSON)',json.dumps(records,indent=2,ensure_ascii=False),'epi_evidence.json','application/json',key='ep_epi_json')

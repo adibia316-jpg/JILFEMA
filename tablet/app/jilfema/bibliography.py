@@ -59,7 +59,7 @@ def collect(S):
     from jilfema import episuite,toolbox
     for frame in (episuite.properties(S.get('ep_epi_records',[])),episuite.toxicity(S.get('ep_epi_records',[])),toolbox.records_table(S.get('tb_records',[]))):
         rows.extend(source(r) for r in frame.to_dict('records'))
-    for key in ('ec_extra_records','moa_records'):
+    for key in ('ec_extra_records','ec_source_records','moa_records'):
         rows.extend(source(r) for r in S.get(key,[]) if isinstance(r,dict))
     for key in ('seq_source_metadata','seq_online_reference_metadata','bio_ph_assays','bio_ph_readouts','bio_ph_protocol','bio_literature','nt_ann','df'):
         value=S.get(key)

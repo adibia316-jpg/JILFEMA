@@ -441,6 +441,8 @@ def compound_tab(prec, polarity, spec_choices, tol, tol_u, name, rt=None):
 
 
 def db_manager():
+    from jilfema.modules.ms_sources_page import panel as sources_panel
+    sources_panel('pe_sources')
     st.caption("Free compound lists with structures. Download one in your browser, then import it here once; it is "
                "stored on this computer and searched offline.")
     for label, url in mscomp.SOURCES:

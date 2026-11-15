@@ -24,6 +24,15 @@ SITES = [
 ]
 
 
+from jilfema.ecotox_sources import SOURCES as _ECOTOX_SOURCES
+SITES += [(name,url,access+': '+note,'ecotox,prediction,biology') for name,url,access,note in _ECOTOX_SOURCES
+          if url not in {r[1] for r in SITES}]
+
+from jilfema.ms.sources import RESOURCES as _MS_RESOURCES
+SITES += [(name,url,access+': '+note,'ms,chemical') for name,kind,access,url,note in _MS_RESOURCES
+          if url not in {r[1] for r in SITES}]
+
+
 def panel(context,key):
     import pandas as pd
     import streamlit as st

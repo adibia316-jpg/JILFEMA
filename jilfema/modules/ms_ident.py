@@ -490,33 +490,60 @@ def spectrum_label(run_name, s):
     return " | ".join(bits)
 
 
-def spectrum_fig(s, title, top=10, rel=True, mirror=None, mirror_title=""):
+def spectrum_fig(s, title, top=10, rel=True, mirror=None, mirror_title="", mz_range=None,
+                 measured_color="#1f6f8b", reference_color="#d1495b", style="As recorded"):
+    from jilfema.ms import display
+    import hashlib
     fig = go.Figure()
+    visible_limits={}
+    if mz_range is not None and (len(mz_range)!=2 or not np.isfinite(mz_range).all() or mz_range[0]>=mz_range[1]):
+        raise ValueError('Spectrum m/z range needs a finite lower bound below its upper bound.')
 
     def trace(sp, sign, color, name):
-        y = sp.intensity / sp.intensity.max() * 100 if rel and len(sp.intensity) and sp.intensity.max()>0 else sp.intensity
-        if sp.centroided:
-            xs = np.repeat(sp.mz, 3)
-            ys = np.column_stack([np.zeros_like(y), sign * y, np.full_like(y, np.nan)]).ravel()
-            fig.add_scatter(x=xs, y=ys, mode="lines", line=dict(color=color, width=1.4), name=name,
-                            hoverinfo="skip")
-            fig.add_scatter(x=sp.mz, y=sign * y, mode="markers", marker=dict(size=3, color=color),
-                            showlegend=False, hovertemplate="m/z %{x:.4f}<br>%{y:.3g}<extra></extra>")
+        mz, raw, removed = display.points(sp)
+        relative = display.relative(raw)
+        y = relative if rel else raw
+        custom = np.column_stack([raw, relative])
+        hover = 'm/z %{x:.6f}<br>Intensity %{customdata[0]:.6g}<br>Relative %{customdata[1]:.3f}%<extra>%{fullData.name}</extra>'
+        sticks = sp.centroided if style == 'As recorded' else style == 'Sticks (display only)'
+        if sticks:
+            xs = np.repeat(mz, 3)
+            ys = np.column_stack([np.zeros_like(y), sign*y, np.full_like(y,np.nan)]).ravel()
+            fig.add_scatter(x=xs,y=ys,mode='lines',line=dict(color=color,width=1.4),name=name,hoverinfo='skip')
+            fig.add_scatter(x=mz,y=sign*y,mode='markers',marker=dict(size=4,color=color),customdata=custom,
+                            name=name,showlegend=False,hovertemplate=hover)
         else:
-            fig.add_scatter(x=sp.mz, y=sign * y, mode="lines", line=dict(color=color, width=1), name=name)
-        if top and len(sp.mz):
-            for i in np.argsort(y)[::-1][:top]:
-                fig.add_annotation(x=sp.mz[i], y=sign * y[i], text=f"{sp.mz[i]:.4f}", showarrow=False,
-                                   yshift=10 * sign, font=dict(size=10, color=color))
+            fig.add_scatter(x=mz,y=sign*y,mode='lines',line=dict(color=color,width=1),name=name,
+                            customdata=custom,hovertemplate=hover)
+        visible=(mz>=mz_range[0])&(mz<=mz_range[1]) if mz_range is not None else np.ones(len(mz),dtype=bool)
+        visible_limits[sign]=float(y[visible].max()) if visible.any() else 0.
+        candidates = np.flatnonzero(y>0)
+        if mz_range is not None:candidates=candidates[(mz[candidates]>=mz_range[0])&(mz[candidates]<=mz_range[1])]
+        if top:
+            for i in candidates[np.argsort(y[candidates],kind='stable')[::-1][:max(0,int(top))]]:
+                fig.add_annotation(x=float(mz[i]),y=float(sign*y[i]),text=f'{mz[i]:.5f}',showarrow=False,
+                                   yshift=12*sign,font=dict(size=10,color=color))
+        return mz,raw,removed
 
-    trace(s, 1, "#1f6f8b", title)
+    mz,raw,removed=trace(s,1,measured_color,title)
     if mirror is not None:
-        trace(mirror, -1, "#d1495b", mirror_title)
-        fig.add_hline(y=0, line_color="black", line_width=1)
-    if not np.isnan(s.precursor_mz):
-        fig.add_vline(x=s.precursor_mz, line_dash="dot", line_color="gray", annotation_text="precursor")
-    fig.update_layout(title=title[:120], xaxis_title="m/z", yaxis_title="Relative intensity (%)" if rel else "Intensity",
-                      height=480, showlegend=mirror is not None, legend=dict(orientation="h", y=-0.2))
+        trace(mirror,-1,reference_color,mirror_title or 'Reference')
+        fig.add_hline(y=0,line_color='black',line_width=1)
+    if np.isfinite(s.precursor_mz) and s.precursor_mz>0 and (mz_range is None or mz_range[0]<=s.precursor_mz<=mz_range[1]):
+        fig.add_vline(x=s.precursor_mz,line_dash='dot',line_color='gray',annotation_text=f'precursor {s.precursor_mz:.5f}')
+    if not len(raw) or not np.any(raw>0):
+        fig.add_annotation(text='No positive finite spectrum signal',xref='paper',yref='paper',x=.5,y=.5,showarrow=False)
+    signature=hashlib.sha256(mz.tobytes()+raw.tobytes()+str((s.scan_id,s.rt,s.function,s.polarity,mz_range,rel,style)).encode()).hexdigest()[:20]
+    fig.update_layout(title=title[:120],xaxis_title='m/z',yaxis_title='Relative intensity (%)' if rel else 'Intensity',
+                      height=520,showlegend=mirror is not None,legend=dict(orientation='h',y=-.2),
+                      uirevision=signature,hovermode='closest',margin=dict(t=75))
+    if mz_range is not None:
+        fig.update_xaxes(range=list(mz_range),autorange=False)
+        upper=visible_limits.get(1,0.)*1.2
+        lower=-visible_limits.get(-1,0.)*1.2 if mirror is not None else 0.
+        fig.update_yaxes(range=[lower,upper if upper>0 else 1.],autorange=False)
+        if not visible_limits.get(1,0.):
+            fig.add_annotation(text='No positive measured signal in this m/z range',xref='paper',yref='paper',x=.5,y=.8,showarrow=False)
     return fig
 
 
@@ -540,16 +567,21 @@ def quick_cosine(a, b, tol=0.02, unit="Da"):
     """Cosine similarity of two centroid spectra with greedy peak matching (√-scaled intensities)."""
     if not len(a.mz) or not len(b.mz):
         return 0.0, 0
-    ia, ib = np.sqrt(a.intensity), np.sqrt(b.intensity)
-    pairs = sorted(((ia[i] * ib[j], i, j) for i in range(len(a.mz))
-                    for j in np.nonzero(np.abs(b.mz - a.mz[i]) <= chem.tol_da(a.mz[i], tol, unit))[0]), reverse=True)
-    used_a, used_b, score = set(), set(), 0.0
-    for prod, i, j in pairs:
+    from jilfema.ms import display
+    am, ay, _ = display.points(a)
+    bm, by, _ = display.points(b)
+    if not np.isfinite(tol) or tol<=0:raise ValueError('Matching tolerance must be positive and finite.')
+    ia, ib = np.sqrt(display.relative(ay)), np.sqrt(display.relative(by))
+    norm = np.linalg.norm(ia)*np.linalg.norm(ib)
+    if not norm:return 0.0,0
+    pairs = sorted(((ia[i]*ib[j],i,j) for i in range(len(am))
+                    for j in np.nonzero(np.abs(bm-am[i])<=chem.tol_da(am[i],tol,unit))[0]
+                    if ia[i]>0 and ib[j]>0),reverse=True)
+    used_a,used_b,score=set(),set(),0.
+    for prod,i,j in pairs:
         if i not in used_a and j not in used_b:
-            used_a.add(i)
-            used_b.add(j)
-            score += prod
-    return score / (np.linalg.norm(ia) * np.linalg.norm(ib)), len(used_a)
+            used_a.add(i);used_b.add(j);score+=prod
+    return float(np.clip(score/norm,0,1)),len(used_a)
 
 
 def stored_chromatograms(run, key):
@@ -568,6 +600,20 @@ def stored_chromatograms(run, key):
     fig.update_xaxes(title_text="Retention time (min)", row=len(sel), col=1)
     fig.update_layout(height=220 * len(sel) + 80, title=f"Stored chromatograms — {run.name}")
     show_fig(fig)
+
+
+def _viewer_chrom_click(run_name):
+    event=st.session_state.get('ms_view_chrom',{})
+    points=event.get('selection',{}).get('points',[]) if hasattr(event,'get') else []
+    if points:
+        rt=points[-1].get('x')
+        if rt is not None and np.isfinite(float(rt)):
+            st.session_state['ms_view_rt_request']={'Run':run_name,'RT':float(rt)}
+
+
+def _viewer_table_selected():
+    st.session_state.pop('ms_view_scan_focus',None)
+    st.session_state.pop('ms_view_rt_request',None)
 
 
 def viewer_page():
@@ -649,9 +695,15 @@ def viewer_page():
         fig.update_layout(title=f"{kind}{' + XIC' if xic_txt.strip() else ''} — {run.name}", xaxis_title="Retention time (min)",
                           yaxis_title="Intensity", height=420, legend=dict(orientation="h", y=-0.25),
                           yaxis2=dict(overlaying="y", side="right", title="XIC intensity"))
-        show_fig(fig)
+        fig.update_layout(clickmode='event+select')
+        for trace in fig.data:
+            trace.mode='lines+markers'
+            trace.marker=dict(size=3)
+        show_fig(fig,key='ms_view_chrom',on_select=lambda:_viewer_chrom_click(name))
+        st.caption('Click an actual chromatogram point to inspect the nearest spectrum matching the selected MS level, function, polarity and precursor filter below. A nearest scan is not proof of precursor purity.')
         st.checkbox("Plot XICs on their own axis (right)", value=True, key="ms_xic_axis")
 
+    from jilfema.ms import display as spectrum_display
     st.subheader("Spectra")
     levels = sorted({s.ms_level for s in run.spectra})
     if not levels:
@@ -668,6 +720,7 @@ def viewer_page():
     selected_polarity=selection[1].selectbox('Spectrum polarity',['All polarities']+sorted({s.polarity or 'Unknown' for s in pool}),key='ms_spectrum_polarity')
     pool=[s for s in pool if (selected_function=='All functions' or s.function==selected_function) and (selected_polarity=='All polarities' or (s.polarity or 'Unknown')==selected_polarity)]
     if not pool:
+        st.session_state.pop('ms_current_spectrum',None)
         st.info('No spectra match the selected function and polarity.');return
     if lv > 1:
         c1, c2 = st.columns(2)
@@ -677,24 +730,44 @@ def viewer_page():
             pool = [s for s in pool if abs(s.precursor_mz - target) <= ptol]
         table = pd.DataFrame([{"Scan": s.scan_id, "RT (min)": s.rt, "Precursor m/z": s.precursor_mz,
                                "Charge": s.precursor_charge or None, "Function":str(s.function) if s.function else 'Unknown', "Polarity":s.polarity or 'Unknown', "CE": s.collision_energy, "Peaks": s.n_peaks,
-                               "Base peak m/z": s.base_peak[0], "Name": s.name} for s in pool])
+                               "Base peak m/z": spectrum_display.base_peak(s), "Name": s.name} for s in pool])
         if table.empty:
+            st.session_state.pop('ms_current_spectrum',None)
             st.info("No spectra match.")
             return
         st.caption(f"{len(pool)} MS{lv} spectra — click a row to view it.")
-        ev = st.dataframe(table.dropna(axis=1, how="all"), hide_index=True, on_select="rerun",
+        ev = st.dataframe(table.dropna(axis=1, how="all"), hide_index=True, on_select=_viewer_table_selected,
                           selection_mode="single-row", key="ms_ms2_table", height=260)
         rows = ev.selection.rows if ev and ev.selection else []
-        spec = pool[rows[0]] if rows else pool[0]
+        context=(name,lv,selected_function,selected_polarity,target)
+        request=st.session_state.pop('ms_view_rt_request',None)
+        if request and request.get('Run')==name:
+            finite=[i for i,scan in enumerate(pool) if np.isfinite(scan.rt)]
+            if finite:
+                index=min(finite,key=lambda i:abs(pool[i].rt-request['RT']))
+                st.session_state['ms_view_scan_focus']={'context':context,'index':index,'requested_rt':request['RT']}
+            else:st.info('These spectra have no finite retention times; choose a scan in the table.')
+        focus=st.session_state.get('ms_view_scan_focus',{})
+        if tuple(focus.get('context',()))==context and 0<=focus.get('index',-1)<len(pool):
+            spec=pool[focus['index']]
+            st.caption(f"Chromatogram selection {focus['requested_rt']:.5f} min → nearest matching scan {spec.rt:.5f} min. Select a table row to leave chromatogram selection.")
+        else:spec = pool[rows[0]] if rows and 0<=rows[0]<len(pool) else pool[0]
         download_df(table, f"ms{lv}_spectra_list")
     else:
         rts = np.array([s.rt for s in pool])
         finite=np.flatnonzero(np.isfinite(rts))
+        request=st.session_state.pop('ms_view_rt_request',None)
+        if request and request.get('Run')==name and len(finite):
+            picked=int(finite[np.argmin(np.abs(rts[finite]-request['RT']))])
+            st.session_state['ms_rt_pick']=float(rts[picked])
+            st.session_state['ms_scan_index']=picked+1
         if len(finite)>1 and np.ptp(rts[finite])>0:
-            default=int(finite[np.argmax([pool[i].tic for i in finite])])
+            default=int(finite[np.argmax(np.nan_to_num([pool[i].tic for i in finite],nan=-np.inf))])
+            if 'ms_rt_pick' in st.session_state:st.session_state['ms_rt_pick']=float(np.clip(st.session_state['ms_rt_pick'],rts[finite].min(),rts[finite].max()))
             t=st.slider('Retention time (min)',float(rts[finite].min()),float(rts[finite].max()),float(rts[default]),key='ms_rt_pick')
             spec=pool[int(finite[np.argmin(np.abs(rts[finite]-t))])]
         elif len(pool)>1:
+            if 'ms_scan_index' in st.session_state:st.session_state['ms_scan_index']=int(np.clip(st.session_state['ms_scan_index'],1,len(pool)))
             index=int(st.number_input('Scan number (shared or unavailable RT)',1,len(pool),1,key='ms_scan_index'))-1
             spec=pool[index]
         else:spec=pool[0]
@@ -721,9 +794,28 @@ def viewer_page():
             st.caption("Load a second spectrum (e.g. a library MSP/MGF) to compare.")
     st.caption(f"Selected spectrum: MS{spec.ms_level} · function {spec.function or 'Unknown'} · {spec.polarity or 'Unknown polarity'}")
     title = spectrum_label(run.name, spec)
-    show_fig(spectrum_fig(spec, title, top, rel, mirror, spectrum_label("reference", mirror) if mirror else ""))
+    from jilfema.ms import display as spectrum_display
+    mz, clean_y, removed = spectrum_display.points(spec)
+    with st.expander('Spectrum display · range, colours and recorded/profile style'):
+        view = st.radio('Spectrum m/z view',['Full spectrum','Custom range'],horizontal=True,key='ms_spectrum_view')
+        bounds=None
+        if view=='Custom range':
+            c=st.columns(2)
+            low=c[0].number_input('Lower m/z',value=float(mz.min()) if len(mz) else 0.,key='ms_spectrum_low',format='%.6f')
+            high=c[1].number_input('Upper m/z',value=float(mz.max()) if len(mz) else 1000.,key='ms_spectrum_high',format='%.6f')
+            if low>=high:st.warning('Lower m/z must be below upper m/z. Showing full spectrum.')
+            else:bounds=(low,high)
+        c=st.columns(3)
+        measured_color=c[0].color_picker('Measured spectrum colour','#1f6f8b',key='ms_spectrum_color')
+        reference_color=c[1].color_picker('Reference spectrum colour','#d1495b',key='ms_reference_color')
+        style=c[2].selectbox('Spectrum drawing',['As recorded','Sticks (display only)','Profile line (display only)'],key='ms_spectrum_style')
+        st.caption('Drawing style does not centroid, smooth or alter the data. Custom m/z range fits the y-axis to visible points while retaining their intensity values. Double-click the plot or use Autoscale to reset a mouse zoom; choose Full spectrum to leave a custom range.')
+    st.caption(f'{len(clean_y)} valid signal points in the scan; {removed} non-finite/negative signal or nonpositive-mass points excluded from display only. '
+               + ('Relative intensities use each spectrum’s own full-scan base peak; zoom does not rescale them.' if rel else 'Absolute intensities are retained; amplitudes across different sources are not necessarily calibrated to the same units.'))
+    show_fig(spectrum_fig(spec,title,top,rel,mirror,spectrum_label('reference',mirror) if mirror else '',
+                          mz_range=bounds,measured_color=measured_color,reference_color=reference_color,style=style),key='ms_spectrum_plot')
     peaks = pd.DataFrame({"m/z": spec.mz, "Intensity": spec.intensity,
-                          "Relative %": spec.intensity / spec.intensity.max() * 100 if len(spec.intensity) and spec.intensity.max()>0 else np.zeros_like(spec.intensity)})
+                          "Relative %": np.where(np.isfinite(spec.intensity)&(spec.intensity>=0),spec.intensity/(clean_y.max() if len(clean_y) and clean_y.max()>0 else 1.)*100,np.nan)})
     with st.expander(f"Peak list ({len(peaks)} peaks)"):
         st.dataframe(peaks.style.format({"m/z": "{:.5f}", "Intensity": "{:.4g}", "Relative %": "{:.2f}"}),
                      hide_index=True, height=250)
@@ -1099,6 +1191,8 @@ def library_page():
 
 
 def library_manager():
+    from jilfema.modules.ms_sources_page import panel as sources_panel
+    sources_panel('lib_sources', download_susdat=False)
     have = mslib.installed()
     if have:
         st.dataframe(pd.DataFrame({"Library": list(have), "Spectra": list(have.values())}), hide_index=True)

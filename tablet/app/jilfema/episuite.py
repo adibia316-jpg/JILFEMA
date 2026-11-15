@@ -36,7 +36,7 @@ def identity_note(payload, row):
     return 'Same connectivity; stereochemistry differs or is unspecified in the EPI record. Review identity.' if a!=b else 'Structure identity matched'
 
 
-def lookup(row, prefer_cas=True, overrides=False, opener=None, extended=False):
+def lookup(row, prefer_cas=True, overrides=False, opener=None, extended=False, refresh=False):
     from jilfema import online
     from jilfema.ms.props import cas_ok
     params={'modules':MODULES+(','+EXTENDED_MODULES if extended else '')}
@@ -48,19 +48,21 @@ def lookup(row, prefer_cas=True, overrides=False, opener=None, extended=False):
             val=row.get(field)
             if pd.notna(val) and np.isfinite(float(val)):params[key]=float(val)*multiplier
     url=BASE+'/api/submit?'+urllib.parse.urlencode(params)
-    payload=online.fetch(url,opener=opener)
+    payload=online.fetch(url,opener=opener,cache_days=0 if refresh else 30)
     if not isinstance(payload,dict) or 'chemicalProperties' not in payload:raise ValueError('The service did not return an EPI result document.')
-    try:info=online.fetch(BASE+'/api',opener=opener)
+    try:info=online.fetch(BASE+'/api',opener=opener,cache_days=0 if refresh else 30)
     except Exception:info={}
     result=envelope(payload,row,url,info.get('info',{}).get('version','Unspecified'))
     result['Service status']=info.get('x-epi-status','Unspecified')
+    result['Cache policy']='Bypass cache; fresh request' if refresh else 'Cached responses allowed for 30 days'
     return result
 
 
 def envelope(payload,row,url='',version='Unspecified',accessed=None):
     note=identity_note(payload,row)
     return {'format':'JILFEMA EPI evidence 1','Compound':str(row['Compound']),'Structure fingerprint':fingerprint(row),
-            'Accessed (UTC)':accessed or now(),'Source URL':url or BASE,'API version':version,'Identity check':note,'payload':payload}
+            'Accessed (UTC)':accessed or now(),'Source URL':url or BASE,'API version':version,'Identity check':note,'payload':payload,
+            'Request inputs':dict(urllib.parse.parse_qsl(urllib.parse.urlparse(url).query)) if url.startswith(BASE+'/api/submit?') else {}}
 
 
 def matched(records,base):
@@ -83,7 +85,14 @@ def _meta(record):
             'Source':'EPI Web Suite / ECOSAR','Source URL':record['Source URL'],
             'Accessed (UTC)':record['Accessed (UTC)'],'API version':record['API version'],
             'Identity check':record['Identity check'],'Evidence type':'Predicted',
-            'ECOSAR version':version[1] if version else 'Not supplied by source; see raw output'}
+            'ECOSAR version':version[1] if version else 'Not supplied by source; see raw output',
+            'EPI molecular weight (g/mol)':_number(cp.get('molecularWeight')),
+            'EPI molecular formula':cp.get('molecularFormula') or '',
+            'EPI log Kow source':p.get('logKow',{}).get('selectedValue',{}).get('source') or '',
+            'Identity input':'CAS' if record.get('Request inputs',{}).get('cas') else 'SMILES' if record.get('Request inputs',{}).get('smiles') else 'Not retained',
+            'Input log Kow override':record.get('Request inputs',{}).get('logKow','Not sent / unknown for imported output'),
+            'Input solubility override (mg/L)':record.get('Request inputs',{}).get('waterSolubilityMgPerL','Not sent / unknown for imported output'),
+            'Cache policy':record.get('Cache policy','Not retained')}
 
 
 def toxicity(records):
@@ -157,6 +166,7 @@ def import_json(data,base):
             try:rec=envelope(source,row,item.get('Source URL',''),item.get('API version','Unspecified'),item.get('Accessed (UTC)'))
             except ValueError:continue
             if item.get('Compound') and item['Compound']!=row['Compound']:continue
+            if item.get('Cache policy'):rec['Cache policy']=str(item['Cache policy'])
             records.append(rec)
     if not records:raise ValueError('No uploaded EPI structures match the current compounds.')
     return records
@@ -187,3 +197,33 @@ def import_csv(data,base):
             records.append(rec)
     if not records or toxicity(records).empty:raise ValueError('No valid ECOSAR rows with matching chemical structures were found.')
     return records
+
+
+def inputs_table(records):
+    rows=[]
+    for record in records:
+        row=_meta(record)
+        params=record.get('Request inputs',{})
+        p=record['payload']
+        row.update({'Requested CAS':params.get('cas',''), 'Requested SMILES':params.get('smiles',''),
+                    'Selected log Kow':p.get('logKow',{}).get('selectedValue',{}).get('value'),
+                    'Selected water solubility (mg/L)':p.get('waterSolubilityFromLogKow',{}).get('selectedValue',{}).get('value'),
+                    'Property overrides':'Yes' if any(k in params for k in ('logKow','waterSolubilityMgPerL')) else 'No' if params else 'Unknown',
+                    'Input modules':params.get('modules','Unknown')})
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def compare_results(current_records, reference_records):
+    """Compare source-returned values only; never recalibrate them to a screenshot."""
+    keys=['Compound','ECOSAR class','Organism','Duration','Endpoint']
+    left,right=toxicity(current_records),toxicity(reference_records)
+    if left.empty or right.empty:raise ValueError('Both sets need usable ECOSAR results.')
+    if left.duplicated(keys).any() or right.duplicated(keys).any():
+        raise ValueError('More than one record has the same compound/class/organism/duration/endpoint. Select one source run before comparing.')
+    result=left[keys+['Concentration (mg/L)']].rename(columns={'Concentration (mg/L)':'Current (mg/L)'}).merge(
+        right[keys+['Concentration (mg/L)']].rename(columns={'Concentration (mg/L)':'Reference (mg/L)'}),on=keys,how='outer',validate='one_to_one')
+    result['Difference (mg/L)']=result['Current (mg/L)']-result['Reference (mg/L)']
+    result['Difference (% of reference)']=100*result['Difference (mg/L)']/result['Reference (mg/L)']
+    result['Comparison']=np.where(result['Current (mg/L)'].isna(),'Missing in current',np.where(result['Reference (mg/L)'].isna(),'Missing in reference','Compared'))
+    return result

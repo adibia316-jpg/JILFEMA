@@ -141,6 +141,33 @@ def test_raw_smiles_chart_name_and_local_colours():
     assert fig.data[0].marker.color=='#654321'
 
 
+def test_exact_inputs_refresh_comparison_and_other_organisms():
+    record=saved();inputs=E.inputs_table([record]).iloc[0]
+    assert inputs['Identity input']=='CAS' and inputs['Selected log Kow']==3.16
+    assert np.isclose(inputs['EPI molecular weight (g/mol)'],747.9727172851562)
+    calls=[]
+    payload=json.loads(FIXTURE.read_text())
+    def fetch(url,**kw):
+        calls.append((url,kw));return payload if '/submit?' in url else {'info':{'version':'fixture'}}
+    with patch.object(online,'fetch',side_effect=fetch):fresh=E.lookup(base().iloc[0],refresh=True)
+    assert all(kw['cache_days']==0 for _,kw in calls)
+    assert fresh['Request inputs']['cas']=='81103-11-9' and fresh['Cache policy'].startswith('Bypass')
+    changed=json.loads(json.dumps(record));target=changed['payload']['ecosar']['modelResults'][0]
+    target['concentration']=float(target['concentration'])*1.02
+    compared=E.compare_results([changed],[record])
+    differences=compared['Difference (% of reference)']
+    assert np.isclose(differences.max(),2.) and np.isclose(differences.min(),0.)
+    assert E.toxicity([record]).iloc[0]['Concentration (mg/L)']!=E.toxicity([changed]).iloc[0]['Concentration (mg/L)']
+    from jilfema.modules.episuite_page import endpoint_figure
+    table=E.toxicity([record]);daph=table[table.Organism.eq('Daphnid') & table.Duration.eq('48-hr')]
+    fig=endpoint_figure(daph,{'Clarithromycin':'Clarithromycin'},{},'Horizontal')
+    assert fig.layout.xaxis.type=='log' and 'daphnid' in fig.layout.title.text
+    assert all(trace.orientation=='h' for trace in fig.data)
+    algae=table[table.Organism.eq('Green Algae') & table.Duration.eq('96-hr')]
+    assert len(endpoint_figure(algae,{},{}).data)>0
+    mixed=endpoint_figure(pd.concat([algae,daph]),{},{});assert all(' · ' in trace.name for trace in mixed.data)
+
+
 if __name__=='__main__':
     for name,fn in list(globals().items()):
         if name.startswith('test_'):fn();print('passed:',name,flush=True)

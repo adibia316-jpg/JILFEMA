@@ -13,6 +13,8 @@ def render(base,local,labels):
     st.caption('Keep cyanobacteria separate from green algae. AR = androgen receptor; ER = estrogen receptor. '
                'Receptor assays are not aquatic-toxicity endpoints. EC10 needs its own source value or fitted dose–response; '
                'it is not calculated from EC50 alone. Fish LC50 retains its LC50 label.')
+    from jilfema.modules.ecotox_sources_page import panel as source_panel
+    source_panel(base)
     with st.expander('Add or import cyanobacteria, AR/ER and other endpoint evidence'):
         st.caption('Add one row per compound/assay/endpoint. Retain species/strain and exposure duration for cyanobacteria, '
                    'and receptor subtype and agonist/antagonist/binding mode for AR/ER. Measured and predicted values remain source-labelled. '

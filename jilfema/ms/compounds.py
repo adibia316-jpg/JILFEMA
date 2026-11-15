@@ -26,7 +26,7 @@ SOURCES = [
     ("PubChemLite for Exposomics (CC BY 4.0, ~370 000 compounds, MetFrag-ready CSV)",
      "https://zenodo.org/records/13589676/latest"),
     ("NORMAN SusDat, merged suspect list (CC BY 4.0, > 100 000 environmental contaminants)",
-     "https://zenodo.org/records/4558070/latest"),
+     "https://www.norman-network.com/nds/SLE/"),
     ("US EPA CompTox Chemicals Dashboard lists (public domain)", "https://comptox.epa.gov/dashboard/chemical-lists"),
 ]
 
@@ -46,9 +46,20 @@ COLUMNS = {
                  "use_category", "usecategory", "chemical_class", "class", "compound_class", "function"),
 }
 
+COLUMNS.update({
+    'NORMAN ID': ('norman_susdat_id','norman_id'),
+    'DTXSID': ('dtxsid',), 'PubChem CID': ('pubchem_cid',),
+    'Contributor lists': ('source','source_lists','suspect_lists'),
+    'Predicted RTI positive': ('pred_rti_positive_esi',),
+    'Predicted RTI negative': ('pred_rti_negative_esi',),
+    'Reported log Kow (EPI Suite)': ('logkow_episuite',),
+    'Reported P-PNEC (QSAR)': ('lowest_p-pnec_qsar_ug_l','lowest_ppnec_qsar_ug_l'),
+    'NORMAN validation level': ('validation_level',),
+})
+
 
 def _std(c):
-    return "".join(ch for ch in str(c).lower() if ch.isalnum() or ch == "_")
+    return "".join(ch for ch in str(c).lower() if ch.isalnum())
 
 
 def map_columns(df):
@@ -90,6 +101,14 @@ def standardise(df, name_hint=""):
         out["Formula"] = [chem.format_formula(insilico.formula_of(s)) if isinstance(s, str) else None
                           for s in out["SMILES"]]
     out["Formula"] = out["Formula"].map(_canon)
+    if "SMILES" in out and out["Formula"].isna().any():
+        from jilfema.ms import insilico
+        if insilico.available():
+            for index in out.index[out["Formula"].isna()]:
+                structure=out.at[index,"SMILES"]
+                if isinstance(structure,str) and structure.strip():
+                    try:out.at[index,"Formula"]=_canon(chem.format_formula(insilico.formula_of(structure)))
+                    except (ValueError,TypeError):pass
     out = out.dropna(subset=["Formula"])
     out["Mass"] = [chem.monoisotopic_mass(chem.parse_formula(f)) for f in out["Formula"]]
     for c in ("SMILES", "InChIKey", "Identifier"):
@@ -100,12 +119,18 @@ def standardise(df, name_hint=""):
         if extra in cols:
             out[extra] = df.loc[out.index, cols[extra]].astype(str).replace({"nan": "", "None": ""})
             cols_out.append(extra)
+    for field in ('NORMAN ID','DTXSID','PubChem CID','Contributor lists','Predicted RTI positive',
+                  'Predicted RTI negative','Reported log Kow (EPI Suite)','Reported P-PNEC (QSAR)','NORMAN validation level'):
+        if field in cols:
+            out[field] = df.loc[out.index, cols[field]].fillna('')
+            cols_out.append(field)
     if "RT" in cols:  # retention times of your own standards: used as evidence in annotation
         out["RT"] = pd.to_numeric(df.loc[out.index, cols["RT"]], errors="coerce")
         cols_out.append("RT")
     for extra in ("Reference standard verified", "Formula verified", "Candidate origin",
                   "Parent", "Generation", "Formed by", "Likelihood", "Source", "Source URL", "Accessed (UTC)",
-                  "Reference", "Record type", "Property evidence", "Property sources"):
+                  "Reference", "Record type", "Property evidence", "Property sources", "Source version", "Source licence",
+                  "Source file URL", "Source checksum (SHA-256)"):
         if extra in df:
             out[extra] = df.loc[out.index, extra]
             cols_out.append(extra)
@@ -120,10 +145,14 @@ def read_table(path):
     return pd.read_csv(path, sep=sep, low_memory=False, encoding_errors="replace")
 
 
-def import_db(path_or_df, name):
+def import_db(path_or_df, name, provenance=None):
     """Standardise a compound list and store it under ~/.jilfema/compounds/<name>.csv.gz. Returns the row count."""
     df = read_table(path_or_df) if isinstance(path_or_df, str) else path_or_df
     std = standardise(df, name)
+    for key, value in (provenance or {}).items():
+        if key == 'Source' and 'Source' in std:
+            std['Contributor lists'] = std['Source']
+        std[key] = value
     os.makedirs(DB_DIR, exist_ok=True)
     std.to_csv(os.path.join(DB_DIR, f"{name}.csv.gz"), index=False)
     return len(std)

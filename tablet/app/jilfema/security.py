@@ -27,16 +27,17 @@ LOG = os.path.join(HOME, "online_log.txt")
 ALLOWED_HOSTS = (
     "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com",  # MassBank releases
     "external.gnps2.org", "gnps2.org",                                                     # GNPS libraries
-    "mona.fiehnlab.ucdavis.edu",                                                           # MoNA
+    "mona.fiehnlab.ucdavis.edu", "massbank.us",                                                           # MoNA
     "zenodo.org",                                                                          # PubChemLite, NORMAN
     "huggingface.co", "hf.co",                                       # AI models (open licences) and their storage
     "pubchem.ncbi.nlm.nih.gov", "eutils.ncbi.nlm.nih.gov",           # PubChem look-ups (formula, mass, name)
+    "www.ebi.ac.uk", "www.norman-network.com",                    # ChEMBL, Europe PMC and NORMAN endpoint references
     "episuite.dev",                                                # Optional EPI Web Suite / ECOSAR
     "massbank.eu",                                                   # MassBank record look-ups
     "api-ccte.epa.gov", "comptox.epa.gov",                                              # US EPA CompTox (own API key)
     "raw.githubusercontent.com",                                     # limit lists and updates kept on GitHub
 )
-ALLOWED_EXTENSIONS = (".msp", ".mgf", ".msp.gz", ".mgf.gz", ".csv", ".csv.gz", ".tsv", ".txt", ".json", ".zip")
+ALLOWED_EXTENSIONS = (".msp", ".mgf", ".msp.gz", ".mgf.gz", ".csv", ".csv.gz", ".tsv", ".tsv.gz", ".xlsx", ".txt", ".json", ".zip")
 MAX_BYTES = 3 * 1024 ** 3  # 3 GB
 TIMEOUT = 60
 

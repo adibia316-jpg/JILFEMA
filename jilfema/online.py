@@ -7,6 +7,8 @@ and is written to ~/.jilfema/online_log.txt. Answers are cached on disk (~/.jilf
 question is not sent twice.
 
 Services:
+- ChEMBL and Europe PMC (EMBL-EBI): explicit chemical/assay IDs and literature queries.
+- NORMAN: explicit SusDat IDs for PNEC reference data, not EC50 inference.
 - EPI Web Suite (episuite.dev): opt-in structure/CAS-based fate and ECOSAR organic-class predictions.
 - PubChem PUG REST (NCBI; public, no key): candidates by formula or by monoisotopic-mass range, properties by name.
 - MassBank (MassBank3 API at massbank.eu): records by formula or exact mass.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.21 · Source evidence, EPI plots and spectrum review
+
+- Add 30 ecotoxicity source entries, direct ChEMBL/Europe PMC/PubMed/NORMAN retrieval and reviewed tabular imports, regional dossier metadata, primary abstracts and bibliography/project persistence. Keep thresholds, predictions and measured endpoints distinct.
+- Add 21 MS resource entries, versioned/checksummed NORMAN SusDat download/import, additional SusDat identifier/property mappings and retained MassBank licence/study metadata.
+- Link chromatogram points to matching spectra; improve finite-signal handling, mass precision, zero-signal similarity, full/custom range and mirror/display controls without modifying source arrays.
+- Replace fish-only EPI charts with organism/context/compound/endpoint and orientation selectors. Add exact-input provenance, cache bypass and saved-result comparisons. Preserve provider-returned predictions.
+- Update source-access guidance, help/manuals, screenshots, tests and generated tablet source.
+
+
 ## 1.0.20 · Combined application and MS workflow review
 
 - Add pre-build report review and show built previews before downloads; add Excel evidence worksheet/header preview, mixed decimal-comma imports and interface-reference credits.

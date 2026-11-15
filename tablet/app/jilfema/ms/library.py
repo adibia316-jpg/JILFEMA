@@ -39,10 +39,22 @@ SOURCES = [
      "Notes": "Use NIST's lib2nist to export the library to MSP, then import it here. Not redistributable."},
 ]
 
+SOURCES += [
+    {'Library':'MS-DIAL / RIKEN public MSP libraries','Licence':'Per collection; verify provider terms',
+     'Format':'MSP','Page':'https://systemsomicslab.github.io/compms/msdial/main.html','File':'',
+     'Notes':'Choose the correct LC-MS/MS or GC-EI collection; retain experimental versus predicted status.'},
+    {'Library':'mzCloud','Licence':'Provider access/licence terms','Format':'Online search; permitted exports only',
+     'Page':'https://www.mzcloud.org/','File':'',
+     'Notes':'Use provider website. No public bulk/API connector or native mzCloud database reader is assumed.'},
+]
+
 META_KEYS = {"name": "Name", "formula": "Formula", "inchikey": "InChIKey", "smiles": "SMILES",
              "precursor_type": "Adduct", "adduct": "Adduct", "ion_mode": "Polarity", "ionmode": "Polarity",
              "instrument_type": "Instrument", "instrument": "Instrument", "collision_energy": "CE",
-             "db#": "ID", "spectrumid": "ID", "accession": "ID", "comment": None, "retentiontime": "RT",
+             "db#": "ID", "spectrumid": "ID", "accession": "ID", "comment": "Comment",
+             "source":"Source", "source_url":"Source URL", "license":"Licence", "licence":"Licence",
+             "copyright":"Copyright", "authors":"Authors", "publication":"Reference", "record_date":"Source date",
+             "links":"Source identifiers", "ms_type":"MS type", "retentiontime": "RT",
              "rt": "RT"}
 PRECURSOR_KEYS = ("precursormz", "precursor_mz", "pepmass", "selectedionmz")
 
@@ -146,6 +158,13 @@ def _massbank_records(lines):
             in_peaks = True
         elif key in MASSBANK_FIELDS:
             meta.setdefault(MASSBANK_FIELDS[key], val)
+            if key=='ACCESSION':
+                from urllib.parse import quote
+                meta['source']='MassBank'
+                meta['source_url']='https://massbank.eu/MassBank/RecordDisplay?id='+quote(val,safe='')
+        elif key in ('AUTHORS','LICENSE','COPYRIGHT','PUBLICATION','DATE','RECORD_DATE'):
+            label='record_date' if key in ('DATE','RECORD_DATE') else key.lower()
+            meta[label]='; '.join(filter(None,[meta.get(label,''),val]))
         elif key == "CH$LINK" and val.upper().startswith("INCHIKEY"):
             meta["inchikey"] = val.split(None, 1)[1] if " " in val else ""
         elif key in ("AC$MASS_SPECTROMETRY", "MS$FOCUSED_ION", "AC$CHROMATOGRAPHY"):

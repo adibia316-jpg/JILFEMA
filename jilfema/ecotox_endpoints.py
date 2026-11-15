@@ -8,7 +8,8 @@ import pandas as pd
 
 GROUPS=['Fish','Daphnia','Green algae','Cyanobacteria','AR','ER']
 FIELDS=['Compound','Group','Endpoint','Value','Units','Qualifier','Species / strain','Duration (h)',
-        'Assay mode','Receptor subtype','Evidence type','Source','Reference','Source URL','Applicability / warnings','Notes']
+        'Assay mode','Receptor subtype','Evidence type','Source','Reference','Source URL','Applicability / warnings','Notes',
+        'Evidence level','Country / region','Study reliability','Test guideline','Original study reference']
 MOLAR={'M':1.,'mM':1e-3,'µM':1e-6,'uM':1e-6,'nM':1e-9,'pM':1e-12}
 MASS={'mg/L':1.,'µg/L':1e-3,'ug/L':1e-3,'ng/L':1e-6}
 
