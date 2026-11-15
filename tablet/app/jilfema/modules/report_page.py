@@ -212,7 +212,8 @@ def render(df):
         return hashlib.sha1(d.encode()).hexdigest()
 
     sig = hashlib.sha1(json.dumps([[i["id"], i["title"], i["note"], content(i)] for i in its]
-                                  + [{k: str(v) for k, v in meta.items() if k != "data"}, landscape, include_data])
+                                  + [{k: str(v) for k, v in meta.items() if k != "data"}, landscape, include_data,
+                                     hashlib.sha256(df.to_csv().encode()).hexdigest() if include_data and df is not None else ""])
                        .encode()).hexdigest()
     with st.expander("Review draft before building files", expanded=False):
         st.caption("Live content preview: current order, titles, notes, tables and interactive charts. "

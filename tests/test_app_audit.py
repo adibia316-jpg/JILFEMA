@@ -59,7 +59,8 @@ def test_report_draft_and_stale_downloads():
 from jilfema import report
 from jilfema.modules.report_page import render
 if not report.items(): report.add('table','Synthetic table',pd.DataFrame({'Compound':['Demo'],'EC50':[1.]}))
-render(None)
+st.session_state.setdefault('df',pd.DataFrame({'Value':[1.]}))
+render(st.session_state['df'])
 """
     at=AppTest.from_string(code,default_timeout=45).run()
     assert not at.exception,[e.message for e in at.exception]
@@ -69,6 +70,9 @@ render(None)
         next(b for b in at.button if 'Build report files' in b.label).click().run()
         assert not at.exception,[e.message for e in at.exception]
         assert at.session_state['built']['docx']==b'docx'
+        at.session_state['df']=pd.DataFrame({'Value':[2.]})
+        at.run()
+        assert any('changed since the files were built' in c.value for c in at.caption)
         at.text_input(key='rep_title').set_value('Changed title').run()
         assert not at.exception
         assert any('changed since the files were built' in c.value for c in at.caption)
