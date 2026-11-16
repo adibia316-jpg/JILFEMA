@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  statuses: write
 
 jobs:
   fixture:
@@ -32,3 +33,15 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Verify original bytes and independent array decoding
         run: python tests/test_public_mzml.py
+      - name: Record platform check result on the commit
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIXTURE_CHECK_STATE: ${{ job.status == 'success' && 'success' || 'failure' }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state="$FIXTURE_CHECK_STATE" \
+            -f context="Public mzML fixture / ${{ matrix.os }}" \
+            -f description="Pinned fixture bytes and eager/indexed reader arrays" \
+            -f target_url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
