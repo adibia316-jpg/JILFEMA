@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.22 · Compatibility and validation review
+
+- Replace legacy full-width calls with feature-detected modern width and migrate report/gallery HTML previews to st.iframe, retaining old tablet fallbacks. Declare Jinja2 directly on desktop and tablet.
+- Skip non-estimable Mandel tests with an explanation while retaining the valid linear calibration. Add independent DOE coefficient/ANOVA, orthogonality, response-surface and leave-one-out checks.
+- Add an optional method-validation worksheet with explicit matrix-effect, recovery, dilution, storage-stability and carry-over definitions; retain invalid rows with reasons.
+- Add a batch QA/QC cover sheet with preview, explicit not-evaluated checks, settings/data fingerprint, PDF and stale-result protection.
+- Add a pinned, licensed external mzML fixture with independent complete-array checks for eager/indexed readers; this does not validate native Waters data or quantitative method performance.
+- Consolidate release history here, clarify Python support, remove unused code/imports and reformat evidence/toolbox/EPI/endpoint modules. Update Help, review documentation and tablet source.
+
 ## 1.0.21 · Source evidence, EPI plots and spectrum review
 
 - Add 30 ecotoxicity source entries, direct ChEMBL/Europe PMC/PubMed/NORMAN retrieval and reviewed tabular imports, regional dossier metadata, primary abstracts and bibliography/project persistence. Keep thresholds, predictions and measured endpoints distinct.

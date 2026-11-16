@@ -1,5 +1,5 @@
 """Live-record regression: EPI clarithromycin classes, provenance and chart labels."""
-import io,json,sys,tempfile,urllib.parse
+import json,sys,tempfile,urllib.parse
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))

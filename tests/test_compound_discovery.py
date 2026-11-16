@@ -5,7 +5,6 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import numpy as np
 from rdkit import Chem
 from rdkit.Chem import rdMolDescriptors
 from jilfema import compound_search as S, online, ecopredict
@@ -80,7 +79,6 @@ def test_offline_reference_structures_and_saved_reuse():
 
 def test_online_prediction_and_offline_class_input():
     from streamlit.testing.v1 import AppTest
-    import pandas as pd
     from jilfema import security
     with tempfile.TemporaryDirectory() as home, patch.object(C,'DB_DIR',home), \
          patch.object(security,'HOME',home), patch.object(security,'LOG',os.path.join(home,'log.txt')), \

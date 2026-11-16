@@ -3,6 +3,8 @@ compounds' section (ESI, use, CAS, formula, masses, solubility, pKa, speciation,
 qualifier ions …), choose and order the columns (with or without 2D structures), edit values, preview and download as
 CSV, Excel, Word, PDF or PNG."""
 
+from jilfema.streamlit_compat import responsive
+
 import pandas as pd
 import streamlit as st
 
@@ -188,8 +190,8 @@ def render():
     libs = list(L.installed())
     use_libs = c[1].multiselect("Spectral libraries for the fragments", libs, default=libs, key="pp_libs",
                                 help="Quantifier / qualifier ions from library spectra of the compound when available")
-    if c[2].button(f"📋 Make the table ({len(names)} compound(s))", key="pp_go", type="primary",
-                   disabled=len(names) == 0, use_container_width=True):
+    if responsive(c[2].button, f"📋 Make the table ({len(names)} compound(s))", key="pp_go", type="primary",
+                   disabled=len(names) == 0, stretch=True):
         bar = st.progress(0.0)
         t, missing = P.table(names, ph, use_libs, progress=lambda f, n: bar.progress(f, text=n))
         bar.empty()
@@ -258,10 +260,10 @@ def render():
     c = st.columns([5, 1, 1])
     cols = c[0].multiselect("Columns (in this order; remove ✕ or add any)", allc, default=default, key="pp_cols",
                             help="Tick '2D structure' to draw the structures in the table, Excel, Word, PDF and PNG")
-    if c[1].button("All", key="pp_all", use_container_width=True):
+    if responsive(c[1].button, "All", key="pp_all", stretch=True):
         S["pp_cols"] = allc
         st.rerun()
-    if c[2].button("Default", key="pp_def", use_container_width=True):
+    if responsive(c[2].button, "Default", key="pp_def", stretch=True):
         S["pp_cols"] = default
         st.rerun()
     if not cols:
@@ -284,12 +286,12 @@ def render():
     note_txt = X.notes_text(ph) if notes else ""
     with st.expander("👁️ Preview (as it will be printed)", expanded=True):
         n_prev = min(len(exp), 30)
-        st.image(X.to_png(exp.head(n_prev), ecols, title, dpi=110), use_container_width=True)
+        responsive(st.image, X.to_png(exp.head(n_prev), ecols, title, dpi=110), stretch=True)
         if len(exp) > n_prev:
             st.caption(f"First {n_prev} of {len(exp)} compounds shown; the downloads have all of them.")
     c = st.columns(5)
-    c[0].download_button("⬇️ CSV", view.to_csv(index=False).encode("utf-8"), "compound_properties.csv", "text/csv",
-                         key="pp_csv", use_container_width=True)
+    responsive(c[0].download_button, "⬇️ CSV", view.to_csv(index=False).encode("utf-8"), "compound_properties.csv", "text/csv",
+                         key="pp_csv", stretch=True)
     for col, (lab, fn, ext, mime) in zip(c[1:], [
             ("⬇️ Excel", X.to_excel, "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
             ("⬇️ Word", X.to_docx, "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
@@ -301,8 +303,8 @@ def render():
                 data = X.to_png(exp, ecols, title)
             else:
                 data = fn(exp, ecols, title, note_txt)
-            col.download_button(lab, data, f"compound_properties.{ext}", mime, key=f"pp_dl_{ext}",
-                                use_container_width=True)
+            responsive(col.download_button, lab, data, f"compound_properties.{ext}", mime, key=f"pp_dl_{ext}",
+                                stretch=True)
         except Exception as e:  # noqa: BLE001
             col.warning(f"{ext}: {e}")
     if st.button("➕ Add the table to the report", key="pp_rep"):

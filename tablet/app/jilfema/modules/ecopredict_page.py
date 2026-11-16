@@ -2,6 +2,8 @@
 compounds (log Kow, solubility, Koc, BCF, fish / Daphnia / algae acute toxicity, biodegradation alerts, GHS class,
 PBT screening, screening PNEC), with measured values typed in replacing the estimates."""
 
+from jilfema.streamlit_compat import responsive
+
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -37,8 +39,8 @@ def page(df=None):
     use_logd = c[1].checkbox("Ionised compounds: use log D", True, key="ep_logd",
                              help="Sorption, bioconcentration and narcosis depend on the neutral form; log D at the "
                                   "chosen pH is used for compounds that are mostly ionised.")
-    if c[2].button(f"🔮 Predict ({len(names)} compound(s))", key="ep_go", type="primary", disabled=len(names) == 0,
-                   use_container_width=True):
+    if responsive(c[2].button, f"🔮 Predict ({len(names)} compound(s))", key="ep_go", type="primary", disabled=len(names) == 0,
+                   stretch=True):
         bar = st.progress(0.0)
         base, missing = P.table(names, ph, [], progress=lambda f, n: bar.progress(f, text=n))
         bar.empty()
@@ -148,10 +150,10 @@ def page(df=None):
     allc = [X.STRUCT] + E.COLUMNS + [c for c in E.EXTRA + E.MEASURED if c not in E.COLUMNS]
     c = st.columns([5, 1, 1])
     cols = c[0].multiselect("Columns (in this order; remove ✕ or add any)", allc, default=E.COLUMNS + ["Reference", "Property sources"], key="ep_cols")
-    if c[1].button("All", key="ep_all", use_container_width=True):
+    if responsive(c[1].button, "All", key="ep_all", stretch=True):
         S["ep_cols"] = allc
         st.rerun()
-    if c[2].button("Default", key="ep_def", use_container_width=True):
+    if responsive(c[2].button, "Default", key="ep_def", stretch=True):
         S["ep_cols"] = list(E.COLUMNS) + ["Reference", "Property sources"]
         st.rerun()
     shown = [x for x in cols if x != X.STRUCT and x in res.columns]
@@ -177,10 +179,10 @@ def page(df=None):
     title = st.text_input("Title", "Predicted environmental fate and acute aquatic toxicity (screening)", key="ep_title")
     notes = E.__doc__.split("Methods", 1)[1].strip() if st.checkbox("Add the methods", True, key="ep_notes") else ""
     with st.expander("👁️ Preview (as it will be printed)", expanded=False):
-        st.image(X.to_png(exp.head(30), ecols, title, dpi=110), use_container_width=True)
+        responsive(st.image, X.to_png(exp.head(30), ecols, title, dpi=110), stretch=True)
     c = st.columns(6)
-    c[0].download_button("⬇️ CSV", view.to_csv(index=False).encode("utf-8"), "fate_toxicity_predictions.csv",
-                         "text/csv", key="ep_csv", use_container_width=True)
+    responsive(c[0].download_button, "⬇️ CSV", view.to_csv(index=False).encode("utf-8"), "fate_toxicity_predictions.csv",
+                         "text/csv", key="ep_csv", stretch=True)
     for col, (lab, ext, mime) in zip(c[1:5], [
             ("⬇️ Excel", "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
             ("⬇️ Word", "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
@@ -190,11 +192,11 @@ def page(df=None):
                     "docx": lambda: X.to_docx(exp, ecols, title, notes),
                     "pdf": lambda: X.to_pdf(exp, ecols, title, notes, "A3" if len(ecols) > 14 else "A4"),
                     "png": lambda: X.to_png(exp, ecols, title)}[ext]()
-            col.download_button(lab, data, f"fate_toxicity_predictions.{ext}", mime, key=f"ep_dl_{ext}",
-                                use_container_width=True)
+            responsive(col.download_button, lab, data, f"fate_toxicity_predictions.{ext}", mime, key=f"ep_dl_{ext}",
+                                stretch=True)
         except Exception as e:  # noqa: BLE001
             col.warning(f"{ext}: {e}")
-    if c[5].button("Use as data table", key="ep_to_df", use_container_width=True,
+    if responsive(c[5].button, "Use as data table", key="ep_to_df", stretch=True,
                    help="For the PNEC, risk-quotient or chart pages"):
         S["df"] = view
         S["data_name"] = "Fate and toxicity predictions"

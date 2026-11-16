@@ -2,8 +2,6 @@
 import json
 from pathlib import Path
 import numpy as np
-import streamlit as st
-from jilfema.platform import IS_BROWSER
 
 
 def valid_pick(event, context, rt_min, rt_max):

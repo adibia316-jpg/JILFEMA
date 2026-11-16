@@ -1,11 +1,13 @@
 """🖼️ Chart gallery: every chart made in this session in one place — view them together, open any in its own browser
 tab, download each at its own size and format (or all at once as a ZIP), and merge charts into one figure."""
 
+from jilfema.streamlit_compat import responsive
+
 import zlib
 
 import plotly.graph_objects as go
 import streamlit as st
-import streamlit.components.v1 as components
+from jilfema.streamlit_compat import html_frame
 
 from jilfema import gallery as G
 
@@ -34,13 +36,13 @@ def preview(fig, fmt, w_cm, h_cm, dpi, key, data=None):
     except Exception:  # noqa: BLE001 - fall back to the drawn chart
         pass
     g = go.Figure(fig).update_layout(width=w_px, height=h_px, autosize=False)
-    st.plotly_chart(g, theme=None, key=f"gal_prev_{key}", use_container_width=False, config={"displaylogo": False})
+    responsive(st.plotly_chart, g, theme=None, key=f"gal_prev_{key}", stretch=False, config={"displaylogo": False})
 
 
 def _download_box(it, k):
     """Format and size of one chart, chosen independently of every other chart."""
     s = G.size_of(it["id"])
-    with st.popover("⬇️ Download", use_container_width=True):
+    with responsive(st.popover, "⬇️ Download", stretch=True):
         s["fmt"] = st.selectbox("Format", G.FORMATS, index=G.FORMATS.index(s["fmt"]), key=f"gal_fmt_{k}")
         c = st.columns(3)
         s["w_cm"] = c[0].number_input("Width (cm)", 3.0, 100.0, float(s["w_cm"]), 0.5, key=f"gal_w_{k}")
@@ -51,8 +53,8 @@ def _download_box(it, k):
         data = None
         try:
             data, ext = G.export(it["fig"], s["fmt"], s["w_cm"], s["h_cm"], s["dpi"])
-            st.download_button(f"⬇️ {G.safe_name(it['title'])}.{ext}", data, f"{G.safe_name(it['title'])}.{ext}",
-                               key=f"gal_dl_{k}", use_container_width=True, type="primary")
+            responsive(st.download_button, f"⬇️ {G.safe_name(it['title'])}.{ext}", data, f"{G.safe_name(it['title'])}.{ext}",
+                               key=f"gal_dl_{k}", stretch=True, type="primary")
         except Exception as e:  # noqa: BLE001 - shown, never fatal
             st.warning(str(e))
     if st.toggle("👁️ Preview at the download size", False, key=f"gal_pv_{k}"):
@@ -96,17 +98,17 @@ def _merge(items):
     data = None
     try:
         data, ext = G.export(merged, fmt, w, h, dpi)
-        c[0].download_button(f"⬇️ Download the merged figure (.{ext})", data, f"merged_figure.{ext}",
-                             key="gal_m_dl", type="primary", use_container_width=True)
+        responsive(c[0].download_button, f"⬇️ Download the merged figure (.{ext})", data, f"merged_figure.{ext}",
+                             key="gal_m_dl", type="primary", stretch=True)
     except Exception as e:  # noqa: BLE001
         c[0].warning(str(e))
     with st.expander("👁️ Preview of the merged figure at this size", expanded=False):
         preview(merged, fmt, w, h, dpi, "merged", data)
-    if c[1].button("➕ Add the merged figure to the report", key="gal_m_rep", use_container_width=True):
+    if responsive(c[1].button, "➕ Add the merged figure to the report", key="gal_m_rep", stretch=True):
         from jilfema import report
         report.add("figure", title or "Merged figure", merged)
         st.toast("Added to the report")
-    if c[2].button("Keep it in the gallery", key="gal_m_keep", use_container_width=True,
+    if responsive(c[2].button, "Keep it in the gallery", key="gal_m_keep", stretch=True,
                    help="So it can be opened in its own tab, downloaded or merged again"):
         merged.update_layout(title=title or "Merged figure")
         G.register(merged, key=f"merged_{len(G.charts())}")
@@ -157,14 +159,14 @@ def render(df=None):
         if hasattr(st, "iframe"):  # Streamlit ≥ 1.5x
             st.iframe(html, height=h)
         else:
-            components.html(html, height=h, scrolling=True)
+            html_frame(html, height=h, scrolling=True)
         st.caption("If nothing opens, allow pop-ups for this page in the browser.")
         st.divider()
         st.markdown("**Download every chart at once (ZIP)** — each in the size and format set under its ⬇️ Download "
                     "button, or all in one format.")
         c = st.columns(2)
         fmt = c[0].selectbox("Format", ["Each chart's own setting"] + G.FORMATS, key="gal_zip_fmt")
-        if c[1].button("Prepare the ZIP", key="gal_zip_go", use_container_width=True):
+        if responsive(c[1].button, "Prepare the ZIP", key="gal_zip_go", stretch=True):
             with st.spinner(f"Exporting {len(sel)} chart(s)…"):
                 S["gal_zip"] = G.zip_all(sel, None if fmt.startswith("Each") else fmt)
         if S.get("gal_zip"):

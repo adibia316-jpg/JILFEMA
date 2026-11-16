@@ -67,6 +67,28 @@ def lack_of_fit(x, y, res, n_params):
     return f, stats.f.sf(f, df_lof, df_pe)
 
 
+
+def mandel_test(x, y, weight="None", origin=False):
+    """Nested weighted linear/quadratic F test, or an explicit reason to skip."""
+    x = np.asarray(x, float)
+    if len(np.unique(x)) < 3:
+        return None, "at least three distinct concentration levels are required."
+    try:
+        linear = fit(x, y, "Linear", weight, origin)[0]
+        quadratic = fit(x, y, "Quadratic", weight, origin)[0]
+    except ValueError as exc:
+        return None, str(exc)
+    signal_energy = float(np.dot(quadratic.model.wendog, quadratic.model.wendog))
+    negligible = np.finfo(float).eps * max(np.finfo(float).tiny, signal_energy)
+    if quadratic.df_resid <= 0 or quadratic.ssr <= negligible:
+        return None, "the quadratic residual variance is zero or numerically negligible."
+    statistic = max(0.0, (linear.ssr - quadratic.ssr) / (quadratic.ssr / quadratic.df_resid))
+    probability = stats.f.sf(statistic, 1, quadratic.df_resid)
+    if not np.isfinite(statistic) or not np.isfinite(probability):
+        return None, "a finite test statistic could not be estimated."
+    return (float(statistic), float(probability)), ""
+
+
 def calibration(df):
     num = numeric_cols(df)
     c1, c2 = st.columns(2)
@@ -114,14 +136,15 @@ def calibration(df):
     if lof:
         st.write(f"**Lack-of-fit test** (uses replicates): F = {lof[0]:.3f}, p = {fmt_p(lof[1])} — "
                  + ("model fits adequately." if lof[1] >= 0.05 else "**significant lack of fit**, consider a quadratic model or narrower range."))
-    if model == "Linear" and n > 4:
-        lin = fit(x, y, "Linear", weight, origin)[0]
-        quad = fit(x, y, "Quadratic", weight, origin)[0]
-        s1, s2 = lin.ssr / (n - len(lin.params)), quad.ssr / (n - len(quad.params))
-        f_m = ((n - len(lin.params)) * s1 - (n - len(quad.params)) * s2) / s2 if s2 > 0 else np.nan
-        p_m = stats.f.sf(f_m, 1, n - len(quad.params))
-        st.write(f"**Mandel's fitting test** (linear vs quadratic): F = {f_m:.3f}, p = {fmt_p(p_m)} — "
-                 + ("linear model is adequate." if p_m >= 0.05 else "quadratic model fits significantly better."))
+    if model == "Linear":
+        mandel, reason = mandel_test(x, y, weight, origin)
+        if mandel is None:
+            st.info(f"Mandel's fitting test skipped: {reason}")
+        else:
+            f_m, p_m = mandel
+            st.write(f"**Mandel's fitting test** (linear vs quadratic): F = {f_m:.3f}, p = {fmt_p(p_m)} — "
+                     + ("no significant improvement from a quadratic at α = 0.05."
+                        if p_m >= 0.05 else "quadratic model fits significantly better."))
 
     xs = np.linspace(min(0, x.min()), x.max() * 1.05, 200)
     pred = res.get_prediction(design(xs, model, origin)).summary_frame(alpha=0.05)
@@ -261,6 +284,8 @@ def recovery_precision(df):
 
 def render(df):
     st.header("Calibration & method validation")
+    from jilfema.modules.method_validation_page import render as validation_worksheet
+    validation_worksheet()
     tab1, tab7, tab2, tab3, tab4, tab5, tab6 = st.tabs(["Calibration curve / LOD / LOQ", "🧪 Standards → samples",
                                                         "Standard addition", "Recovery & precision",
                                                         "🎯 Measurement uncertainty",

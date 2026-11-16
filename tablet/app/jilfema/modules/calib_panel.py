@@ -3,7 +3,9 @@ typed in), the choices of the quantitation batch (reference standard only or rat
 weighting, origin, standards in or out, blank subtraction for all and per row), the curve, and the calculated
 amounts — added as a new column to the data so the section can use them at once.
 
-    from jilfema.modules import calib_panel
+    from jilfema.modules from jilfema.streamlit_compat import responsive
+
+import calib_panel
     out = calib_panel.panel("eco_cal", df, amount="Cells per mL", signal="Fluorescence (RFU)")
     if out: fit, table = out["fit"], out["table"]
 """
@@ -101,7 +103,7 @@ def panel(key, df=None, amount="Concentration", signal="Signal", unit="", add_to
         all_rows = st.columns(2)
         for col, lab, val in ((all_rows[0], "Subtract from every row", True), (all_rows[1], "Subtract from no row",
                                                                                False)):
-            if col.button(lab, key=f"{key}_bl_{val}", use_container_width=True):
+            if responsive(col.button, lab, key=f"{key}_bl_{val}", stretch=True):
                 cur = S.get(f"{key}_cur", tab)
                 S[f"{key}_tab"] = cur.assign(**{"Subtract blank": val}) if len(cur) == len(tab) or not from_df else tab
                 S[f"{key}_ver"] += 1

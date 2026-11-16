@@ -1,4 +1,6 @@
 """Mechanism evidence panel shared by chemical properties and ecotoxicology."""
+from jilfema.streamlit_compat import responsive
+
 import json
 import pandas as pd
 import streamlit as st
@@ -34,7 +36,7 @@ def render(base,prefix):
         kinds=st.multiselect('Mechanism evidence types',kinds,default=kinds,key=prefix+'_evidence_types')
         shown=table[table['Evidence type'].isin(kinds)]
         front=['Compound','Target','Mechanism','Biological context','Action type','Evidence type','Source','Source URL','Reference','Confidence / notes']
-        st.dataframe(shown[[c for c in front if c in shown]+[c for c in shown if c not in front]],hide_index=True,use_container_width=True,
+        responsive(st.dataframe, shown[[c for c in front if c in shown]+[c for c in shown if c not in front]],hide_index=True,stretch=True,
                      column_config={'Source URL':st.column_config.LinkColumn('Mechanism source')})
         if not shown.empty:
             detail=st.selectbox('Read the mechanism for a compound',list(dict.fromkeys(shown.Compound)),key=prefix+'_read')

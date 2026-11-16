@@ -16,7 +16,6 @@ Vendor results (for the comparison with JILFEMA):
 
 import io
 import csv
-import os
 import re
 
 import numpy as np

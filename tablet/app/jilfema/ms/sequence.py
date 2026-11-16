@@ -1,7 +1,6 @@
 """Resolve a local sample list to data files without loading spectra during preview."""
 from dataclasses import dataclass
 import hashlib
-import os
 from pathlib import Path, PureWindowsPath
 import pandas as pd
 from jilfema.ms.seqimport import parse_sample_list

@@ -1,6 +1,8 @@
 """MS identification → Transformation products & metabolites: predict TPs of a parent compound, draw the pathway,
 and look for the predicted TPs in the loaded LC-MS files."""
 
+from jilfema.streamlit_compat import responsive
+
 import pandas as pd
 import streamlit as st
 
@@ -85,7 +87,7 @@ def _suspect_list_builder(known):
     c = st.columns([3, 1])
     text = c[0].text_area("Parent compounds (one per line; names, CAS or SMILES)", key="tp_many",
                           placeholder="carbamazepine\nirbesartan\nvenlafaxine\n…", height=140)
-    c[1].button("Fill with the primary compounds", key="tp_many_prim", use_container_width=True,
+    responsive(c[1].button, "Fill with the primary compounds", key="tp_many_prim", stretch=True,
                 on_click=lambda: S.update(tp_many="\n".join(mscomp.primary_compounds()["Name"])))
     names = [n.strip() for n in str(text).splitlines() if n.strip()]
     c = st.columns(4)

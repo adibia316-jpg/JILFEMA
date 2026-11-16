@@ -3,6 +3,8 @@
 samples), with views to switch between — compound view (calibration curve, peak and every injection), sample
 view, results matrix, calibration summary and peak review. Calculations in jilfema.ms.quant."""
 
+from jilfema.streamlit_compat import responsive
+
 import io
 import os
 
@@ -588,8 +590,8 @@ def render():
         if S.get("qb_errors"):
             from jilfema.ms.quant_review import batch_overview
             st.error("No files could be processed. Review the file errors before retrying.")
-            st.dataframe(batch_overview(use, meth, pd.DataFrame(), {}, S["qb_errors"]),
-                         hide_index=True, use_container_width=True)
+            responsive(st.dataframe, batch_overview(use, meth, pd.DataFrame(), {}, S["qb_errors"]),
+                         hide_index=True, stretch=True)
         return
     if S.get("qb_errors"):
         st.warning("Not read: " + "; ".join(f"{k}: {v}" for k, v in S["qb_errors"].items()))
@@ -609,7 +611,7 @@ def render():
     if used is not None and _needs_reprocess(used, meth):
         st.warning("Method changes require extraction again. Results below use the previous processed method.")
         from jilfema.ms.quant_review import method_changes
-        st.dataframe(method_changes(used, meth), hide_index=True, use_container_width=True)
+        responsive(st.dataframe, method_changes(used, meth), hide_index=True, stretch=True)
         meth = used
     use = use[use["File"].isin(S["qb_xics"])]
     pk = _peak_table(meth, use, int(smooth), float(min_sn), baseline, pmodel, pick)
@@ -631,10 +633,10 @@ def render():
         overview = batch_overview(planned_use, requested_method, res, S["qb_xics"], S.get("qb_errors"), stale)
         st.caption("Missing files and traces remain missing measurements. If extraction settings changed, "
                    "this overview hides previous numeric results until the batch is processed again.")
-        st.dataframe(overview.groupby("Review status").size().rename("Results"), use_container_width=True)
+        responsive(st.dataframe, overview.groupby("Review status").size().rename("Results"), stretch=True)
         exceptions = st.checkbox("Show exceptions only", True, key="qb_batch_exceptions")
         shown = overview[overview["Review status"].ne("Detected")] if exceptions else overview
-        st.dataframe(shown, hide_index=True, use_container_width=True)
+        responsive(st.dataframe, shown, hide_index=True, stretch=True)
         st.download_button("Download batch completeness CSV", overview.to_csv(index=False),
                            "batch_completeness.csv", "text/csv", key="qb_completeness_csv")
     c1, c2 = st.columns([3, 2])
@@ -1456,7 +1458,7 @@ def _is_recovery_box(pk, use, meth, kw):
         if not (unsp and spk):
             st.info("Choose at least one unspiked and one spiked injection.")
             return
-        if c[2].button("Calculate", key="qb_rec_go", type="primary", use_container_width=True):
+        if responsive(c[2].button, "Calculate", key="qb_rec_go", type="primary", stretch=True):
             with st.spinner("Quantifying with every internal standard…"):
                 S["qb_rec"] = Q.recovery_by_is(pk, use, meth, spk, unsp, added, max_rt_diff=lim or None,
                                                **{k: v for k, v in kw.items() if k != "blank"})
@@ -1507,9 +1509,34 @@ def qaqc_view(cal, res, meth, use):
         st.caption("Defaults after SANTE/11312/2021 and US EPA 8000D. Duplicates are found by name (…_dup, …_D, "
                    "… rep2); spikes need the columns *Spike of* and *Spike added* in the sample list.")
     ch = QA.check(res, cal, meth, use, R)
+    with st.expander("Batch review cover sheet · preview and PDF"):
+        from jilfema.ms import batch_summary as BS
+        st.caption("This cover sheet summarises evaluated checks. Missing checks are not passes. "
+                   "Review failed files in Batch completeness and retain the detailed checks CSV.")
+        st.dataframe(BS.summarize(ch), hide_index=True)
+        batch_label = st.text_input("Batch label", key="qa_cover_label")
+        method_label = st.text_input("Method / version", key="qa_cover_method")
+        audit = S.get("qb_int_audit", [])
+        sig = (BS.fingerprint(ch, res, use, R, cal, meth, audit), batch_label, method_label)
+        if st.button("Build batch review PDF", key="qa_cover_build"):
+            S["qa_cover_pdf"] = (sig, BS.pdf(ch, res, use, R, label=batch_label, method_name=method_label,
+                                           calibration=cal, method=meth, audit=audit))
+        saved = S.get("qa_cover_pdf")
+        if saved and saved[0] == sig:
+            from jilfema.modules.report_page import _pdf_pages
+            pages = _pdf_pages(saved[1])
+            if pages:
+                st.image(pages[0], caption="Batch review PDF · first page", width=760)
+            st.download_button("Download batch review PDF", saved[1], "batch_review.pdf",
+                               "application/pdf", key="qa_cover_download")
+        elif saved:
+            st.info("The batch or cover labels changed. Rebuild the PDF to review current results.")
     sm = QA.summary(ch)
     nfail = int(sm["Failed"].sum()) if len(sm) else 0
-    (st.success if nfail == 0 else st.error)(f"{len(ch)} checks, {nfail} failed.")
+    if ch.empty:
+        st.info("No eligible QA/QC checks. No pass/fail conclusion can be made.")
+    else:
+        (st.success if nfail == 0 else st.error)(f"{len(ch)} checks, {nfail} failed.")
     st.dataframe(sm, hide_index=True)
     t1, t2, t3, t4, t5 = st.tabs(["All checks", "Limit exceedances", "Group totals", "Re-injection list",
                                   "✋ Manual integrations"])
@@ -1901,7 +1928,7 @@ def _integration_box(c, f, row, d):
         cc = st.columns([1, 1, 1])
         a = cc[0].number_input("Start (min)", value=s0, step=0.005, format="%.3f", key=f"qb_dr_s_{c}_{f}_{s0:.4f}")
         b = cc[1].number_input("End (min)", value=e0, step=0.005, format="%.3f", key=f"qb_dr_e_{c}_{f}_{e0:.4f}")
-        if cc[2].button("Integrate", key=f"qb_dr_go_{c}_{f}", use_container_width=True, disabled=b <= a):
+        if responsive(cc[2].button, "Integrate", key=f"qb_dr_go_{c}_{f}", stretch=True, disabled=b <= a):
             ov[(f, c)] = (a, b)
             _audit("manual (typed)", f, c, (a, b))
             st.rerun()
@@ -2085,10 +2112,10 @@ def data_review(meth, cal, res, fits, analytes):
         files = list(d["File"])
         i = files.index(sel)
         nav = st.columns([1, 1, 6])
-        if nav[0].button("◀", key="qb_dr_prev", use_container_width=True, disabled=i == 0):
+        if responsive(nav[0].button, "◀", key="qb_dr_prev", stretch=True, disabled=i == 0):
             S["qb_dr_file"], S["qb_dr_ver"] = files[i - 1], ver + 1
             st.rerun()
-        if nav[1].button("▶", key="qb_dr_next", use_container_width=True, disabled=i == len(files) - 1):
+        if responsive(nav[1].button, "▶", key="qb_dr_next", stretch=True, disabled=i == len(files) - 1):
             S["qb_dr_file"], S["qb_dr_ver"] = files[i + 1], ver + 1
             st.rerun()
         nav[2].caption("🟢 no configured flags · 🟡 check (< LOQ, several peaks …) · 🔴 problem (not found, out of range, ion ratio, "
@@ -2224,7 +2251,7 @@ def _windows_area(ctx):
             st.caption("Minimised")
             for w in docked:
                 with st.container(border=True):
-                    st.button(f"⬆ {w['name']}", key=f"qb_dr_restore_{w['name']}", use_container_width=True,
+                    responsive(st.button, f"⬆ {w['name']}", key=f"qb_dr_restore_{w['name']}", stretch=True,
                               on_click=_win_action(w["name"], "restore"))
                     _draw_window(w["name"], ctx, 150, f"{w['name']}_dock", mini=True)
 
@@ -2631,9 +2658,9 @@ def workspace(meth, cal, res, fits, analytes):
         first = d.loc[d["Type"] == "Sample", "File"]
         cur = first.iloc[0] if len(first) else files[0]
     i = files.index(cur)
-    if top[3].button("◀", key="qb_ws_prev", help="Previous injection", use_container_width=True) and i > 0:
+    if responsive(top[3].button, "◀", key="qb_ws_prev", help="Previous injection", stretch=True) and i > 0:
         cur = files[i - 1]
-    if top[4].button("▶", key="qb_ws_next", help="Next injection", use_container_width=True) and i < len(files) - 1:
+    if responsive(top[4].button, "▶", key="qb_ws_next", help="Next injection", stretch=True) and i < len(files) - 1:
         cur = files[i + 1]
     S["qb_ws_file"] = cur
     row = _injection_row(res, c, cur)

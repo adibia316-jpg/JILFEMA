@@ -5,7 +5,6 @@ group candidates or suspects into structural families.
 """
 
 import numpy as np
-import pandas as pd
 
 FINGERPRINTS = ["Morgan radius 2 (ECFP4-like)", "MACCS keys"]
 

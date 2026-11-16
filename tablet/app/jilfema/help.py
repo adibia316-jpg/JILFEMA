@@ -1,6 +1,20 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### Validation worksheets and batch review (1.0.22)
+Calibration & method validation has an optional Method validation worksheet. Download its CSV template or enter rows directly. Choose the study, compound, condition and replicate; Measured and Reference must use matched units and study definitions. Matrix effect compares matrix and solvent calibration slopes; 100% means no slope effect and Change % reports enhancement/suppression. Absolute recovery compares native-corrected pre/post-extraction spike responses. Relative recovery compares spiked-minus-unspiked concentration with added concentration. Dilution integrity multiplies the diluted measurement by Factor before comparison with the undiluted nominal value. Stability compares stored/cycled with matched fresh measurements; record times, temperature and cycles in Condition. Carry-over compares the blank response with the preceding high response, not with LLOQ. No storage experiment is inferred from routine IS response trends.
+
+Missing, negative or invalid measurements and zero references remain rows with explanations; they do not become zero recovery or a pass. This is a calculation worksheet, not an automatic SANTE/ICH M10 compliance decision. Use the applicable guideline version, study design, replicates and laboratory acceptance criteria. Worksheet edits are session-only: download the reviewed CSV and reload it next time. It is not automatically linked to a processed batch or saved in project files.
+
+In Target batch → QA/QC, expand Batch review cover sheet to preview counts by check and build a PDF. Categories without eligible checks say Not evaluated. This does not mean the experiment passed or failed. Review Batch completeness separately for failed/unprocessed injections. Keep the complete checks CSV, method, settings and project with the cover sheet. The PDF includes criteria, flagged-row count, manual-integration audit count, UTC time and data/settings SHA-256. Changes to current data, method, calibration, audit, criteria or labels hide the previous PDF until rebuilt. Review the displayed PDF before downloading; a signature line is not an electronic approval.
+
+The general Calibration page retains a valid two-level linear fit and explains why Mandel's linear-versus-quadratic test cannot run with fewer than three distinct concentration levels. A non-significant test does not establish linearity. Zero/negligible quadratic residual variance is reported as not testable, not significant curvature.
+
+Desktop rendering uses modern Streamlit width/iframe APIs when available; older tablet runtimes use feature-detected fallbacks. Python 3.10 or newer is supported; Python 3.12 is the CI-tested recommendation. Third-party package availability may limit newer interpreter versions.
+
+Vendor validation still requires representative real standards, QCs, blanks and samples from each instrument method compared with MassLynx/TargetLynx or equivalent using Peak diagnostics · small ZIP. External mzML reader fixtures are not instrument-method validation. Cache identity uses source path, sizes and modification times rather than multi-GB content hashes; if different contents replace the same path with identical metadata, rebuild the cache before trusting results. Normal copies to new paths get a different cache identity.
+
+
 ### Ecotoxicity sources, regional dossiers and spectrum review (1.0.21)
 In Fate & toxicity prediction, expand Find endpoint evidence · databases, literature and imports. The existing endpoint table is retained. The source directory distinguishes direct retrieval, existing connectors, tabular imports, external tools and websites; a link is not an automated connector. Sources cover EU ECHA/IUCLID/EFSA, Swiss Ecotox Centre/FOEN, Danish EPA/DTU, German UBA ETOX, Japanese NITE-CHRIP/J-CHECK, ECOTOX, EnviroTox, NORMAN and other resources. Some dossiers or exports require provider access; native IUCLID .i6z, PDFs and raw ECOTOX ZIP databases are not automatically parsed.
 

@@ -1,12 +1,12 @@
 """Provider fixtures and reviewed endpoint transfer; no live service dependency."""
-import io,json,sys,tempfile,hashlib
+import json,sys,tempfile,hashlib
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import pandas as pd
 import numpy as np
-from jilfema import ecotox_sources as X,ecotox_endpoints as E,online,project,bibliography as B,security
-from jilfema.ms import sources as M,compounds as C,library as L
+from jilfema import ecotox_sources as X,online,project,bibliography as B,security
+from jilfema.ms import sources as M,compounds as C
 
 
 def base():

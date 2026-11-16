@@ -20,7 +20,7 @@
 
 import numpy as np
 import pandas as pd
-from scipy import optimize, special, stats
+from scipy import special, stats
 
 C13 = 1.003355
 
@@ -220,7 +220,6 @@ def plsda(L, labels, method="OPLS-DA", n_comp=2, n_ortho=1, permutations=100, se
     y = (labels == lev[1]).astype(float)
     X = np.nan_to_num(np.asarray(L, float), nan=np.nanmin(L))
     Xs, _, _ = _scale(X)
-    ys = (y - y.mean()) / y.std(ddof=1)
 
     def fit_and_stats(yv):
         yvs = (yv - yv.mean()) / yv.std(ddof=1)

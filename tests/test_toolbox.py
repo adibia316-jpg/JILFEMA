@@ -4,7 +4,6 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-import pandas as pd
 from jilfema import toolbox as T,project
 
 CHEM='11111111-1111-1111-1111-111111111111'

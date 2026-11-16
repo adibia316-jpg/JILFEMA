@@ -363,7 +363,7 @@ def _module(m, S, titles):
             mdl, wt = _kept(S, "qb_model", "Linear"), _kept(S, "qb_weight", "1/x")
             org = _kept(S, "qb_origin", "Include intercept")
             pm = str(_kept(S, "qb_pmodel", "Sum"))
-            text += (f" Target compounds were quantified from extracted-ion or MRM chromatograms "
+            text += (" Target compounds were quantified from extracted-ion or MRM chromatograms "
                      + ("(peak areas from fitted Gaussian shapes; " if pm.startswith("Gaussian") else
                         "(peak areas from fitted exponentially modified Gaussian shapes; " if pm.startswith("Tailing")
                         else "(") +

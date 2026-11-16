@@ -1,7 +1,7 @@
 # ⚗️ JILFEMA
 
 Offline statistics for **chemical analysis**, with general statistics and a flexible chart builder.
-Everything runs on your own computer. Your data never leaves it.
+Calculations run on your own computer. Optional online searches send only the inputs you explicitly submit; source references remain available.
 
 ![Calibration](docs/calibration.png)
 
@@ -27,35 +27,13 @@ now preview matching metadata, validate ambiguous entries and handle Windows pat
 Compound-list imports have explicit retention-time units. See in-app Help → MS identification for acquisition limits,
 scan-time behaviour, candidate evidence and detailed import instructions.
 
-## Chemical input improvements · 1.0.8
+## Updates
 
-Compound formulas accept ordinary or subscript digits. Method numbers accept decimal dots or commas. Leave m/z blank to calculate the exact ion mass from formula and adduct; explicit masses remain unchanged. The editor warns about formula-mass differences and missing RT, and identifies malformed numeric fields. Both Da and ppm options and the Windows short-path launcher are retained.
-
-## Review and screening evidence · 1.0.6
-
-Target review adds exception filters and counts. Suspect/non-target and TP workflows gain explicit survey selection, conservative confidence labels and a predicted-TP-to-annotation handoff. See [vendor workflow review](docs/vendor-workflow-review.md) for references to Waters, Thermo and Agilent documentation, implemented changes and remaining validation work. Both Da and ppm extraction options are retained.
-
-## Linked sample lists and large imports · 1.0.4
-
-Use an exported sample list to resolve local raw-data files, preview missing or ambiguous entries, and open the runs or set up a target batch. Keep the list beside the data or point it to a replacement folder. Vendor reader/conversion requirements still apply. Desktop uploads now allow 10 GB per file; local paths are recommended for large acquisitions because browser uploads consume memory. Project format 2 preserves trace-level floating-point table values and reads existing format 1 files. See in-app Help for the supported columns and limitations.
-
-## Reliability update · 1.0.3
-
-Fragment tools now share explicit survey/MSᴱ function roles and use complete local ion signals for evidence.
-The inspector preserves the identity of coincident scans and distinguishes MS/MS precursors from product ions.
-Large overviews use bounded extrema-preserving display data; calculations retain complete local data.
-
-Calibration no longer alters non-monotonic point-to-point standards, refuses ambiguous quadratic inverses, and
-handles very small curvature stably. Growth analysis rejects duplicate replicate times and unusable controls.
-Updated instructions are available in Help → MS identification, Calibration & validation, and Ecotoxicology.
-
-## Windows path-length fix · 1.0.7
-
-`start_windows.bat` installs dependencies under `%LOCALAPPDATA%\JILFEMA\v\<id>` to avoid WinError 206 from long ZIP-folder paths. It reuses successful installations and retries incomplete ones. For an older ZIP, extract directly into `C:\JILFEMA`, remove its partially created `.venv`, then launch again. See in-app help for the optional `JILFEMA_VENV` override and runtime diagnostic command.
+See [CHANGELOG.md](CHANGELOG.md) for release history and the in-app Help for workflow instructions.
 
 ## Getting started
 
-1. Install **Python 3.10 or newer** from <https://www.python.org/downloads/>
+1. Install **Python 3.10 or newer** (Python 3.12 is recommended and tested in CI) from <https://www.python.org/downloads/>
    (on Windows, tick *"Add Python to PATH"* during installation).
 2. Double-click the launcher:
    - **Windows:** `start_windows.bat`

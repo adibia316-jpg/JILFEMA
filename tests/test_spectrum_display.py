@@ -1,11 +1,11 @@
 """Scientific display checks: unchanged measured values, filters, zero signal and scan linking."""
-import io,sys,tempfile
+import sys,tempfile
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import numpy as np
-from jilfema.ms.io import Spectrum,Run
-from jilfema.ms import display,library as L
+from jilfema.ms.io import Spectrum
+from jilfema.ms import library as L
 from jilfema.modules import ms_ident as P
 from streamlit.testing.v1 import AppTest
 

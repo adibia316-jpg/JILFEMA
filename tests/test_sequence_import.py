@@ -8,7 +8,6 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import tomllib
 from jilfema.limits import MAX_UPLOAD_MB, MAX_UPLOAD_BYTES
 from jilfema.ms.sequence import resolve_sequence
-from jilfema.ms.seqimport import parse_sample_list
 from jilfema.ms.uploads import stage_upload
 
 

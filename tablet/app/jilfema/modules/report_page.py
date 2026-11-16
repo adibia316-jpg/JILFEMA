@@ -218,8 +218,8 @@ def render(df):
     with st.expander("Review draft before building files", expanded=False):
         st.caption("Live content preview: current order, titles, notes, tables and interactive charts. "
                    "This is a web layout; inspect the built PDF for page breaks and print layout.")
-        import streamlit.components.v1 as components
-        components.html(report.build_html(its, meta).decode("utf-8"), height=800, scrolling=True)
+        from jilfema.streamlit_compat import html_frame
+        html_frame(report.build_html(its, meta).decode("utf-8"), height=800, scrolling=True)
     if st.button("📄 Build report files", type="primary"):
         figs = [report.figure(i) for i in its if i["kind"] == "figure"]
         with st.spinner(f"Building report{f' and converting {len(figs)} chart(s) to images' if figs else ''}…"):
@@ -304,6 +304,6 @@ def preview(built, its, meta):
                 st.image(pages[n - 1], caption=f"Page {n} of {len(pages)}", width=760)
     with tabs[1]:
         if "html" in built:
-            import streamlit.components.v1 as components
-            components.html(built["html"].decode("utf-8") if isinstance(built["html"], bytes) else built["html"],
+            from jilfema.streamlit_compat import html_frame
+            html_frame(built["html"].decode("utf-8") if isinstance(built["html"], bytes) else built["html"],
                             height=900, scrolling=True)

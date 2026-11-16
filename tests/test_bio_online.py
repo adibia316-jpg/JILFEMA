@@ -1,5 +1,5 @@
 """Bounded biology retrieval, original endpoints, source references and local handoff."""
-import io,json,sys,tempfile,types
+import io,sys,tempfile,types
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))

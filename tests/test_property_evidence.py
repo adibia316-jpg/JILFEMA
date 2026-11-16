@@ -1,5 +1,5 @@
 """Synthetic provider fixtures: preferred source first, referenced gaps and explicit choices."""
-import io,json,sys,tempfile
+import sys,tempfile
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))

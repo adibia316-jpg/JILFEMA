@@ -159,7 +159,7 @@ What to do (Python {sys.version.split()[0]}):
   1. Close JILFEMA, delete or rename the Python environment folder shown above, and use the launcher again
      (packages are installed fresh).
   2. If your antivirus reported or quarantined a file, allow the JILFEMA folder and repeat step 1.
-  3. Use Python 3.11, 3.12 or 3.13 from https://www.python.org/downloads/ (the newest Python versions sometimes
+  3. Use Python 3.10 or newer (3.12 recommended) from https://www.python.org/downloads/ (the newest Python versions sometimes
      have no ready-made scientific packages yet), then repeat step 1.
   4. Keep the JILFEMA folder in a short path without OneDrive syncing, e.g. C:\\JILFEMA.""", flush=True)
     return False

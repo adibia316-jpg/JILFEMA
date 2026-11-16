@@ -26,7 +26,7 @@ APP = os.path.join(HERE, "app")
 
 # Packages installed in the browser: compiled ones come from Pyodide, pure-Python ones from PyPI.
 REQUIREMENTS = ["numpy", "scipy", "pandas", "statsmodels", "scikit-learn", "plotly", "openpyxl", "python-docx",
-                "reportlab", "matplotlib", "pyteomics", "psims", "lxml", "pillow"]
+                "reportlab", "jinja2>=3.1.6", "matplotlib", "pyteomics", "psims", "lxml", "pillow"]
 # Loaded only if the Pyodide release lists them (index.html checks pyodide-lock.json first): RDKit for structure
 # drawings, in-silico fragmentation and transformation-product prediction; Biopython for sequences and trees.
 OPTIONAL_REQUIREMENTS = ["rdkit", "biopython"]

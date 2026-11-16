@@ -1,7 +1,6 @@
 """Sample-list driven local import shared by MS browsing and target quantitation."""
 import hashlib
 import os
-import pandas as pd
 import streamlit as st
 from jilfema.ms.sequence import resolve_sequence
 from jilfema.common import download_df
