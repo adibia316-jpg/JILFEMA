@@ -77,9 +77,15 @@ def _number(value):
     except (TypeError,ValueError):return np.nan
 
 
+def _selected(payload,module):
+    node=payload.get(module) or {}
+    value=node.get('selectedValue') if isinstance(node,dict) else None
+    return value if isinstance(value,dict) else {}
+
+
 def _meta(record):
     p=record['payload'];cp=p.get('chemicalProperties',{})
-    output=str(p.get('ecosar',{}).get('output',''))
+    output=str((p.get('ecosar') or {}).get('output',''))
     version=re.search(r'ECOSAR[^\n]{0,30}?(?:v(?:ersion)?\s*)([0-9.]+)',output,re.I)
     return {'Compound':record['Compound'],'CAS':cp.get('cas') or '', 'SMILES':cp.get('smiles') or '',
             'Source':'EPI Web Suite / ECOSAR','Source URL':record['Source URL'],
@@ -88,7 +94,7 @@ def _meta(record):
             'ECOSAR version':version[1] if version else 'Not supplied by source; see raw output',
             'EPI molecular weight (g/mol)':_number(cp.get('molecularWeight')),
             'EPI molecular formula':cp.get('molecularFormula') or '',
-            'EPI log Kow source':p.get('logKow',{}).get('selectedValue',{}).get('source') or '',
+            'EPI log Kow source':_selected(p,'logKow').get('source') or '',
             'Identity input':'CAS' if record.get('Request inputs',{}).get('cas') else 'SMILES' if record.get('Request inputs',{}).get('smiles') else 'Not retained',
             'Input log Kow override':record.get('Request inputs',{}).get('logKow','Not sent / unknown for imported output'),
             'Input solubility override (mg/L)':record.get('Request inputs',{}).get('waterSolubilityMgPerL','Not sent / unknown for imported output'),
@@ -112,8 +118,8 @@ def toxicity(records):
                 'Max log Kow':_number(item.get('maxLogKow')),'Warnings':'; '.join(FLAGS.get(f,str(f)) for f in flags),
                 'Raw flags':json.dumps(flags),'Model alerts':json.dumps(alerts,ensure_ascii=False),
                 'Import note':record.get('Import note',''),
-                'EPI selected log Kow':p.get('logKow',{}).get('selectedValue',{}).get('value'),
-                'EPI selected solubility (mg/L)':p.get('waterSolubilityFromLogKow',{}).get('selectedValue',{}).get('value')})
+                'EPI selected log Kow':_selected(p,'logKow').get('value'),
+                'EPI selected solubility (mg/L)':_selected(p,'waterSolubilityFromLogKow').get('value')})
     return pd.DataFrame(rows)
 
 
@@ -206,8 +212,8 @@ def inputs_table(records):
         params=record.get('Request inputs',{})
         p=record['payload']
         row.update({'Requested CAS':params.get('cas',''), 'Requested SMILES':params.get('smiles',''),
-                    'Selected log Kow':p.get('logKow',{}).get('selectedValue',{}).get('value'),
-                    'Selected water solubility (mg/L)':p.get('waterSolubilityFromLogKow',{}).get('selectedValue',{}).get('value'),
+                    'Selected log Kow':_selected(p,'logKow').get('value'),
+                    'Selected water solubility (mg/L)':_selected(p,'waterSolubilityFromLogKow').get('value'),
                     'Property overrides':'Yes' if any(k in params for k in ('logKow','waterSolubilityMgPerL')) else 'No' if params else 'Unknown',
                     'Input modules':params.get('modules','Unknown')})
         rows.append(row)

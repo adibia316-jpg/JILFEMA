@@ -145,6 +145,10 @@ def test_exact_inputs_refresh_comparison_and_other_organisms():
     record=saved();inputs=E.inputs_table([record]).iloc[0]
     assert inputs['Identity input']=='CAS' and inputs['Selected log Kow']==3.16
     assert np.isclose(inputs['EPI molecular weight (g/mol)'],747.9727172851562)
+    nullable=json.loads(json.dumps(record));nullable['payload']['logKow']['selectedValue']=None
+    nullable['payload']['waterSolubilityFromLogKow']=None
+    assert pd.isna(E.inputs_table([nullable]).iloc[0]['Selected log Kow'])
+    assert not E.toxicity([nullable]).empty
     calls=[]
     payload=json.loads(FIXTURE.read_text())
     def fetch(url,**kw):
