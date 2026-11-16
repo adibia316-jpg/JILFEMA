@@ -7,7 +7,8 @@ import pandas as pd
 STUDIES = {
     "Matrix effect": "Measured = matrix calibration slope; Reference = solvent slope (same units and weighting).",
     "Absolute recovery": "Measured = pre-extraction spike response minus native response; Reference = matched post-extraction spike response minus native response.",
-    "Relative recovery": "Measured = spiked minus unspiked concentration; Reference = added concentration (same units).",
+    "Relative recovery": "Measured = pre-extraction analyte/IS response ratio; Reference = matched post-extraction analyte/IS response ratio. Use the same internal standard and native correction.",
+    "Spike recovery": "Measured = spiked minus unspiked concentration; Reference = added concentration (same units).",
     "Dilution integrity": "Measured = diluted measured concentration; Factor = dilution factor; Reference = nominal undiluted concentration.",
     "Bench-top stability": "Measured = stored result; Reference = matched fresh result. Record time and temperature in Condition.",
     "Freeze-thaw stability": "Measured = cycled result; Reference = matched fresh result. Record cycles and temperatures in Condition.",

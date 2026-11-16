@@ -3,12 +3,12 @@ typed in), the choices of the quantitation batch (reference standard only or rat
 weighting, origin, standards in or out, blank subtraction for all and per row), the curve, and the calculated
 amounts — added as a new column to the data so the section can use them at once.
 
-    from jilfema.modules from jilfema.streamlit_compat import responsive
-
-import calib_panel
+    from jilfema.modules import calib_panel
     out = calib_panel.panel("eco_cal", df, amount="Cells per mL", signal="Fluorescence (RFU)")
     if out: fit, table = out["fit"], out["table"]
 """
+
+from jilfema.streamlit_compat import responsive
 
 import numpy as np
 import pandas as pd

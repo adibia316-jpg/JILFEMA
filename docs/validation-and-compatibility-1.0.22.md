@@ -10,7 +10,7 @@ The 38 legacy width calls now use a shared signature-inspecting bridge. Modern c
 
 ## Method validation worksheet
 
-Open Calibration & method validation → Method validation worksheet. Start empty, load the provided CSV template, or reload a saved worksheet. Inputs and calculation definitions are explicit. Matrix effect uses slope ratios; recovery uses the stated response/concentration definitions; dilution uses a declared dilution factor; storage studies use matched fresh controls. Keep replicate and condition metadata. The full reviewed CSV contains inputs, ratios, changes and reasons for invalid rows.
+Open Calibration & method validation → Method validation worksheet. Start empty, load the provided CSV template, or reload a saved worksheet. Inputs and calculation definitions are explicit. Matrix effect uses slope ratios; absolute recovery uses corrected pre/post-extraction responses, relative recovery uses their matched analyte/IS ratios, and spike recovery uses concentration difference divided by added concentration; dilution uses a declared dilution factor; storage studies use matched fresh controls. Keep replicate and condition metadata. The full reviewed CSV contains inputs, ratios, changes and reasons for invalid rows.
 
 This first worksheet deliberately does not pool replicates, infer experiment designs, assign SANTE/ICH pass criteria or claim regulatory approval. Storage-stability measurements must be supplied; IS trends alone are not evidence of storage stability. The worksheet is session-only and separately downloadable, not silently merged into target results or project persistence.
 

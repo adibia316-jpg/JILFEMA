@@ -21,7 +21,8 @@ def render():
             st.caption(
                 "Matrix effect: 100% means equal slopes; Change % is enhancement (+) or suppression (−). "
                 "Use matched matrices, levels, units and normalisation. Recovery definitions are explicit; "
-                "IS-normalised response recovery is not automatically concentration recovery. "
+                "Relative recovery here means IS-normalised pre/post-extraction recovery; "
+                       "spike recovery uses concentration difference divided by the added concentration. "
                 "Stability requires independent matched replicates and recorded storage conditions."
             )
         template = pd.DataFrame(columns=V.COLUMNS)

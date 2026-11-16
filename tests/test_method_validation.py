@@ -17,7 +17,8 @@ def test_validation_ratios_and_invalid_rows():
     rows = [
         ["Matrix effect", "A", "matrix/solvent", 1, 80.0, 100.0, None],
         ["Absolute recovery", "A", "pre/post", 1, 70.0, 100.0, None],
-        ["Relative recovery", "A", "spike delta", 1, 9.0, 10.0, None],
+        ["Relative recovery", "A", "matched IS ratios", 1, 0.9, 1.0, None],
+        ["Spike recovery", "A", "spike delta", 1, 9.0, 10.0, None],
         ["Dilution integrity", "A", "1:5", 1, 1.9, 10.0, 5.0],
         ["Bench-top stability", "A", "6 h 20 C", 1, 95.0, 100.0, None],
         ["Freeze-thaw stability", "A", "3 cycles", 1, 90.0, 100.0, None],
@@ -26,7 +27,7 @@ def test_validation_ratios_and_invalid_rows():
     ]
     table = pd.DataFrame(rows, columns=V.COLUMNS)
     result = V.evaluate(table)
-    np.testing.assert_allclose(result["Ratio %"], [80, 70, 90, 95, 95, 90, 98, 0.5])
+    np.testing.assert_allclose(result["Ratio %"], [80, 70, 90, 90, 95, 95, 90, 98, 0.5])
     assert np.isnan(result.iloc[-1]["Change %"])
     assert result.iloc[0]["Change %"] == -20
     for column, value in [
@@ -43,8 +44,8 @@ def test_validation_ratios_and_invalid_rows():
         assert np.isnan(checked.iloc[0]["Ratio %"])
         assert not checked.iloc[0]["Review"].startswith("Calculated")
     bad = table.copy()
-    bad.loc[3, "Factor"] = 0.5
-    assert np.isnan(V.evaluate(bad).iloc[3]["Ratio %"])
+    bad.loc[4, "Factor"] = 0.5
+    assert np.isnan(V.evaluate(bad).iloc[4]["Ratio %"])
 
 
 def test_batch_summary_missing_checks_and_one_page():
