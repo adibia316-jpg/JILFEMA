@@ -1,2 +1,6 @@
 # Preserve the upstream Plotly.js bundle without applying source whitespace rules.
 jilfema/assets/peak_picker/plotly.min.js -whitespace
+
+# Keep the pinned external fixture and licence byte-identical on Windows and Unix.
+# Their published SHA-256 digests must not depend on core.autocrlf.
+tests/data/public_mzml/* -text
