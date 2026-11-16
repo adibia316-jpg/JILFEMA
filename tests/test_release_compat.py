@@ -56,6 +56,8 @@ def test_mandel_against_independent_lstsq():
     y = 2 + 3 * x + 0.2 * x * x + noise
     got, reason = mandel_test(x, y)
     assert not reason
+    # A large signal offset must not discard an otherwise estimable residual variance.
+    assert mandel_test(x, y + 1e9)[0] is not None
     np.testing.assert_allclose(mandel_test(x, y * 1e-10)[0], got, rtol=1e-9)
 
     def ss(degree):

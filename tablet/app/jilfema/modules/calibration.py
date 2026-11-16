@@ -79,7 +79,7 @@ def mandel_test(x, y, weight="None", origin=False):
     except ValueError as exc:
         return None, str(exc)
     signal_energy = float(np.dot(quadratic.model.wendog, quadratic.model.wendog))
-    negligible = np.finfo(float).eps * max(np.finfo(float).tiny, signal_energy)
+    negligible = 100 * len(x) * np.finfo(float).eps ** 2 * max(np.finfo(float).tiny, signal_energy)
     if quadratic.df_resid <= 0 or quadratic.ssr <= negligible:
         return None, "the quadratic residual variance is zero or numerically negligible."
     statistic = max(0.0, (linear.ssr - quadratic.ssr) / (quadratic.ssr / quadratic.df_resid))
