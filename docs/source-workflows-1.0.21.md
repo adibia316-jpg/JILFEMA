@@ -43,3 +43,10 @@ A live CAS-based request for 81103-11-9 with no overrides returned Aliphatic Ami
 - mzCloud: https://www.mzcloud.org/
 
 These directory references can be added through the existing bibliography choices. Cite the particular record/study/model/version used for a result; a website directory entry is not proof it supplied a measured value. External providers retain their own rights and access conditions. No large third-party libraries are redistributed in this ZIP.
+
+## Review and verification
+
+- [Final ecotoxicity/MS review, next priorities and screenshots](ecotox-ms-review-1.0.21.md)
+- [Validation results and limits](validation-1.0.21.md)
+- [Ecotoxicity source directory (CSV)](ecotox-source-directory.csv)
+- [MS resource directory (CSV)](ms-resource-directory.csv)
