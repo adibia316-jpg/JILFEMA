@@ -70,6 +70,11 @@ def test_mapped_exports_keep_provenance_and_project_references():
                         'Qualifier':['>'],'Source record ID':['Study-1'],'Notes':['Reliability 2; OECD guideline']})
     rows=X.import_staged(table,base(),'ECHA CHEM','study.xlsx',{'Source URL':'https://example.org/record'})
     assert 'OECD guideline' in rows[0]['Notes'] and 'Original record' in rows[0]
+    several=pd.concat([table,table.assign(Endpoint='LC50',Value=1.3)],ignore_index=True)
+    observations=X.import_staged(several,base(),'ECHA CHEM','study.xlsx')
+    assert len(X.merge([],observations))==2 and len(X.merge(observations,observations))==2
+    assert observations[0]['Source record ID']==observations[1]['Source record ID']
+    assert observations[0]['Source observation ID']!=observations[1]['Source observation ID']
     result=X.confirmed(rows[0],base(),{'Group':'Daphnia','Evidence type':'Measured'})[0]
     assert result['Concentration']==.2 and result['Normalised qualifier']=='>' and result['Source']=='ECHA CHEM'
     assert result['Reference']=='Original study' and 'Reliability 2' in result['Notes']

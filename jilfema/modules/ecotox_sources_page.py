@@ -14,13 +14,13 @@ def _review(base, records):
         return
     st.markdown('**Review retrieved / imported records**')
     table = pd.DataFrame(records)
-    leading = ['Compound', 'Source', 'Source record ID', 'Endpoint', 'Value', 'Units', 'Qualifier', 'Species / strain', 'Title', 'Parameter', 'Reported value', 'Reference', 'Source URL']
+    leading = ['Compound', 'Source', 'Source record ID', 'Endpoint', 'Value', 'Units', 'Qualifier', 'Species / strain', 'Duration (h)', 'Title', 'Parameter', 'Reported value', 'Reference', 'Source URL']
     front = [k for k in leading if k in table]
     st.dataframe(table[front], hide_index=True, column_config={'Source URL': st.column_config.LinkColumn()})
     st.download_button('Download source records with original metadata', table.to_csv(index=False).encode('utf-8-sig'),
                        'ecotoxicity_source_records.csv', 'text/csv', key='ecsrc_download')
     choice = st.selectbox('Record to review', range(len(records)),
-                         format_func=lambda i: ' · '.join(str(records[i].get(k) or '') for k in ('Compound', 'Source', 'Source record ID', 'Endpoint', 'Title', 'Parameter')),
+                         format_func=lambda i: ' · '.join(str(records[i].get(k) or '') for k in ('Compound', 'Source', 'Source record ID', 'Endpoint', 'Value', 'Units', 'Species / strain', 'Duration (h)', 'Title', 'Parameter')),
                          key='ecsrc_review')
     r = records[choice]
     if r.get('Source')=='ChEMBL' and r.get('Document ID'):

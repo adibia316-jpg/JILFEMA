@@ -176,7 +176,7 @@ def merge(existing, new):
     """Deduplicate repeated provider records per structure, preserving alternatives across sources."""
     def key(r):
         # A NORMAN record contains several parameters, not several EC50 studies.
-        return tuple(str(r.get(k, '')) for k in ('Compound', 'SMILES', 'Source', 'Source record ID', 'Parameter'))
+        return tuple(str(r.get(k, '')) for k in ('Compound', 'SMILES', 'Source', 'Source record ID', 'Source observation ID', 'Parameter'))
     out = {key(r): r for r in existing}
     for r in new:
         out[key(r)] = dict(r)
@@ -211,6 +211,7 @@ def import_staged(frame, base, provider, filename='', defaults=None):
         record.setdefault('Original record', json.dumps(row, ensure_ascii=False, sort_keys=True, default=str))
         record['Notes'] = (str(record.get('Notes') or '') + f'\nImported from {filename}; biological context requires review.').strip()
         record.setdefault('Source record ID', hashlib.sha256(json.dumps(record, sort_keys=True, default=str).encode()).hexdigest()[:20])
+        record['Source observation ID']=hashlib.sha256(str(record['Original record']).encode()).hexdigest()[:20]
         record.setdefault('Accessed (UTC)', datetime.now(timezone.utc).isoformat(timespec='seconds'))
         rows.append(record)
     if not rows:
