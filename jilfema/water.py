@@ -262,7 +262,7 @@ def flag_outliers(values, censored=None, window=11, k=5.0, log=True):
 # ---------------------------------------------------------------- trends
 
 def _decimal_years(dates):
-    d = pd.to_datetime(pd.Series(dates))
+    d = pd.to_datetime(pd.Series(dates), errors="coerce")
     return (d.dt.year + (d.dt.dayofyear - 1) / np.where(d.dt.is_leap_year, 366, 365)).to_numpy(float)
 
 
@@ -302,31 +302,56 @@ def sen_slope(t, x, alpha=0.05):
     return slope, lo, hi, intercept
 
 
-def mann_kendall(dates, values, alpha=0.05):
+def mann_kendall(dates, values, alpha=0.05, correction="Original"):
+    # Hamed & Rao (1998), rank autocorrelation after Sen detrending.
     """Mann-Kendall test with Sen's slope per year. Returns a dict."""
     t = _decimal_years(dates)
     x = np.asarray(values, float)
-    ok = ~np.isnan(x) & ~np.isnan(t)
+    ok = np.isfinite(x) & np.isfinite(t)
     t, x = t[ok], x[ok]
+    order = np.argsort(t, kind="stable")
+    t, x = t[order], x[order]
+    if len(np.unique(t)) != len(t):
+        raise ValueError("Combine measurements at the same timestamp explicitly before testing a trend.")
     n = len(x)
     if n < 4:
         return {"n": n, "trend": "too few data"}
     s, var = _mk_s_var(x)
-    z = _z(s, var)
+    if correction not in ("Original", "Hamed–Rao"):
+        raise ValueError("Choose Original or Hamed–Rao trend inference.")
+    lag1 = float(np.corrcoef(x[:-1], x[1:])[0, 1]) if np.ptp(x[:-1]) > 0 and np.ptp(x[1:]) > 0 else np.nan
+    factor = 1.
+    if correction == "Hamed–Rao":
+        trend_slope = stats.theilslopes(x, np.arange(1, n+1)).slope
+        ranks = stats.rankdata(x - np.arange(1, n+1)*trend_slope)
+        centred = ranks-ranks.mean(); denominator = np.dot(centred, centred)
+        threshold = stats.norm.ppf(1-alpha/2)/np.sqrt(n)
+        total = 0.
+        if denominator > 0:
+            for lag in range(1, n):
+                acf = np.dot(centred[:-lag], centred[lag:])/denominator
+                if abs(acf) > threshold:
+                    total += (n-lag)*(n-lag-1)*(n-lag-2)*acf
+        factor = 1 + 2*total/(n*(n-1)*(n-2))
+        var *= factor
+    z = _z(s, var) if var > 0 else 0. if np.ptp(x) == 0 else np.nan
     p = 2 * stats.norm.sf(abs(z))
     slope, lo, hi, icpt = sen_slope(t, x, alpha)
     tau = s / (0.5 * n * (n - 1))
-    trend = "increasing" if p < alpha and z > 0 else "decreasing" if p < alpha and z < 0 else "no trend"
-    return {"n": n, "S": s, "Z": z, "p": p, "tau": tau, "trend": trend, "slope_per_year": slope,
+    trend = "not estimable" if not np.isfinite(p) else "increasing" if p < alpha and z > 0 else "decreasing" if p < alpha and z < 0 else "no trend"
+    return {"n": n, "Method": correction, "Lag-1 correlation": lag1, "Variance factor": factor,
+            "Slope CI method": "Unadjusted Sen/Gilbert", "S": s, "Z": z, "p": p, "tau": tau, "trend": trend, "slope_per_year": slope,
             "slope_ci": (lo, hi), "intercept": icpt, "median": float(np.median(x))}
 
 
 def seasonal_kendall(dates, values, season="month", alpha=0.05):
     """Seasonal Kendall test (Hirsch et al. 1982) and the seasonal Sen slope per year."""
-    d = pd.to_datetime(pd.Series(list(dates)))  # positional index, aligned with the values
+    d = pd.to_datetime(pd.Series(list(dates)), errors="coerce")  # positional index, aligned with the values
     x = pd.Series(np.asarray(values, float))
-    ok = x.notna() & d.notna()
+    ok = pd.Series(np.isfinite(x.to_numpy())) & d.notna()
     d, x = d[ok], x[ok]
+    order = np.argsort(d.to_numpy(), kind="stable")
+    d, x = d.iloc[order], x.iloc[order]
     seas = d.dt.month if season == "month" else d.dt.quarter
     s_tot, var_tot, slopes, n = 0.0, 0.0, [], 0
     for _, idx in seas.groupby(seas).groups.items():

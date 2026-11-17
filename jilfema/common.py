@@ -311,10 +311,14 @@ def fmt_p(p):
 
 
 def verdict(p, alpha):
-    if p < alpha:
-        st.success(f"p = {fmt_p(p)} < α = {alpha}: the difference is statistically significant.")
+    if not np.isfinite(p):
+        st.info("A finite p-value could not be estimated; no significance conclusion is made.")
+    elif p < alpha:
+        st.info(f"p = {fmt_p(p)} < α = {alpha}: evidence against the tested null hypothesis. "
+                "Assess the effect estimate and uncertainty for practical importance.")
     else:
-        st.info(f"p = {fmt_p(p)} ≥ α = {alpha}: no statistically significant difference.")
+        st.info(f"p = {fmt_p(p)} ≥ α = {alpha}: insufficient evidence against the tested null. "
+                "Not significant does not demonstrate equality or equivalence.")
 
 
 def need(df, n_numeric=1):

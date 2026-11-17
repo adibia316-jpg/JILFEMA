@@ -13,7 +13,7 @@ warnings.filterwarnings("ignore")
 
 CASES = [  # example data, request, expected analysis, expected settings
     ("Interlaboratory results (groups)", "compare Result_mg_kg between labs", "compare_groups",
-     {"ht_y": "Result_mg_kg", "ht_by": "Lab", "ht_test": "One-way ANOVA + Tukey post-hoc"}),
+     {"ht_y": "Result_mg_kg", "ht_by": "Lab", "ht_test": "One-way ANOVA + pairwise comparisons"}),
     ("Interlaboratory results (groups)", "compare results between methods", "compare_groups", {"ht_by": "Method"}),
     ("Daphnia immobilisation (OECD 202)", "calculate EC50 for immobilisation", "dose_response",
      {"dr_x": "Concentration_mg_L", "dr_r": "Immobile", "dr_n": "Exposed"}),

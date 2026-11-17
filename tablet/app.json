@@ -1,5 +1,5 @@
 {
- "version": "258fca8a03bb",
+ "version": "8cdc1d1e02a4",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -14,6 +14,7 @@
   "jilfema/bibliography.py",
   "jilfema/bio_online.py",
   "jilfema/calibkit.py",
+  "jilfema/calibration_stats.py",
   "jilfema/chemometrics.py",
   "jilfema/common.py",
   "jilfema/compound_search.py",
@@ -33,6 +34,7 @@
   "jilfema/help.py",
   "jilfema/help_demos.py",
   "jilfema/i18n.py",
+  "jilfema/inference.py",
   "jilfema/instruments.py",
   "jilfema/limits.py",
   "jilfema/locales/_reference.json",

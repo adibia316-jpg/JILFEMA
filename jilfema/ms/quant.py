@@ -842,15 +842,16 @@ def fit_curve(x, y, model="Linear", weight="None", origin="Include intercept"):
             return None  # Two concentrations can explain one response inside this calibration range.
     out = {**coef, "R²": r2, "Sy/x": syx, "n": int(len(x)), "Equation": eq, "Model": model, "Weighting": weight,
            "Origin": origin, "Min std": float(real.min()), "Max std": float(real.max()), "Fit points":int(len(x)), "n measured":int(len(real))}
-    # LOD/LOQ from the residual SD expected at the lowest standard: with weighting, the weighted residual SD
-    # scaled to that level (variance ∝ 1/w); unweighted, Sy/x
-    sw_res = float(np.sqrt(np.sum(w * res ** 2) / dof)) if dof > 0 else np.nan
-    w_low = float(w[np.flatnonzero(x==real.min())[0]])
-    sd_low = sw_res / np.sqrt(w_low) if weight != "None" and w_low > 0 else syx
-    out["SD at lowest standard"] = sd_low
-    slope0 = b + 2 * c * real.min()
-    out["LOD"] = 3.3 * sd_low / slope0 if slope0 > 0 and np.isfinite(sd_low) else np.nan
-    out["LOQ"] = 10 * sd_low / slope0 if slope0 > 0 and np.isfinite(sd_low) else np.nan
+    from jilfema.calibration_stats import diagnostics
+    # Include-origin has an artificial point: use the lowest measured level for its variance.
+    shared = diagnostics(x, y, pred, w, X.shape[1], b + 2*c*real.min(), through0)
+    if x.min() != real.min():
+        w_low = float(w[np.flatnonzero(x == real.min())[0]])
+        sd_low = np.sqrt(np.sum(w * res**2) / dof / w_low) if dof > 0 else np.nan
+        shared.update({"SD at lowest standard": sd_low,
+                       "LOD": 3.3*sd_low/(b+2*c*real.min()) if b+2*c*real.min() > 0 else np.nan,
+                       "LOQ": 10*sd_low/(b+2*c*real.min()) if b+2*c*real.min() > 0 else np.nan})
+    out.update(shared)
     return out
 
 

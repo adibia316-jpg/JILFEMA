@@ -8,6 +8,10 @@ import re
 STORE = "_jilfema_kept_widgets"
 
 REFS = {
+    "hamedrao": "Hamed K.H., Rao A.R. (1998). A modified Mann-Kendall trend test for autocorrelated data. Journal of Hydrology, 204, 182–196.",
+    "gameshowell": "Games P.A., Howell J.F. (1976). Pairwise multiple comparison procedures with unequal n's and/or variances. Journal of Educational Statistics, 1, 113–125.",
+    "dunn": "Dunn O.J. (1964). Multiple comparisons using rank sums. Technometrics, 6, 241–252.",
+    "erm1": "European Commission, Joint Research Centre. ERM Application Note 1: Comparison of a measurement result with the certified value. Consult the applicable edition.",
     "numpy": "Harris C.R. et al. (2020) Array programming with NumPy. Nature 585:357–362.",
     "scipy": "Virtanen P. et al. (2020) SciPy 1.0: fundamental algorithms for scientific computing in Python. "
              "Nat. Methods 17:261–272.",
@@ -267,6 +271,13 @@ def _module(m, S, titles):
         return ("Data were summarised as mean, standard deviation, relative standard deviation and 95 % confidence "
                 "intervals; normality was checked with the Shapiro-Wilk test and normal Q-Q plots.", [])
     if m == "Hypothesis tests":
+        selected = str(_kept(S,"ht_test","") or "")
+        if selected.startswith("One-way"):
+            mode=str(_kept(S,"ht_variance","") or "")
+            if mode.startswith("Welch"):
+                return ("Groups were compared using Welch's unequal-variance ANOVA and Games–Howell pairwise comparisons. Family-adjusted pairwise p-values and confidence intervals were reported.", ["gameshowell"])
+            if mode.startswith("Equal"):
+                return ("Groups were compared using equal-variance one-way ANOVA (Type II sums of squares) and Tukey HSD. Eta squared and omega squared were descriptive effect estimates.", ["tukey"])
         tests = []
         for words, name in [(("welch",), "Welch's t-test"), (("paired",), "paired t-tests"),
                             (("anova",), "analysis of variance (ANOVA)"), (("tukey",), "Tukey's HSD post-hoc test"),
@@ -284,8 +295,8 @@ def _module(m, S, titles):
                 "regression, with residual diagnostics.", [])
     if m == "Calibration & validation":
         return ("Calibration curves were fitted by least-squares regression (weighting chosen from the residual "
-                "pattern); linearity was assessed with the lack-of-fit and Mandel tests, and the limits of detection "
-                "and quantification were derived from the calibration. Method validation followed ICH Q2(R2).",
+                "pattern); residuals and back-calculated errors were reviewed, with lack-of-fit/Mandel tests where estimable. Detection "
+                "and quantification were residual-based screening estimates. Approximate inverse-prediction intervals are conditional on the chosen weights; experimental guideline validation is separate.",
                 ["ich"]) if not has("uncertainty", "nordtest", "budget", "proficiency", "precision experiment",
                                     "repeatability", "reproducibility") else _quality(S, has)
     if m == "Design of experiments":
@@ -299,9 +310,11 @@ def _module(m, S, titles):
                 "and DT50/DT90 values derived from the best model.", [])
     if m == "Water quality":
         a = _kept(S, "wq_tr_alpha", 0.05)
-        return (f"Trends in concentrations were tested with the Mann-Kendall test (seasonal Kendall test for seasonal "
-                f"data) and their magnitude estimated with Sen's slope (α = {a}); values below the limit of "
-                f"quantification were handled as described in the text.", ["mk", "sen"])
+        correction = _kept(S, "wq_tr_correction", "Original")
+        return (f"Trends in concentrations were tested with Mann-Kendall ({correction} inference). "
+                f"Seasonal Kendall assumes independent seasonal scores. Magnitudes were estimated with Sen's slope "
+                f"(α = {a}); its intervals were not autocorrelation-corrected. Values below the limit of "
+                "quantification were handled as described in the text.", ["mk", "sen"] + (["hamedrao"] if correction == "Hamed–Rao" else []))
     if m == "Ecotoxicology":
         bits, refs = [], []
         if has("dose", "ec50", "ec10", "ecx", "response") or not titles:
@@ -523,7 +536,7 @@ def _uses_is(S):
 
 def _quality(S, has):
     """Calibration page with measurement uncertainty and/or proficiency-test results in the report."""
-    bits = ["Method validation followed ICH Q2(R2)."]
+    bits = ["Method-validation calculations were reviewed against the applicable experimental design; running these tools alone does not establish ICH Q2(R2) compliance."]
     refs = ["ich"]
     if has("uncertainty", "nordtest", "budget"):
         if has("nordtest") or str(_kept(S, "mu_how", "")).lower().startswith("top"):

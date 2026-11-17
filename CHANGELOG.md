@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.23 · Unreleased local statistical review
+
+- Align weighted calibration diagnostics across general/target workflows and add conditional delta inverse-prediction intervals and endpoint spread review.
+- Sort trend/QC inputs internally, offer Hamed–Rao trend correction with explicit remaining assumptions, baseline/MR control limits and EWMA.
+- Add mean-difference intervals, effect estimates, certificate-aware bias comparison, TOST, Welch/Games–Howell, Dunn and multiplicity controls.
+- Clarify two-way sums of squares, mixed-model small-group warnings, Dixon alpha limits and report-method wording; add robust/geometric summaries and order-statistic quantile intervals.
+- Local reference/UI checks and help review only; no GitHub Actions run or published version for this draft.
+
 ## 1.0.22 · Compatibility and validation review
 
 - Replace legacy full-width calls with feature-detected modern width and migrate report/gallery HTML previews to st.iframe, retaining old tablet fallbacks. Declare Jinja2 directly on desktop and tablet.

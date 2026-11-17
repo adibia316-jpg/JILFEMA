@@ -321,6 +321,11 @@ def trends_page(ctx):
     alpha = c3.select_slider("Significance level", [0.01, 0.05, 0.10], value=0.05, key="wq_tr_alpha")
     if not params:
         return
+    correction = st.selectbox("Trend inference", ["Hamed–Rao", "Original"], key="wq_tr_correction")
+    st.caption("Trend functions sort dates internally. Hamed–Rao adjusts Kendall variance for significant "
+               "rank autocorrelation after Sen detrending; lags are observation lags, so regular sampling matters. "
+               "Reported lag-1 correlation uses raw ordered values; correction uses detrended ranks. Sen slope intervals and Pettitt remain uncorrected for dependence. "
+               "Seasonal Kendall here assumes independent seasonal scores; it has no Hirsch–Slack cross-season correction.")
     rows = []
     for k in params:
         g = t[(t["Site"] == site) & (t["Parameter"] == k)].dropna(subset=["Used"]).sort_values("Date")
@@ -331,15 +336,21 @@ def trends_page(ctx):
             m = g.set_index("Date")["Used"].resample("MS")
             x = (m.mean() if agg == "Monthly mean" else m.median()).dropna()
             d, cens = x.index.to_series(), pd.Series(False, index=x.index)
-        mk = w.mann_kendall(d, x.to_numpy(), alpha)
+        try:
+            mk = w.mann_kendall(d, x.to_numpy(), alpha, correction=correction)
+        except ValueError as exc:
+            st.warning(f"{label(k, ctx)}: {exc}")
+            continue
         sk = w.seasonal_kendall(d, x.to_numpy(), alpha=alpha) if seasonal else {}
         cp, _, cp_p = w.pettitt(x.to_numpy())
         rows.append({"Parameter": label(k, ctx), "n": mk.get("n"), "Median": mk.get("median"),
                      "Mann-Kendall trend": mk.get("trend"), "p": mk.get("p"),
+                     "Method": mk.get("Method"), "Lag-1 correlation": mk.get("Lag-1 correlation"),
+                     "Variance factor": mk.get("Variance factor"),
                      "Sen slope (per year)": mk.get("slope_per_year"),
                      "Slope (% of median per year)": 100 * mk["slope_per_year"] / mk["median"]
                      if mk.get("median") else np.nan,
-                     "95 % CI of slope": "–".join(f"{v:.3g}" for v in mk.get("slope_ci", (np.nan, np.nan))),
+                     "95 % CI of slope (uncorrected)": "–".join(f"{v:.3g}" for v in mk.get("slope_ci", (np.nan, np.nan))),
                      **({"Seasonal Kendall trend": sk.get("trend"), "Seasonal p": sk.get("p"),
                          "Seasonal slope (per year)": sk.get("slope_per_year")} if seasonal else {}),
                      "Change point (Pettitt)": d.iloc[cp].date() if cp is not None and cp_p < alpha else "none"})

@@ -255,7 +255,7 @@ def _choose_test(df, value, group):
     normal = all(stats.shapiro(p).pvalue > 0.05 for p in parts if len(p) >= 3)
     if normal:
         return ({"ht_test": "Two-sample t-test (compare two groups)"} if k == 2 else
-                {"ht_test": "One-way ANOVA + Tukey post-hoc"}), \
+                {"ht_test": "One-way ANOVA + pairwise comparisons"}), \
             f"{k} groups, normality not rejected → " + ("Welch t-test" if k == 2 else "one-way ANOVA with Tukey")
     np_kind = "Mann-Whitney U (2 groups)" if k == 2 else "Kruskal-Wallis (≥2 groups)"
     return {"ht_test": "Non-parametric: Mann-Whitney / Kruskal-Wallis / Wilcoxon", "ht_np": np_kind}, \

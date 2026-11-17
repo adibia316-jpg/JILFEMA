@@ -33,8 +33,19 @@ def render(df):
                     d = df[[a, b]].replace([np.inf, -np.inf], np.nan).dropna()
                     if len(d) >= 3 and d[a].nunique() > 1 and d[b].nunique() > 1:
                         pvals.loc[a, b] = pvals.loc[b, a] = fn(d[a], d[b])[1]
+            from jilfema.inference import adjust, ADJUSTMENTS
+            adjustment=st.selectbox("Correlation p-value adjustment",list(ADJUSTMENTS),key="corr_adjust")
+            ii,jj=np.triu_indices(len(cols),1)
+            adjusted=pvals.copy()
+            corrected=adjust(pvals.to_numpy()[ii,jj],adjustment)
+            for i,j,value in zip(ii,jj,corrected):adjusted.iloc[i,j]=adjusted.iloc[j,i]=value
+            st.caption("One test per unique variable pair; diagonal and missing values are excluded from adjustment.")
             with st.expander("p-values"):
+                st.caption("Raw p-values")
                 st.dataframe(pvals.style.format(precision=4))
+                st.caption("Adjusted p-values")
+                st.dataframe(adjusted.style.format(precision=4))
+                download_df(adjusted,"correlation_adjusted_pvalues")
             download_df(corr, "correlation_matrix")
 
     with tab2:

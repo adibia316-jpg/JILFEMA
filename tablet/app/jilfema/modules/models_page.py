@@ -70,7 +70,7 @@ def _diagnostics(fitted, resid, key):
 def mixed_page(df):
     st.caption("For measurements that belong together: the same flask, plate, animal or site measured several times, "
                "or replicates in batches. A **random effect** for the group accounts for this, so the tests of the "
-               "treatments are not too optimistic (pseudo-replication). Results agree with R lme4 (REML).")
+               "treatments account for within-group correlation. The fit uses REML; fixed-effect inference remains asymptotic.")
     num = numeric_cols(df)
     c1, c2 = st.columns(2)
     response = c1.selectbox("Response", num, index=_response_index(num), key="mm_y")
@@ -95,6 +95,12 @@ def mixed_page(df):
     except Exception as e:  # noqa: BLE001
         st.error(f"Could not fit: {e}")
         return
+    groups_used = len(res.model.group_labels)
+    st.caption("Fixed-effect inference uses asymptotic Wald z-tests. Satterthwaite/Kenward–Roger "
+               "degrees of freedom are not implemented; coefficient agreement with lme4 does not establish small-sample p-value agreement.")
+    if groups_used < 6:
+        st.warning(f"Only {groups_used} independent random groups: Wald p-values and confidence intervals may be optimistic. "
+                   "Use a justified small-sample or cluster-bootstrap analysis before confirmatory claims.")
     st.markdown("**Fixed effects**")
     st.dataframe(fe.style.format({c: "{:.4g}" for c in fe.columns if c != "Term"}), hide_index=True)
     download_df(fe, "mixed_model_fixed_effects")
