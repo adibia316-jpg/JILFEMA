@@ -1,5 +1,5 @@
 {
- "version": "8cdc1d1e02a4",
+ "version": "d471b73dc445",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -76,6 +76,7 @@
   "jilfema/modules/descriptive.py",
   "jilfema/modules/doe.py",
   "jilfema/modules/doe_extra.py",
+  "jilfema/modules/dossier_page.py",
   "jilfema/modules/ecopredict_page.py",
   "jilfema/modules/ecotox.py",
   "jilfema/modules/ecotox_endpoints_page.py",
@@ -107,6 +108,7 @@
   "jilfema/modules/quant_page.py",
   "jilfema/modules/regression.py",
   "jilfema/modules/report_page.py",
+  "jilfema/modules/review_queue.py",
   "jilfema/modules/rt_page.py",
   "jilfema/modules/sequence_import.py",
   "jilfema/modules/spatial_page.py",
@@ -167,6 +169,7 @@
   "jilfema/pt.py",
   "jilfema/reference_sites.py",
   "jilfema/report.py",
+  "jilfema/review.py",
   "jilfema/security.py",
   "jilfema/seq.py",
   "jilfema/setup.py",

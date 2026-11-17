@@ -1,6 +1,19 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### Project workspace and linked review · 1.0.23
+Method-validation worksheet rows now travel with saved .jilfema projects. Compound notes, loaded evidence snapshots and batch-review history are also saved. Existing projects remain readable. Reopening a project replaces previous worksheet/review data, rather than leaking another project's notes into it. Property/endpoint source values and alternatives remain separate; no source search runs merely by opening a project.
+
+Chemical & biological analysis → Compound evidence provides one filterable view over loaded property evidence, source/toxicity/MOA records and current processed MS results. Simple/Advanced display and visible-column controls keep the view compact. Exact compound names are navigation labels, not verified chemical-identity matches. Inspect salts, isomers, units, qualifiers, organism/assay conditions and citations. Notes do not alter source values. A dossier is a review snapshot, not a merged endpoint or confidence score. Current MS rows appear after reopening/processing the target batch; concentration units require method review.
+
+In target results, Review queue links exceptions to the existing Workspace with the chosen compound/injection. Workspace now offers Spectrum at peak beside peak/calibration panels. Spectra require available raw data; saved extracted traces alone cannot reconstruct MS/MS. A saved review decision requires a reason and is not approval, flag removal or automatic exclusion. Method/result/source changes mark earlier decisions Changed since review. Existing raw-source and extraction-change warnings remain active.
+
+Sample PDF reports now have content snapshots that include results, method, sample list, chosen files, labels, integration audit and selected extracted traces. Changed contents hide old downloads until rebuilt. First-page preview renders just one page, keeping large reports manageable; inspect all downloaded pages for full print review. Batch cover sheets keep their own preview/freshness checks.
+
+PLS validation study adds repeatable independent-sample Q²-versus-component curves. Grouped curves use one fixed whole-group partition rather than pretending to repeat group validation. Curves are tuning diagnostics, not an unbiased best-component performance estimate. A reserved-label holdout tool fits preprocessing/model only on training rows and rejects related-group overlap. Ordinary exploratory CV above still uses complete rows: do not claim a subset selected after inspecting those results is an untouched external test. Choose the holdout and component count beforehand, or use genuinely independent data.
+
+Streamlit remains the current interface. New review/evidence/report snapshot and model-validation calculations live in plain Python modules, so another interface can reuse them. No alternative GUI dependency is added merely for appearance.
+
 ### Local statistical review · 1.0.23 draft
 General Calibration and target quantification now share weighted residual diagnostics: weighted R² and residual SD at the lowest measured calibration level. The displayed Sy/x remains unweighted. Residual LOD/LOQ estimates use the lowest-level SD and local slope; their agreement across pages does not establish a true experimental detection limit. The lowest/highest replicated-level spread check helps review weighting, but does not select it automatically. Inspect residuals and back-calculated errors instead of treating R² as a validation threshold.
 
@@ -24,7 +37,7 @@ Descriptive statistics add geometric mean and multiplicative geometric SD for st
 ### Validation worksheets and batch review (1.0.22)
 Calibration & method validation has an optional Method validation worksheet. Download its CSV template or enter rows directly. Choose the study, compound, condition and replicate; Measured and Reference must use matched units and study definitions. Matrix effect compares matrix and solvent calibration slopes; 100% means no slope effect and Change % reports enhancement/suppression. Absolute recovery compares native-corrected pre/post-extraction spike responses. Relative recovery compares matched pre/post-extraction analyte/IS response ratios with the same internal standard and native correction. Spike recovery compares spiked-minus-unspiked concentration with added concentration. Dilution integrity multiplies the diluted measurement by Factor before comparison with the undiluted nominal value. Stability compares stored/cycled with matched fresh measurements; record times, temperature and cycles in Condition. Carry-over compares the blank response with the preceding high response, not with LLOQ. No storage experiment is inferred from routine IS response trends.
 
-Missing, negative or invalid measurements and zero references remain rows with explanations; they do not become zero recovery or a pass. This is a calculation worksheet, not an automatic SANTE/ICH M10 compliance decision. Use the applicable guideline version, study design, replicates and laboratory acceptance criteria. Worksheet edits are session-only: download the reviewed CSV and reload it next time. It is not automatically linked to a processed batch or saved in project files.
+Missing, negative or invalid measurements and zero references remain rows with explanations; they do not become zero recovery or a pass. This is a calculation worksheet, not an automatic SANTE/ICH M10 compliance decision. Use the applicable guideline version, study design, replicates and laboratory acceptance criteria. Worksheet edits are now saved in project files; CSV remains an optional interchange. The worksheet is not automatically linked to a processed batch.
 
 In Target batch → QA/QC, expand Batch review cover sheet to preview counts by check and build a PDF. Categories without eligible checks say Not evaluated. This does not mean the experiment passed or failed. Review Batch completeness separately for failed/unprocessed injections. Keep the complete checks CSV, method, settings and project with the cover sheet. The PDF includes criteria, flagged-row count, manual-integration audit count, UTC time and data/settings SHA-256. Changes to current data, method, calibration, audit, criteria or labels hide the previous PDF until rebuilt. Review the displayed PDF before downloading; a signature line is not an electronic approval.
 
@@ -1469,6 +1482,10 @@ WORKFLOWS = {
 }
 
 # which help topic belongs to which sidebar page
+TOPICS["🗂️ Compound evidence"] = """### Compound evidence workspace
+Choose Chemical & biological analysis → Compound evidence. Filter loaded compounds/sections and choose Simple or Advanced columns. The page collects existing project evidence and current processed MS results; it never requests online data automatically. Names do not establish chemical identity. Keep source, qualifiers, units and assay conditions when interpreting observations. Review notes are saved with the project and do not overwrite source measurements. Save the .jilfema project before moving computers. MS spectra still require raw acquisitions.
+"""
+
 PAGE_TOPIC = {t: t for t in TOPICS}
 
 

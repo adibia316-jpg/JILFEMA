@@ -99,3 +99,19 @@ def pdf(res, xics, samples, files=None, lab="", method_name="", compounds=None):
                 out.savefig(fig)
                 plt.close(fig)
     return buf.getvalue()
+
+
+def preview_first_page(data):
+    """Render one page only; avoid allocating every image in a multi-sample PDF."""
+    import io
+    try:
+        import pypdfium2 as pdfium
+    except ImportError:
+        return None
+    doc=pdfium.PdfDocument(data)
+    try:
+        if not len(doc):return None
+        image=doc[0].render(scale=1.2).to_pil()
+        out=io.BytesIO();image.save(out,format='PNG');return out.getvalue()
+    finally:
+        doc.close()

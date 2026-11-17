@@ -296,7 +296,7 @@ def _module(m, S, titles):
     if m == "Calibration & validation":
         return ("Calibration curves were fitted by least-squares regression (weighting chosen from the residual "
                 "pattern); residuals and back-calculated errors were reviewed, with lack-of-fit/Mandel tests where estimable. Detection "
-                "and quantification were residual-based screening estimates. Approximate inverse-prediction intervals are conditional on the chosen weights; experimental guideline validation is separate.",
+                "and quantification were residual-based screening estimates. Approximate inverse-prediction intervals are conditional on the chosen weights; experimental ICH Q2(R2) guideline validation is separate.",
                 ["ich"]) if not has("uncertainty", "nordtest", "budget", "proficiency", "precision experiment",
                                     "repeatability", "reproducibility") else _quality(S, has)
     if m == "Design of experiments":

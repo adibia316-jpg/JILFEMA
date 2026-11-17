@@ -1,4 +1,6 @@
-# Statistical recommendations: local draft review
+# Statistical recommendations: development-stage review
+
+This records the earlier local stage. The release also adds project persistence, review/evidence workspaces and additional PLS validation tools; see [release walkthrough](workspace-update-1.0.23.md) for current scope and verification.
 
 17 November 2026 · JILFEMA 1.0.23-dev · local branch only. No source push, GitHub Actions, deployment or release was performed for this draft.
 

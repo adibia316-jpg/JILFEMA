@@ -1,12 +1,13 @@
 # Changelog
 
-## 1.0.23 · Unreleased local statistical review
+## 1.0.23 · Project, evidence and statistical review
 
 - Align weighted calibration diagnostics across general/target workflows and add conditional delta inverse-prediction intervals and endpoint spread review.
 - Sort trend/QC inputs internally, offer Hamed–Rao trend correction with explicit remaining assumptions, baseline/MR control limits and EWMA.
 - Add mean-difference intervals, effect estimates, certificate-aware bias comparison, TOST, Welch/Games–Howell, Dunn and multiplicity controls.
 - Clarify two-way sums of squares, mixed-model small-group warnings, Dixon alpha limits and report-method wording; add robust/geometric summaries and order-statistic quantile intervals.
-- Local reference/UI checks and help review only; no GitHub Actions run or published version for this draft.
+- Add project-persistent validation/evidence/notes, a content-linked review queue, linked spectrum panel, fresh sample-PDF previews, repeated component curves and reserved-label PLS evaluation.
+- Keep new calculation/persistence helpers independent of Streamlit; document interface migration options. Release validation is recorded separately.
 
 ## 1.0.22 · Compatibility and validation review
 

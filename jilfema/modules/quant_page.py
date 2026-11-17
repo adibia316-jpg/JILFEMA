@@ -23,7 +23,7 @@ VIEWS = ["📋 Data review (compound · samples · peaks · curve)", "🪟 Works
          "📈 Calibration summary", "⚖️ Internal standards", "🔍 Peak review", "🎯 Mass accuracy",
          "📐 Peak quality", "✅ QA/QC, limits & groups", "📊 Comparative view", "🔎 Screening (identify / confirm)"]
 PANELS = ["Sample list", "Analyte peak", "Internal standard peak", "Calibration curve", "Result details",
-          "Compounds in this injection", "Qualifier ion", "Internal standard stability"]
+          "Compounds in this injection", "Qualifier ion", "Internal standard stability", "Spectrum at peak"]
 TYPE_COLOURS = {"Standard": "#1f6f8b", "QC": "#e9a03b", "Blank": "#888888", "Sample": "#d1495b"}
 
 
@@ -639,6 +639,8 @@ def render():
         responsive(st.dataframe, shown, hide_index=True, stretch=True)
         st.download_button("Download batch completeness CSV", overview.to_csv(index=False),
                            "batch_completeness.csv", "text/csv", key="qb_completeness_csv")
+    from jilfema.modules.review_queue import panel as review_queue
+    review_queue(overview, meth, S, VIEWS[1], stale=stale)
     c1, c2 = st.columns([3, 2])
     view = c1.radio("View", VIEWS, horizontal=True, key="qb_view")
     with c2.popover("👁️ Show on the charts"):
@@ -678,11 +680,11 @@ def render():
     _print_box(meth, res)
     _library_box(res)
     _compare_box(res)
-    _report_box(res)
+    _report_box(res, meth)
     _downloads(cal, res, pk)
 
 
-def _report_box(res):
+def _report_box(res, method=None):
     """PDF sample reports (details, results table and chromatograms of every compound) for chosen injections."""
     with st.expander("🧾 Sample reports (PDF)"):
         sl = S.get("qb_samples")
@@ -690,17 +692,29 @@ def _report_box(res):
             return
         files = list(sl.loc[sl["File"].isin(res["File"]), "File"])
         default = [f for f, t in zip(sl["File"], sl["Type"]) if t in ("Sample", "QC") and f in set(files)][:20]
+        if 'qb_rep_files' in S:
+            filtered=[f for f in S['qb_rep_files'] if f in files]
+            if filtered!=S['qb_rep_files']:S['qb_rep_files']=filtered
         pick = st.multiselect("Injections", files, default, key="qb_rep_files")
         c = st.columns(2)
         lab = c[0].text_input("Laboratory / title", "", key="qb_rep_lab")
         meth_name = c[1].text_input("Method", "", key="qb_rep_meth")
+        from jilfema.review import report_snapshot
+        signature=report_snapshot(res[res["File"].isin(pick)],sl[sl["File"].isin(pick)],method,S.get('qb_xics',{}),pick,[lab,meth_name],S.get('qb_int_audit',[]))
         if st.button("Make the PDF", key="qb_rep_go", disabled=not pick):
             from jilfema.ms import sample_report
             with st.spinner(f"Drawing {len(pick)} sample report(s)…"):
                 S["qb_rep_pdf"] = sample_report.pdf(res, S["qb_xics"], sl, pick, lab, meth_name)
-        if S.get("qb_rep_pdf"):
+                S["qb_rep_signature"]=signature
+        if S.get("qb_rep_pdf") and S.get("qb_rep_signature")==signature:
+            from jilfema.ms.sample_report import preview_first_page
+            preview=preview_first_page(S['qb_rep_pdf'])
+            if preview:st.image(preview,caption='Review sample report · first page',width=760)
+            else:st.info('Inline PDF preview unavailable; open the generated PDF to inspect it.')
             st.download_button("⬇️ Sample reports (PDF)", S["qb_rep_pdf"], "sample_reports.pdf", "application/pdf",
                                key="qb_rep_dl")
+        elif S.get('qb_rep_pdf'):
+            st.info('Sample report is from older results, settings or traces. Build it again before downloading.')
 
 
 def _compare_box(res):
@@ -2482,7 +2496,7 @@ def _run_for(f):
 def _spectrum_window(ctx, h, key, mini):
     """MS1 spectrum at the peak apex (target and confirming ions marked) and the MS/MS scan of the precursor, with a
     library match when spectral libraries are installed."""
-    c, sel, row, mz, mi = ctx["c"], ctx["sel"], ctx["row"], ctx["mz"], ctx["mi"]
+    c, sel, row, mi = ctx["c"], ctx["sel"], ctx["row"], ctx["mi"]
     if not row or not row.get("Found"):
         st.info("No peak in this injection.")
         return
@@ -2494,22 +2508,22 @@ def _spectrum_window(ctx, h, key, mini):
     if run is None:
         st.info("Spectra need the raw data (a reopened project keeps the traces only): choose the files again.")
         return
-    from jilfema.ms import features as F
-    fn = F.main_function(run)
-    ms1 = [(i, s_) for i, s_ in enumerate(run.spectra) if s_.ms_level == 1 and (fn is None or s_.function == fn)
-           and np.isfinite(s_.rt)]
+    from jilfema.ms.inspection import apex_scan_candidates
+    from jilfema.ms.display import points
+    ms1, ms2, precursor = apex_scan_candidates(run, mi.loc[c], row['RT'])
     if not ms1:
-        st.info("No MS1 scans.")
+        st.info("No matching MS1 survey scans; use Peak explorer to review acquisition roles and MS/MS-only data.")
         return
-    i, sp = min(ms1, key=lambda t: abs(t[1].rt - row["RT"]))
+    sp = min(ms1,key=lambda item:abs(item.rt-row['RT']))
     zoom = True if mini else st.toggle("Zoom around the ion (−5 … +10 m/z)", True, key=f"qb_dr_spz_{c}")
-    m_, it_ = np.asarray(sp.mz, float), np.asarray(sp.intensity, float)
-    if zoom and np.isfinite(mz):
-        k = (m_ >= mz - 5) & (m_ <= mz + 10)
+    m_, it_, removed = points(sp)
+    if removed:st.caption(f"{removed} invalid points excluded from display; source arrays are unchanged.")
+    if zoom and np.isfinite(precursor):
+        k = (m_ >= precursor - 5) & (m_ <= precursor + 10)
         m_, it_ = m_[k], it_[k]
     fig = go.Figure(go.Bar(x=m_, y=it_, width=max((m_.max() - m_.min()) / 400, 0.01) if len(m_) else 0.05,
-                           marker_color="#333", hovertemplate="m/z %{x:.4f}<br>%{y:.4g}<extra></extra>"))
-    for q, col in [(mz, "#d1495b")] + [(v, "#e9a03b") for v in _qual_mzs(mi, c)]:
+                           marker_color="#333", hovertemplate="m/z %{x:.6f}<br>%{y:.4g}<extra></extra>"))
+    for q, col in [(precursor, "#d1495b")] + [(v, "#e9a03b") for v in _qual_mzs(mi, c)]:
         if np.isfinite(q):
             fig.add_vline(x=q, line_color=col, line_dash="dot", line_width=1)
     top = np.argsort(it_)[::-1][:6] if len(it_) else []
@@ -2521,15 +2535,15 @@ def _spectrum_window(ctx, h, key, mini):
     show_fig(fig, key=f"qb_dr_{key}_ms1_{c}_{sel}", compact=True)
     if mini:
         return
-    ms2 = [s_ for s_ in run.spectra if s_.ms_level >= 2 and np.isfinite(s_.precursor_mz) and np.isfinite(mz)
-           and abs(s_.precursor_mz - mz) <= max(0.02, mz * 20e-6) and abs(s_.rt - row["RT"]) <= 0.15]
     if not ms2:
-        st.caption("No MS/MS scan of this precursor near the apex (DDA / PRM data give one).")
+        st.caption("No matching isolated MS/MS near the apex. For unisolated MSE/DIA, review function roles and coelution in Peak explorer.")
         return
-    s2 = max(ms2, key=lambda x: float(np.sum(x.intensity)))
-    f2 = go.Figure(go.Bar(x=s2.mz, y=s2.intensity, width=0.4, marker_color="#1f6f8b"))
+    s2 = min(ms2, key=lambda scan: abs(scan.rt-row["RT"]))
+    st.caption("Nearest matching acquisition near the apex; co-isolation/coelution and library score do not establish identity.")
+    product_mz,product_intensity,_=points(s2)
+    f2 = go.Figure(go.Bar(x=product_mz, y=product_intensity, width=0.4, marker_color="#1f6f8b",hovertemplate="m/z %{x:.6f}<br>%{y:.4g}<extra></extra>"))
     f2.update_layout(height=max(200, h - 80), margin=dict(l=45, r=10, t=35, b=35), bargap=0, showlegend=False,
-                     title=dict(text=f"MS/MS of {s2.precursor_mz:.4f} at {s2.rt:.2f} min", font=dict(size=12)),
+                     title=dict(text=f"MS/MS of {precursor:.6f} at {s2.rt:.2f} min", font=dict(size=12)),
                      xaxis_title="m/z")
     show_fig(f2, key=f"qb_dr_{key}_ms2_{c}_{sel}", compact=True)
     from jilfema.ms import library as mslib
@@ -2537,7 +2551,7 @@ def _spectrum_window(ctx, h, key, mini):
     if libs:
         try:
             hits = mslib.search([mslib.Library(n) for n in libs], np.asarray(s2.mz), np.asarray(s2.intensity),
-                                float(s2.precursor_mz), top=3)
+                                float(precursor), top=3)
             if len(hits):
                 h0 = hits.iloc[0]
                 st.caption(f"Library: **{h0['Name']}** ({h0['Library']}), score {h0['Score']:.2f}" +
@@ -2667,7 +2681,11 @@ def workspace(meth, cal, res, fits, analytes):
     is_used = row.get("IS used", "") if row else ""
     st.caption(f"**{c}** in **{row['Sample name'] if row else cur}** ({row['Type'] if row else ''}) — "
                f"internal standard: {is_used or 'none'} · injection {files.index(cur) + 1} of {len(files)}")
-    draw = {"Sample list": lambda: _ws_sample_list(d, c),
+    def spectrum_at_peak():
+        rt=row.get('RT',np.nan) if row else np.nan
+        if not np.isfinite(rt):st.info('A detected retention time is needed.');return
+        _spectrum_window({'c':c,'sel':cur,'row':row,'mz':float(meth.set_index('Compound').loc[c,'m/z']),'mi':meth.set_index('Compound')},330,'qb_ws_spectrum',False)
+    draw = {"Spectrum at peak": spectrum_at_peak, "Sample list": lambda: _ws_sample_list(d, c),
             "Analyte peak": lambda: show_fig(_small(peak_fig(c, cur, row, meth)), key="qb_ws_peak"),
             "Internal standard peak": lambda: _ws_is_peak(res, meth, is_used, cur),
             "Calibration curve": lambda: show_fig(_small(calibration_fig(c, fits.get((c, is_used), fits.get(c)), res,

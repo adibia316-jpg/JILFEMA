@@ -14,7 +14,7 @@ import streamlit as st
 from jilfema import activity, i18n, project, report, security, state
 from jilfema.platform import IS_BROWSER
 from jilfema.common import EXAMPLES, PLOT_TEMPLATES, download_df, read_table_clean
-from jilfema.modules import (batch_page, calibration, charts, descriptive, doe, ecotox, gallery_page, genomics,
+from jilfema.modules import (dossier_page, batch_page, calibration, charts, descriptive, doe, ecotox, gallery_page, genomics,
                              help_page, kinetics, models_page, ms_ident, multivariate, power_page, qc, regression,
                              report_page, spatial_page, tests, water)
 
@@ -38,6 +38,7 @@ state.restore()  # settings of pages that are not on screen come back when you r
 
 PAGES = {
     "🏠 Data": None,
+    "🗂️ Compound evidence": dossier_page.render,
     "📊 Descriptive statistics": descriptive.render,
     "🧪 Hypothesis tests": tests.render,
     "📈 Correlation & regression": regression.render,
@@ -68,7 +69,7 @@ WORKFLOWS = {
     "Statistics & modelling": ["📊 Descriptive statistics", "🧪 Hypothesis tests", "📈 Correlation & regression",
                               "🔬 Multivariate (PCA, HCA, PLS)", "🧮 Mixed models & GLMs", "📐 Power & sample size"],
     "Method development & QC": ["📏 Calibration & validation", "🧭 Design of experiments", "✅ QC control charts"],
-    "Chemical & biological analysis": ["⏱️ Kinetics & degradation", "💧 Water quality", "🐟 Ecotoxicology",
+    "Chemical & biological analysis": ["🗂️ Compound evidence", "⏱️ Kinetics & degradation", "💧 Water quality", "🐟 Ecotoxicology",
                                        "🌳 Sequences & phylogeny", "🗺️ Spatial analysis"],
     "Charts & reporting": ["🎨 Chart builder", "🖼️ Chart gallery", "📄 Report"],
     "Help & guidance": ["❓ Help"],
@@ -172,6 +173,7 @@ def project_box(sb):
             S["_proj_bytes"] = project.build(S, name)
             activity.log("Project saved", f"{name}{project.SUFFIX}")
         if S.get("_proj_bytes"):
+            st.caption("Prepared snapshot: prepare again after editing the project.")
             safe = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in name).strip() or "project"
             st.download_button(f"⬇️ Download {safe}{project.SUFFIX}", S["_proj_bytes"], f"{safe}{project.SUFFIX}",
                                "application/zip", key="proj_dl", on_click=lambda: S.pop("_proj_bytes", None))

@@ -24,7 +24,7 @@ STORE = "_jilfema_kept_widgets"
 PAGE_OF = "_jilfema_key_page"
 # session values saved besides the kept widget settings (all plain text/numbers)
 EXTRA_KEYS = ["nav_page", "data_name", "rep_title", "rep_author", "rep_project", "rep_summary", "help_chat",
-              "help_chat_ctx", "bibliography_records", "ep_epi_records", "ep_chart_labels", "tb_records", "ec_extra_records", "ec_source_records", "ep_endpoint_choices", "moa_records", "seq_source_metadata", "seq_online_reference_fasta", "seq_online_reference_metadata"]
+              "help_chat_ctx", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "bibliography_records", "ep_epi_records", "ep_chart_labels", "tb_records", "ec_extra_records", "ec_source_records", "ep_endpoint_choices", "moa_records", "seq_source_metadata", "seq_online_reference_fasta", "seq_online_reference_metadata"]
 
 
 # ------------------------------------------------------------------------------------------------ encoding
@@ -118,8 +118,13 @@ def build(S, name="project"):
         z.writestr("manifest.json", json.dumps(manifest, indent=1))
         if df is not None:
             z.writestr("data.json", df_to_json(df))
+        from jilfema.review import dossier
+        loaded_evidence=dossier(S,include_ms=False)
+        saved_extra={k:_enc(S.get(k)) for k in EXTRA_KEYS if k in S}
+        if not loaded_evidence.empty:
+            saved_extra['compound_evidence_records']=_enc(loaded_evidence.astype(object).where(pd.notna(loaded_evidence),None).to_dict('records'))
         settings = {"kept": _enc(dict(S.get(STORE, {}))), "pages": dict(S.get(PAGE_OF, {})),
-                    "extra": {k: _enc(S.get(k)) for k in EXTRA_KEYS if k in S}}
+                    "extra": saved_extra}
         z.writestr("settings.json", json.dumps(settings))
         items = []
         for it in S.get("report_items", []):
@@ -186,6 +191,10 @@ def apply(S, proj):
               "ec_extra_records", "ec_source_records", "ep_endpoint_choices", "ep_compact_table", "ep_compact_selected", "ep_endpoint_table", "moa_records", "moa_table", "tb_client", "tb_connection", "tb_matches", "tb_records", "tb_calculators", "tb_models", "tb_positions", "tb_endpoints", "tb_errors", "tb_retrieval_errors"):
         if k in S:
             del S[k]
+    for key in list(S.keys()):
+        if str(key).startswith(("mv_editor_", "mv_upload", "dossier_", "rq_")) or key in ("mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records"):
+            del S[key]
+    S["mv_revision"] = int(S.get("mv_revision", 0))+1
     kept = proj["settings"].get("kept", {})
     S[STORE] = dict(kept)
     S[PAGE_OF] = dict(proj["settings"].get("pages", {}))
@@ -230,10 +239,10 @@ def autosave_path():
 def autosave(S, min_interval=30):
     """Save the session to ~/.jilfema/autosave.jilfema when something changed (at most every min_interval s)."""
     sig = json.dumps([S.get("data_version", 0), len(S.get("report_items", [])), _enc(dict(S.get(STORE, {}))),
-                      len(S.get("activity_log", []))], default=str)
+                      len(S.get("activity_log", [])), _enc({k:S[k] for k in EXTRA_KEYS if k in S})], default=str)
     if sig == S.get("_autosave_sig") or time.time() - S.get("_autosave_t", 0) < min_interval:
         return False
-    if S.get("df") is None and not S.get("report_items"):
+    if S.get("df") is None and not S.get("report_items") and not any(S.get(k) for k in ("mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "ec_source_records")):
         return False
     path = autosave_path()
     try:

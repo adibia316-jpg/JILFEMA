@@ -13,7 +13,7 @@ def render():
         st.caption(
             "Use actual study measurements. This worksheet calculates ratios, not regulatory approval. "
             "Keep SANTE and ICH M10 study designs and acceptance criteria separate. "
-            "Values entered here are session-only; download the worksheet before closing."
+            "Worksheet rows are saved in your JILFEMA project; CSV export is also available."
         )
         with st.popover("How to arrange the measurements"):
             for study, instruction in V.STUDIES.items():
@@ -25,7 +25,7 @@ def render():
                 "spike recovery uses concentration difference divided by the added concentration. "
                 "Stability requires independent matched replicates and recorded storage conditions."
             )
-        template = pd.DataFrame(columns=V.COLUMNS)
+        template = pd.DataFrame(st.session_state.get("mv_worksheet_records", []), columns=V.COLUMNS)
         st.download_button(
             "Download validation CSV template",
             template.to_csv(index=False),
@@ -46,18 +46,21 @@ def render():
                 return
             editor_key = "mv_editor_" + hashlib.sha256(payload).hexdigest()[:12]
         else:
-            editor_key = "mv_editor_empty"
+            editor_key = "mv_editor_saved"
         for column in ["Measured", "Reference", "Factor"]:
             template[column] = pd.to_numeric(template[column], errors="coerce")
         table = st.data_editor(
             template[V.COLUMNS],
             num_rows="dynamic",
             hide_index=True,
-            key=editor_key,
+            key=editor_key + "_" + str(st.session_state.get("mv_revision", 0)),
             column_config={
                 "Study": st.column_config.SelectboxColumn(options=list(V.STUDIES)),
                 **{name: st.column_config.NumberColumn(name) for name in ["Measured", "Reference", "Factor"]},
             },
+        )
+        st.session_state["mv_worksheet_records"] = (
+            table.astype(object).where(pd.notna(table), None).to_dict("records")
         )
         if table.empty:
             st.info("Add a study row or load a worksheet to calculate results.")
