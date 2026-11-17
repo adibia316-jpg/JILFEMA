@@ -127,6 +127,17 @@ def test_external_pls_and_component_curves_are_training_only():
     assert C.component_validation(X, y, 3, repeats=2) == curve
 
 
+def test_review_queue_shared_context_is_hashed_once():
+    method=pd.DataFrame({'Compound':['A'],'m/z':[200.]})
+    overview=pd.DataFrame([{'File':str(i),'Compound':'A','Review status':'Detected'} for i in range(100)])
+    with patch.object(method,'to_csv',wraps=method.to_csv) as convert:
+        table,snapshots=review.annotate_reviews(overview,method,{},[])
+        assert convert.call_count==1
+    assert len(snapshots)==100 and (table['Review decision']=='Unreviewed').all()
+    records=[{'File':'0','Compound':'A','Snapshot':snapshots[0],'Decision':'Reviewed'}]
+    assert review.annotate_reviews(overview,method,{},records)[0].loc[0,'Review decision']=='Reviewed'
+
+
 def test_spectral_channel_scope_and_ms2_precursor():
     from jilfema.ms.io import Run, Spectrum
     from jilfema.ms.inspection import apex_scan_candidates

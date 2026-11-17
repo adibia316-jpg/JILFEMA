@@ -12,14 +12,7 @@ def panel(overview, method, state, workspace_label, stale=False):
         if overview.empty:
             return
         records = state.setdefault("batch_review_records", [])
-        snapshots = {
-            i: review.snapshot(row.to_dict(), method, state.get("qb_source_signatures"))
-            for i, row in overview.iterrows()
-        }
-        table = overview.copy()
-        table["Review decision"] = [
-            review.review_state(records, r["File"], r["Compound"], snapshots[i]) for i, r in table.iterrows()
-        ]
+        table,snapshots=review.annotate_reviews(overview,method,state.get('qb_source_signatures'),records)
         exceptions = st.checkbox("Only exceptions or unreviewed results", True, key="rq_exceptions")
         if exceptions:
             table = table[(table["Review status"] != "Detected") | (table["Review decision"] != "Reviewed")]

@@ -116,3 +116,14 @@ def dossier(state, include_ms=True):
     out = out.astype(object).where(out.notna(), None)
     ids = out.apply(lambda row: snapshot(row.to_dict()), axis=1)
     return out.loc[~ids.duplicated()].reset_index(drop=True)
+
+
+def annotate_reviews(overview,method,sources,records):
+    """Hash shared method/source once, then index history once for large batches."""
+    table=overview.reset_index(drop=True).copy()
+    context=snapshot(method,sources)
+    latest={(r.get('File'),r.get('Compound')):r for r in records}
+    snapshots={i:snapshot(row.to_dict(),context) for i,row in table.iterrows()}
+    table['Review decision']=[review_state([latest[(r['File'],r['Compound'])]] if (r['File'],r['Compound']) in latest else [],
+                                          r['File'],r['Compound'],snapshots[i]) for i,r in table.iterrows()]
+    return table,snapshots
