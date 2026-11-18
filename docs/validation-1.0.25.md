@@ -44,7 +44,19 @@ Actual browser checks load synthetic data, run both independent-interface method
 ![Nested PLS within the main app](progress/1.0.25-nested.png)
 ![Censored group comparison](progress/1.0.25-censored.png)
 
-GitHub Actions results and the delivered revision are recorded after the final checks complete.
+### Completed GitHub Actions checks
+
+| Tested revision | Coverage | Outcome |
+|---|---|---|
+| `7f46b5d86345aba85a5affbbcab9c5ff7c22c664` | Full 70-script suite on Linux and Windows, older Streamlit API compatibility and native Windows startup | All four jobs passed |
+| `3b67aeff298b8d44059a0b05ec4ac9e617abcd7f` | Focused validation-extension scripts on Linux and Windows, including the full-rank PCA residual guard and per-compound uncertainty df | Both platform jobs passed; duplicate launcher/legacy jobs intentionally skipped |
+
+- [Full run 44416473406](https://github.com/adibia316-jpg/JILFEMA/actions/runs/44416473406)
+- [Focused follow-up 44417922440](https://github.com/adibia316-jpg/JILFEMA/actions/runs/44417922440)
+
+The follow-up also passed locally with pandas 3 and older Streamlit. A fresh complete-app browser start displayed version 1.0.25. The independent workbench's browser download was parsed to verify version, synthetic-source label and all prediction rows. New Python modules pass Ruff and compilation checks. Tablet source is regenerated and checked.
+
+This final record changes documentation only after the tested code revisions. Private main history is reconciled without altering the tested application source. The source ZIP is built from the final committed revision and every archived file is checked against its Git blob, in addition to ZIP CRC verification. No public app deployment or release is made. Extract to a short folder such as `C:\JILFEMA` and run `start_windows.bat`; use `start_windows_workbench.bat` for the optional independent validation interface.
 
 Real agreement with MassLynx/TargetLynx or another instrument package still requires the user's representative source data, acquisition settings and vendor results. No payment or vendor contract is implied. Synthetic/reference tests cannot establish that agreement. No new physical iPad validation is claimed.
 
