@@ -21,7 +21,7 @@ from jilfema.platform import IS_BROWSER
 S = st.session_state
 VIEWS = ["📋 Data review (compound · samples · peaks · curve)", "🪟 Workspace (several windows)", "🧪 Compound view", "🧾 Sample view", "▦ Results matrix",
          "📈 Calibration summary", "⚖️ Internal standards", "🔍 Peak review", "🎯 Mass accuracy",
-         "📐 Peak quality", "✅ QA/QC, limits & groups", "📊 Comparative view", "🔎 Screening (identify / confirm)"]
+         "📐 Peak quality", "✅ QA/QC, limits & groups", "📊 Comparative view", "🔎 Screening (identify / confirm)", "📏 Result uncertainty"]
 PANELS = ["Sample list", "Analyte peak", "Internal standard peak", "Calibration curve", "Result details",
           "Compounds in this injection", "Qualifier ion", "Internal standard stability", "Spectrum at peak"]
 TYPE_COLOURS = {"Standard": "#1f6f8b", "QC": "#e9a03b", "Blank": "#888888", "Sample": "#d1495b"}
@@ -675,6 +675,9 @@ def render():
         comparative_view(meth, res, analytes)
     elif view == VIEWS[12]:
         screening_view(cal, res, meth)
+    elif view == VIEWS[13]:
+        from jilfema.modules.ms_uncertainty_page import render as uncertainty_render
+        uncertainty_render(res, fits, analytes)
     else:
         peak_review(meth, res, analytes)
     _print_box(meth, res)

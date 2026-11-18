@@ -852,6 +852,18 @@ def fit_curve(x, y, model="Linear", weight="None", origin="Include intercept"):
                        "LOD": 3.3*sd_low/(b+2*c*real.min()) if b+2*c*real.min() > 0 else np.nan,
                        "LOQ": 10*sd_low/(b+2*c*real.min()) if b+2*c*real.min() > 0 else np.nan})
     out.update(shared)
+    if dof > 0 and not origin.startswith("Include origin"):
+        # Work in the scaled full-rank design, then transform covariance back.
+        powers = list(range(1 if through0 else 0, deg + 1))
+        transform = np.zeros((3, len(powers)))
+        for j, power in enumerate(powers):
+            transform[power, j] = 1 / scale**power
+        variance = float(np.sum(w * res**2) / dof)
+        weighted_inverse = np.linalg.pinv(X * sw[:, None])
+        covariance = (weighted_inverse @ weighted_inverse.T) * variance
+        out["Coefficient covariance"] = (transform @ covariance @ transform.T).tolist()
+        out["Weighted residual variance"] = variance
+        out["Residual df"] = int(dof)
     return out
 
 

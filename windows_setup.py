@@ -63,6 +63,8 @@ def main(app=None) -> int:
             print(env_python(runtime_dir((app / "requirements.txt").read_bytes())))
             return 0
         python = ensure_runtime(app)
+        if "--workbench" in sys.argv[1:]:
+            return subprocess.call([str(python), str(app / "workbench.py")], cwd=app)
         return subprocess.call([str(python), str(app / "launch.py"), "--browser"], cwd=app)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"JILFEMA setup could not finish: {error}", file=sys.stderr)

@@ -115,6 +115,28 @@ def mixed_page(df):
         st.write(f"LR = {lr:.2f}, p = {p:.4g} (boundary-corrected). "
                  + ("The groups differ: keep the random effect." if p < 0.05 else
                     "No clear group effect; an ordinary regression gives similar results."))
+    with st.expander("Fixed-effect bootstrap test · Gaussian mixed model"):
+        from jilfema.mixed_inference import fixed_term_bootstrap, design_info
+        terms = [t for t in design_info(res).term_names if t != "Intercept"]
+        term = st.selectbox("Fixed-effect term to test jointly", terms, key="mm_boot_term")
+        repetitions = st.number_input("Bootstrap repetitions", 99, 999, 199, step=100, key="mm_boot_n")
+        st.caption("Fits both models by ML, simulates under the reduced model, and preserves the random structure. "
+                   "This is a parametric Gaussian-model test, not Kenward–Roger/Satterthwaite inference. "
+                   "Few independent groups, model misspecification and boundary fits remain limitations. "
+                   "Runs locally and may take several minutes. Failed replicates suppress the p-value.")
+        if st.button("Run fixed-effect bootstrap", key="mm_boot_go"):
+            try:
+                with st.spinner("Fitting simulated reduced and full models…"):
+                    result, draws = fixed_term_bootstrap(res, term, int(repetitions))
+                from jilfema.modules.validation_tools import remember_reference
+                remember_reference("parambootstrap", "statsmodels")
+                st.dataframe(pd.DataFrame([result]), hide_index=True)
+                if result["Failed repetitions"]:
+                    st.warning("At least one simulated fit failed; no bootstrap p-value is reported. Review the design/model.")
+                download_df(pd.DataFrame([result]), "mixed_bootstrap_test")
+                download_df(pd.DataFrame({"Simulated null LR": draws}), "mixed_bootstrap_distribution")
+            except ValueError as exc:
+                st.error(str(exc))
     _diagnostics(res.fittedvalues, res.resid, "mm")
     if cont:
         x = cont[0]
@@ -126,7 +148,7 @@ def mixed_page(df):
         show_fig(fig, key="mm_spaghetti")
     st.caption("ICC: share of the variation that lies between groups — the larger it is, the more it matters to "
                "model the groups. p-values of fixed effects use the normal approximation (as statsmodels); with few "
-               "groups they are slightly optimistic.")
+               "groups their uncertainty can be substantial.")
 
 
 def glm_page(df):

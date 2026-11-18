@@ -1,6 +1,21 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### Independent validation and MS uncertainty · 1.0.25
+All new calculations use the existing free scientific stack. No paid licence, subscription or extra runtime dependency is required. Internet access is not needed for these calculations once the app dependencies are installed.
+
+Multivariate → PLS: expand **Nested PLS validation** to select components inside each outer training fold. The outer fold is never used for scaling or choosing components. Whole-group splitting is used at both levels when related-sample groups are selected (at least four groups). This estimates the specified tuning procedure; it is not an untouched external validation. Inspect the selected-component/fold table and download outer predictions. Run again after changing inputs.
+
+Multivariate → PCA: expand **PCA monitoring** and choose a dataset-label column with distinct training, calibration and evaluation labels. The monitoring model uses original finite complete predictors, not exploratory imputed values. Scaling/components are fitted to training data only. Split-conformal limits are calibrated separately for T² and residual Q under exchangeability. They are marginal limits, not a joint 95% guarantee or proof of an outlier. Pre-specify components and reserve datasets before exploring results. At 95%, fewer than 19 calibration samples give infinite limits; infinite limits flag no samples. Keep related replicates together and assess drift.
+
+Data → Missing and below-LOQ → Below the limit: expand **Compare two groups**. Reverse-scale logrank compares two independent distributions while keeping known limits; it does not estimate means, EC50 or paired effects. Unknown limits are excluded and counted. Non-informative censoring within groups is required; few detections weaken the normal approximation. Do not substitute LOQ/2 before using this tool.
+
+Mixed models: expand **Fixed-effect bootstrap test**. The selected fixed term is tested jointly by ML, with simulations under the reduced Gaussian mixed model, preserving the random intercept/slope structure. Higher-order interactions must be tested before their constituent terms. The corrected simulated p-value, Monte Carlo SE, seed, successful/failed counts and null distribution are downloadable. Any failed simulated fit suppresses the p-value. This is a free simulation-based alternative, not Satterthwaite/Kenward–Roger inference; it cannot repair a poor design or incorrect covariance model. 199 repetitions are exploratory; precision is limited and execution may take minutes.
+
+Target batch → **Result uncertainty**: choose the compound, enter recovery and relative STANDARD uncertainties for dilution, recovery, common standard assignment and other independent inputs. The model is inverse(response) × dilution / recovery. It retains coefficient covariance and new-response residual variation conditional on the chosen WLS weights. Both calibration terms share the same residual-variance degrees of freedom in the coverage calculation. Avoid double-counting response/IS noise. Inputs of zero mean omitted, not demonstrated negligible. Recovery changes the budget concentration only, not the batch result. Negative interval bounds remain visible. Review units and complete the input budget from method evidence. Saved projects retain per-compound inputs. Blank subtraction, extrapolation, artificial-origin points, RF/point-to-point calibration, correlated preparation inputs and uncertain weights are explicitly unsupported, rather than assigned misleading intervals.
+
+Optional **start_windows_workbench.bat** (or python workbench.py) opens a separate local browser interface for nested PLS and calibrated PCA without starting Streamlit. Use its private launcher link. It accepts small tabular CSVs (4–2000 rows, 2–100 columns; request limit 8 MiB), previews data and provides chart/CSV/full-review JSON downloads. Assets are local and no data goes online. The main app retains its larger MS import limit and all other workflows. This is a first independent interface, not a full replacement for JILFEMA or an iPad installer. Keep the terminal open; reload clears in-memory work. References for successfully used methods are available through the existing bibliography in the main app.
+
 ### Free statistical tools and project restoration · 1.0.23
 Dunnett treatment/control comparisons are now available under equal-variance one-way ANOVA, using SciPy already installed. They assume independent normal observations with equal variances and do not replace Games–Howell when variances differ. Brunner–Munzel is available under non-parametric tests for independent samples with potentially unequal distributions; it tests a relative stochastic effect of 0.5, not equality of means/medians. Its small-sample/degenerate-data limitations remain relevant. No extra runtime package is needed for either method.
 
@@ -36,7 +51,7 @@ Correlation adjustments count each unique variable pair once. Normality/variance
 
 Mixed models still use Wald z inference; fewer than six independent random groups triggers a warning. Satterthwaite/Kenward–Roger, fixed-effect bootstrap inference, PCA calibrated T²/Q limits and new PLS validation designs are not implemented by this update. Existing fold-wise/group-aware PLS validation is retained.
 
-Descriptive statistics add geometric mean and multiplicative geometric SD for strictly positive data, median/P95 distribution-free binomial-order-statistic intervals, normal-scaled MAD and the existing ISO 13528 Algorithm A estimates. Infinite interval endpoints mean the sample does not support a finite distribution-free bound. No below-LOQ substitutions are introduced. ISO 11843 decision/detection limits, direct censored-data group tests/correlations and batch-wide expanded uncertainty remain follow-up work.
+Descriptive statistics add geometric mean and multiplicative geometric SD for strictly positive data, median/P95 distribution-free binomial-order-statistic intervals, normal-scaled MAD and the existing ISO 13528 Algorithm A estimates. Infinite interval endpoints mean the sample does not support a finite distribution-free bound. No below-LOQ substitutions are introduced. ISO 11843 decision/detection limits, censored-data correlations and a fully general correlated/blank-corrected MS uncertainty model remain follow-up work; 1.0.25 adds a censored group test and conditional per-result MS budgets.
 
 
 ### Validation worksheets and batch review (1.0.22)
@@ -643,7 +658,8 @@ Example data: *2³ factorial DoE*, *HPLC method CCD*, *Plackett-Burman robustnes
   samples are required. Components are limited by the smallest training fold.
   R²/RMSEC describe the fitted data; Q²/RMSECV describe held-out predictions. Download measured, fitted and
   cross-validated predictions. Tuning component count on these scores requires independent external validation
-  (or nested validation) for a final performance claim.
+  (or nested validation) for a final performance claim. New nested validation and calibrated PCA monitoring
+  controls are explained in the 1.0.25 update above.
 """,
 
     "⏱️ Kinetics & degradation": """
@@ -1197,7 +1213,9 @@ plate, animal or site measured several times, or replicates in batches.
 - exp(Estimate) gives **rate ratios** (log link) or **odds ratios** (logit). A dispersion (Pearson χ²/df) well
   above 1 means over-dispersion: use the negative binomial for counts.
 
-Results agree with R (lme4 for mixed models, glm and MASS for GLMs; see `tests/test_models.py`).
+Coefficient/variance checks use R lme4, glm and MASS reference values (see `tests/test_models.py`).
+Mixed-model Wald p-values are asymptotic, not small-sample lmerTest/Kenward–Roger results.
+The fixed-term Gaussian parametric-bootstrap alternative is described in the 1.0.25 update above.
 """,
 
     "📐 Power & sample size": """

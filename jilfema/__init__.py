@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Adibia .U. Nathan. All rights reserved.
 """JILFEMA — offline statistics for chemical analysis."""
 
-__version__ = "1.0.24"
+__version__ = "1.0.25"
 
 __author__ = "Adibia .U. Nathan"
 

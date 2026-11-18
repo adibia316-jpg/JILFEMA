@@ -82,6 +82,8 @@ def censored_tab(df):
                "arbitrary numbers: **ROS** (robust regression on order statistics; handles several limits) and "
                "**Kaplan-Meier** (Helsel 2012). Substitution by LOQ/2 is shown for comparison only. `n.d.` without a "
                "number cannot be used (its limit is unknown): write it as `<0.05` with the limit.")
+    from jilfema.modules.validation_tools import censored_panel
+    censored_panel(df)
     cols = st.multiselect("Columns", list(cens), default=list(cens), key="cens_cols")
     if not cols:
         return

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.25 · Independent validation and MS uncertainty
+
+- Add nested/grouped PLS component selection and split-conformal PCA monitoring with separate training/calibration/evaluation datasets.
+- Add reverse-scale logrank comparisons for independent left-censored groups and Gaussian mixed-model fixed-term parametric-bootstrap tests with failure/precision reporting.
+- Retain target calibration-coefficient covariance and add reviewable conditional per-result uncertainty budgets, component exports and project-persistent inputs.
+- Add a free local validation workbench without Streamlit, using the same scientific engines, local Plotly assets, CSV preview and review exports. Main app workflows remain available.
+- Update Help, source credits, Windows startup options and numerical/API/UI regression tests. No new runtime dependency or paid service.
+
 ## 1.0.24 · Property restoration and free statistical tools
 
 - Save/restore the actual property-input tables, clear prior project inputs on replacement and detect property-only autosave edits.

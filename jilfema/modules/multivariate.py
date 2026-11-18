@@ -101,6 +101,8 @@ def render(df):
     )
 
     if analysis == "PCA":
+        from jilfema.modules.validation_tools import pca_panel
+        pca_panel(raw_df, cols, how, log)
         k = min(len(cols), len(d), 10)
         pca = PCA(n_components=k).fit(Xs)
         scores = pca.transform(Xs)
@@ -317,6 +319,9 @@ def validation_extensions(raw, predictors, response, how, log, group_col):
     from jilfema.chemometrics import component_validation, external_pls
     import hashlib
 
+    from jilfema.modules.validation_tools import nested_panel
+    nested_groups = None if group_col.startswith("(independent") else raw[group_col].astype(str).to_numpy()
+    nested_panel(raw, predictors, response, how, log, nested_groups)
     with st.expander("Validation study · component curve and reserved holdout"):
         st.caption(
             "Preprocessing is learned from each training fold only. Component curves are tuning diagnostics, "

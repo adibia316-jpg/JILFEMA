@@ -60,6 +60,17 @@ class WindowsLauncherTests(unittest.TestCase):
                 self.assertEqual(W.main(app),0)
                 launch.assert_called_once_with([str(python),str(app.resolve()/'launch.py'),'--browser'],cwd=app.resolve())
 
+    def test_optional_workbench_uses_same_runtime_without_streamlit_launcher(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = Path(directory) / 'App with spaces'
+            app.mkdir()
+            python = Path(directory) / 'runtime' / 'python.exe'
+            with (patch.object(W, 'ensure_runtime', return_value=python),
+                  patch.object(W.subprocess, 'call', return_value=0) as launch,
+                  patch.object(sys, 'argv', ['windows_setup.py', '--workbench'])):
+                self.assertEqual(W.main(app), 0)
+                launch.assert_called_once_with([str(python), str(app.resolve() / 'workbench.py')], cwd=app.resolve())
+
     @unittest.skipUnless(os.name == 'nt', 'native cmd.exe check')
     def test_batch_runs_from_folder_with_spaces(self):
         with tempfile.TemporaryDirectory() as directory:

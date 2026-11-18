@@ -8,6 +8,9 @@ import re
 STORE = "_jilfema_kept_widgets"
 
 REFS = {
+    "nestedcv": "Varma S., Simon R. (2006). Bias in error estimation when using cross-validation for model selection. BMC Bioinformatics, 7, 91. https://doi.org/10.1186/1471-2105-7-91",
+    "conformal": "Vovk V., Gammerman A., Shafer G. (2005). Algorithmic Learning in a Random World. Springer. https://doi.org/10.1007/b106715",
+    "parambootstrap": "Davison A.C., Hinkley D.V. (1997). Bootstrap Methods and Their Application. Cambridge University Press. https://doi.org/10.1017/CBO9780511802843",
     "dunnett": "Dunnett C.W. (1955). A multiple comparison procedure for comparing several treatments with a control. Journal of the American Statistical Association, 50, 1096–1121.",
     "brunnermunzel": "Brunner E., Munzel U. (2000). The nonparametric Behrens–Fisher problem: asymptotic theory and a small-sample approximation. Biometrical Journal, 42, 17–25.",
     "hamedrao": "Hamed K.H., Rao A.R. (1998). A modified Mann-Kendall trend test for autocorrelated data. Journal of Hydrology, 204, 182–196.",
@@ -259,6 +262,7 @@ def write(S):
         parts.append("Values below the limit of quantification were treated as censored data (regression on order "
                      "statistics or Kaplan-Meier estimates) rather than substituted.")
         refs.append("helsel")
+    refs += [key for key in S.get("validation_method_keys", []) if key in REFS]
     parts.append("Statistical significance was assessed at α = 0.05 unless stated otherwise.")
     out = []
     for r in refs:

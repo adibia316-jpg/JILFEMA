@@ -25,7 +25,7 @@ STORE = "_jilfema_kept_widgets"
 PAGE_OF = "_jilfema_key_page"
 # session values saved besides the kept widget settings (all plain text/numbers)
 EXTRA_KEYS = ["nav_page", "data_name", "rep_title", "rep_author", "rep_project", "rep_summary", "help_chat",
-              "help_chat_ctx", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "bibliography_records", "ep_epi_records", "ep_chart_labels", "tb_records", "ec_extra_records", "ec_source_records", "ep_endpoint_choices", "moa_records", "seq_source_metadata", "seq_online_reference_fasta", "seq_online_reference_metadata"]
+              "help_chat_ctx", "validation_method_keys", "ms_uncertainty_inputs", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "bibliography_records", "ep_epi_records", "ep_chart_labels", "tb_records", "ec_extra_records", "ec_source_records", "ep_endpoint_choices", "moa_records", "seq_source_metadata", "seq_online_reference_fasta", "seq_online_reference_metadata"]
 
 
 # ------------------------------------------------------------------------------------------------ encoding
@@ -202,7 +202,7 @@ def apply(S, proj):
         if k in S:
             del S[k]
     for key in list(S.keys()):
-        if str(key).startswith(("mv_editor_", "mv_upload", "dossier_", "rq_")) or key in ("mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records"):
+        if str(key).startswith(("mv_editor_", "mv_upload", "dossier_", "rq_", "msu_", "nested_")) or key in ("validation_method_keys", "ms_uncertainty_inputs", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records"):
             del S[key]
     S["mv_revision"] = int(S.get("mv_revision", 0))+1
     kept = proj["settings"].get("kept", {})
