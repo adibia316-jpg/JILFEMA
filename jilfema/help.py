@@ -1,6 +1,11 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### Free statistical tools and project restoration · 1.0.23
+Dunnett treatment/control comparisons are now available under equal-variance one-way ANOVA, using SciPy already installed. They assume independent normal observations with equal variances and do not replace Games–Howell when variances differ. Brunner–Munzel is available under non-parametric tests for independent samples with potentially unequal distributions; it tests a relative stochastic effect of 0.5, not equality of means/medians. Its small-sample/degenerate-data limitations remain relevant. No extra runtime package is needed for either method.
+
+Saved projects now restore the actual property-input tables as well as evidence snapshots. Opening another project clears previous property-input tables. Property-only edits trigger autosave too. Alternative future packages are reviewed in docs/free-tools-review.md; installing a package does not itself validate an analytical method or make an online data service available offline.
+
 ### Project workspace and linked review · 1.0.23
 Method-validation worksheet rows now travel with saved .jilfema projects. Compound notes, loaded evidence snapshots and batch-review history are also saved. Existing projects remain readable. Reopening a project replaces previous worksheet/review data, rather than leaking another project's notes into it. Property/endpoint source values and alternatives remain separate; no source search runs merely by opening a project.
 

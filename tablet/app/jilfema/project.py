@@ -20,6 +20,7 @@ SUFFIX = ".jilfema"
 MEMBERS = {"manifest.json", "data.json", "settings.json", "report.json", "log.json", "sequences.json", "quant.npz"}
 BINARY = {"quant.npz"}
 MAX_UNPACKED = 1_000_000_000  # 1 GB
+PROPERTY_TABLES = ("ep_base", "pp_base", "pp_table")
 STORE = "_jilfema_kept_widgets"
 PAGE_OF = "_jilfema_key_page"
 # session values saved besides the kept widget settings (all plain text/numbers)
@@ -123,6 +124,7 @@ def build(S, name="project"):
         saved_extra={k:_enc(S.get(k)) for k in EXTRA_KEYS if k in S}
         if not loaded_evidence.empty:
             saved_extra['compound_evidence_records']=_enc(loaded_evidence.astype(object).where(pd.notna(loaded_evidence),None).to_dict('records'))
+        saved_extra["property_workspace_tables"]={k:df_to_json(S[k]) for k in PROPERTY_TABLES if isinstance(S.get(k),pd.DataFrame)}
         settings = {"kept": _enc(dict(S.get(STORE, {}))), "pages": dict(S.get(PAGE_OF, {})),
                     "extra": saved_extra}
         z.writestr("settings.json", json.dumps(settings))
@@ -167,6 +169,12 @@ def read(data):
            "log": json.loads(out.get("log", "[]")),
            "sequences": json.loads(out.get("sequences", "{}")),
            "quant": None}
+    workspace_tables=res['settings'].get('extra',{}).get('property_workspace_tables',{})
+    if not isinstance(workspace_tables,dict):raise ValueError('Invalid property workspace tables in project.')
+    try:
+        res['property_tables']={k:df_from_json(v) for k,v in workspace_tables.items() if k in PROPERTY_TABLES}
+    except (ValueError,TypeError,KeyError) as exc:
+        raise ValueError('Invalid saved property workspace table.') from exc
     if "quant.npz" in binary:
         from jilfema.ms import quant
         try:
@@ -182,6 +190,8 @@ def read(data):
 def apply(S, proj):
     """Put an opened project into the session-state mapping S (replacing the current session's work)."""
     from jilfema import activity
+    for key in PROPERTY_TABLES+('property_workspace_tables',):
+        S.pop(key,None)
     # Isolate source-choice widgets from the session being replaced.
     S["ep_endpoint_choice_version"]=int(S.get("ep_endpoint_choice_version",0))+1
     S["bib_version"]=int(S.get("bib_version",0))+1
@@ -205,6 +215,7 @@ def apply(S, proj):
             pass
     for k, v in proj["settings"].get("extra", {}).items():
         S[k] = v
+    S.update(proj.get("property_tables",{}))
     if proj["df"] is not None:
         S["df"] = proj["df"]
         S["data_name"] = (proj["manifest"].get("data") or {}).get("name", "project data")
@@ -238,11 +249,13 @@ def autosave_path():
 
 def autosave(S, min_interval=30):
     """Save the session to ~/.jilfema/autosave.jilfema when something changed (at most every min_interval s)."""
-    sig = json.dumps([S.get("data_version", 0), len(S.get("report_items", [])), _enc(dict(S.get(STORE, {}))),
+    from jilfema.activity import fingerprint
+    property_versions={k:fingerprint(S[k]) for k in PROPERTY_TABLES if isinstance(S.get(k),pd.DataFrame)}
+    sig = json.dumps([property_versions,S.get("data_version", 0), len(S.get("report_items", [])), _enc(dict(S.get(STORE, {}))),
                       len(S.get("activity_log", [])), _enc({k:S[k] for k in EXTRA_KEYS if k in S})], default=str)
     if sig == S.get("_autosave_sig") or time.time() - S.get("_autosave_t", 0) < min_interval:
         return False
-    if S.get("df") is None and not S.get("report_items") and not any(S.get(k) for k in ("mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "ec_source_records")):
+    if not property_versions and S.get("df") is None and not S.get("report_items") and not any(S.get(k) for k in ("mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "ec_source_records")):
         return False
     path = autosave_path()
     try:

@@ -28,7 +28,12 @@ TESTS = [
 ]
 
 
-NONPAR = ["Mann-Whitney U (2 groups)", "Kruskal-Wallis (≥2 groups)", "Wilcoxon signed-rank (paired)"]
+NONPAR = [
+    "Mann-Whitney U (2 groups)",
+    "Kruskal-Wallis (≥2 groups)",
+    "Wilcoxon signed-rank (paired)",
+    "Brunner–Munzel (unequal distributions)",
+]
 
 
 def grubbs(x, alpha):
@@ -238,8 +243,20 @@ def render(df):
                 st.warning(
                     "Unequal-variance evidence: equal-variance Tukey comparisons may be inappropriate."
                 )
-            tk = pairwise_tukeyhsd(d[y], d[by].astype(str), alpha=alpha)
-            post = pd.DataFrame(tk.summary().data[1:], columns=tk.summary().data[0])
+            posthoc = st.radio(
+                "Equal-variance comparisons",
+                ["All pairs (Tukey)", "Treatments vs control (Dunnett)"],
+                key="ht_control_posthoc",
+            )
+            if posthoc.startswith("Treatments"):
+                control = st.selectbox("Control group", list(groups), key="ht_control_group")
+                post = I.dunnett(groups, control, alpha)
+                st.caption(
+                    "Dunnett controls the treatment/control comparison family under independent normal, equal-variance assumptions; it is not the unequal-variance alternative."
+                )
+            else:
+                tk = pairwise_tukeyhsd(d[y], d[by].astype(str), alpha=alpha)
+                post = pd.DataFrame(tk.summary().data[1:], columns=tk.summary().data[0])
         st.dataframe(table)
         download_df(table, "anova")
         st.subheader("Pairwise comparisons")
@@ -320,10 +337,16 @@ def render(df):
             st.warning("Needs a grouping column.")
         else:
             by = group_choice(grp, y)
-            if kind.startswith("Mann"):
+            if kind.startswith("Mann") or kind.startswith("Brunner"):
                 a, b, xa, xb = two_groups(df, y, by, "mw")
-                res = stats.mannwhitneyu(xa, xb)
-                st.write(f"U = {res.statistic:.4f}; medians {xa.median():.4g} vs {xb.median():.4g}")
+                if kind.startswith("Brunner"):
+                    res = stats.brunnermunzel(xa, xb, alternative="two-sided", distribution="t")
+                    st.caption(
+                        "Brunner–Munzel tests relative stochastic effect = 0.5, allowing unequal distributions/variances. Small or degenerate samples can give unstable inference; it is not a test of equal means or medians."
+                    )
+                else:
+                    res = stats.mannwhitneyu(xa, xb)
+                st.write(f"Statistic = {res.statistic:.4f}; medians {xa.median():.4g} vs {xb.median():.4g}")
                 try:
                     st.dataframe(pd.DataFrame([I.rank_effect(xa, xb)]), hide_index=True)
                 except ValueError as exc:

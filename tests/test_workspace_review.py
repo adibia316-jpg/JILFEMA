@@ -37,11 +37,13 @@ def test_project_worksheet_notes_and_evidence_roundtrip():
         "compound_review_notes": {"old": "old"},
         "mv_editor_saved_0": {},
         "dossier_note_old": "old",
+        "ep_base": pd.DataFrame({"Compound": ["OLD"]}),
     }
     project.apply(target, restored)
     assert target["mv_worksheet_records"][0]["Measured"] == 9.125
     assert target["compound_review_notes"] == state["compound_review_notes"]
     assert "mv_editor_saved_0" not in target and "dossier_note_old" not in target
+    assert target["ep_base"].iloc[0]["Compound"] == "A"
     assert target["compound_evidence_records"][0]["Value"] == record["Value"]
     again = project.read(project.build(target))
     project.apply(target, again)
@@ -49,6 +51,7 @@ def test_project_worksheet_notes_and_evidence_roundtrip():
     empty = project.read(project.build({project.STORE: {}}))
     project.apply(target, empty)
     assert "mv_worksheet_records" not in target and "compound_review_notes" not in target
+    assert "ep_base" not in target
 
 
 def test_autosave_detects_worksheet_only_edits():
@@ -61,6 +64,18 @@ def test_autosave_detects_worksheet_only_edits():
         assert not project.autosave(state, min_interval=0)
         state["mv_worksheet_records"][0]["Measured"] = 2.0
         assert project.autosave(state, min_interval=0)
+
+
+def test_autosave_tracks_actual_property_inputs():
+    with tempfile.TemporaryDirectory() as folder,patch.object(project,'autosave_path',lambda:str(Path(folder)/'autosave.jilfema')):
+        frame=pd.DataFrame({'Compound':['A'],'Log Kow':[2.001234567890123]})
+        state={'ep_base':frame,project.STORE:{}}
+        assert project.autosave(state,min_interval=0)
+        assert not project.autosave(state,min_interval=0)
+        frame.loc[0,'Log Kow']=3.001234567890123
+        assert project.autosave(state,min_interval=0)
+        restored=project.read(Path(project.autosave_path()).read_bytes())
+        assert restored['property_tables']['ep_base'].iloc[0]['Log Kow']==frame.iloc[0]['Log Kow']
 
 
 def test_decisions_and_reports_invalidate():
@@ -128,14 +143,16 @@ def test_external_pls_and_component_curves_are_training_only():
 
 
 def test_review_queue_shared_context_is_hashed_once():
-    method=pd.DataFrame({'Compound':['A'],'m/z':[200.]})
-    overview=pd.DataFrame([{'File':str(i),'Compound':'A','Review status':'Detected'} for i in range(100)])
-    with patch.object(method,'to_csv',wraps=method.to_csv) as convert:
-        table,snapshots=review.annotate_reviews(overview,method,{},[])
-        assert convert.call_count==1
-    assert len(snapshots)==100 and (table['Review decision']=='Unreviewed').all()
-    records=[{'File':'0','Compound':'A','Snapshot':snapshots[0],'Decision':'Reviewed'}]
-    assert review.annotate_reviews(overview,method,{},records)[0].loc[0,'Review decision']=='Reviewed'
+    method = pd.DataFrame({"Compound": ["A"], "m/z": [200.0]})
+    overview = pd.DataFrame(
+        [{"File": str(i), "Compound": "A", "Review status": "Detected"} for i in range(100)]
+    )
+    with patch.object(method, "to_csv", wraps=method.to_csv) as convert:
+        table, snapshots = review.annotate_reviews(overview, method, {}, [])
+        assert convert.call_count == 1
+    assert len(snapshots) == 100 and (table["Review decision"] == "Unreviewed").all()
+    records = [{"File": "0", "Compound": "A", "Snapshot": snapshots[0], "Decision": "Reviewed"}]
+    assert review.annotate_reviews(overview, method, {}, records)[0].loc[0, "Review decision"] == "Reviewed"
 
 
 def test_spectral_channel_scope_and_ms2_precursor():

@@ -196,3 +196,26 @@ def anderson_normal_statistic(values):
     z = (np.sort(x) - x.mean()) / x.std(ddof=1)
     i = np.arange(1, len(x) + 1)
     return float(-len(x) - np.mean((2 * i - 1) * (stats.norm.logcdf(z) + stats.norm.logsf(z[::-1]))))
+
+
+def dunnett(groups, control, alpha=0.05):
+    """Normal equal-variance treatment/control contrasts via SciPy's Dunnett test."""
+    if control not in groups or len(groups) < 2:
+        raise ValueError("Choose a control and at least one treatment group.")
+    labels = [label for label in groups if label != control]
+    samples = [sample(groups[label]) for label in labels]
+    result = stats.dunnett(
+        *samples, control=sample(groups[control]), alternative="two-sided", rng=np.random.default_rng(42)
+    )
+    interval = result.confidence_interval(confidence_level=1 - alpha)
+    return pd.DataFrame(
+        {
+            "Treatment": labels,
+            "Control": str(control),
+            "Difference (treatment − control)": [np.mean(x) - np.mean(groups[control]) for x in samples],
+            "Statistic": result.statistic,
+            "Adjusted p": result.pvalue,
+            "CI low": interval.low,
+            "CI high": interval.high,
+        }
+    )

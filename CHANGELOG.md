@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.24 · Property restoration and free statistical tools
+
+- Save/restore the actual property-input tables, clear prior project inputs on replacement and detect property-only autosave edits.
+- Add SciPy-backed Dunnett treatment/control comparisons and Brunner–Munzel inference, with assumptions and matching report descriptions.
+- Record selected free-package metadata and keep runtime dependencies unchanged; all 1.0.23 workspaces/statistical improvements are included.
+
 ## 1.0.23 · Project, evidence and statistical review
 
 - Align weighted calibration diagnostics across general/target workflows and add conditional delta inverse-prediction intervals and endpoint spread review.

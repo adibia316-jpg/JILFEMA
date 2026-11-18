@@ -8,6 +8,8 @@ import re
 STORE = "_jilfema_kept_widgets"
 
 REFS = {
+    "dunnett": "Dunnett C.W. (1955). A multiple comparison procedure for comparing several treatments with a control. Journal of the American Statistical Association, 50, 1096–1121.",
+    "brunnermunzel": "Brunner E., Munzel U. (2000). The nonparametric Behrens–Fisher problem: asymptotic theory and a small-sample approximation. Biometrical Journal, 42, 17–25.",
     "hamedrao": "Hamed K.H., Rao A.R. (1998). A modified Mann-Kendall trend test for autocorrelated data. Journal of Hydrology, 204, 182–196.",
     "gameshowell": "Games P.A., Howell J.F. (1976). Pairwise multiple comparison procedures with unequal n's and/or variances. Journal of Educational Statistics, 1, 113–125.",
     "dunn": "Dunn O.J. (1964). Multiple comparisons using rank sums. Technometrics, 6, 241–252.",
@@ -276,8 +278,12 @@ def _module(m, S, titles):
             mode=str(_kept(S,"ht_variance","") or "")
             if mode.startswith("Welch"):
                 return ("Groups were compared using Welch's unequal-variance ANOVA and Games–Howell pairwise comparisons. Family-adjusted pairwise p-values and confidence intervals were reported.", ["gameshowell"])
+            if mode.startswith("Equal") and str(_kept(S,"ht_control_posthoc","")).startswith("Treatments"):
+                return ("Groups were compared using equal-variance ANOVA; treatment/control comparisons used Dunnett's procedure. This analysis assumes independent normal observations with equal variances.",["dunnett"])
             if mode.startswith("Equal"):
                 return ("Groups were compared using equal-variance one-way ANOVA (Type II sums of squares) and Tukey HSD. Eta squared and omega squared were descriptive effect estimates.", ["tukey"])
+        if selected.startswith("Non-parametric") and str(_kept(S,"ht_np","")).startswith("Brunner"):
+            return ("Independent samples were compared using the two-sided Brunner–Munzel test with its t approximation for a relative stochastic effect of 0.5, allowing unequal distributions. This is not a test of equal means/medians.",["brunnermunzel"])
         tests = []
         for words, name in [(("welch",), "Welch's t-test"), (("paired",), "paired t-tests"),
                             (("anova",), "analysis of variance (ANOVA)"), (("tukey",), "Tukey's HSD post-hoc test"),

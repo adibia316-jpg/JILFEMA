@@ -4,7 +4,7 @@ Copyright © 2026 Adibia .U. Nathan. All rights reserved; separate upstream fixt
 
 ## What changed
 
-Validation worksheet rows, compound notes, loaded property/endpoint snapshots and result-review history now save in `.jilfema` projects. Reopening an empty/other project clears previous records. Worksheet-only changes also trigger local autosave. CSV export remains available. Existing projects remain supported; models are recomputed rather than pickled. Prepare a fresh project snapshot after edits before downloading it.
+Validation worksheet rows, compound notes, actual property-input tables and loaded property/endpoint snapshots and result-review history now save in `.jilfema` projects. Reopening an empty/other project clears previous records. Worksheet-only changes also trigger local autosave. CSV export remains available. Existing projects remain supported; models are recomputed rather than pickled. Prepare a fresh project snapshot after edits before downloading it.
 
 Chemical & biological analysis → **Compound evidence** gathers loaded properties, EPI property/predicted toxicity records, reviewed source observations, MOA records and current processed target results. Filter compounds/sections and select Simple/Advanced columns. Original values, qualifiers, identity metadata, organism/class/duration, citations and alternatives remain separate. Exact names are navigation labels, not verified salt/isomer identity. The page does not go online automatically or fill missing observations. Source evidence and notes persist; current MS rows appear after opening/processing the batch. Check concentration units against the method.
 
@@ -17,6 +17,8 @@ Sample PDFs now check result/method/sample/label/audit and selected-trace conten
 PLS adds repeated independent-sample component curves, with preprocessing learned inside each fold. Grouped curves use the fixed whole-group partition, not fictitious repetitions. These are tuning diagnostics. The reserved-label tool fits preprocessing/model on training rows only and rejects related-group overlap; missing split labels are excluded. The ordinary view above still uses all complete rows for exploration. A subset chosen after inspecting it is not an untouched external test: pre-specify the holdout/components or use genuinely independent data. No automatic “best Q²” claim, calibrated PCA T²/Q limits, fixed-effect bootstrap or permutation inference is introduced.
 
 The earlier statistical improvements are included: shared weighted calibration diagnostics, conditional inverse intervals, trend/QC ordering, Hamed–Rao option, baseline/EWMA, effect estimates, certificate-aware bias, TOST, unequal-variance comparisons, multiplicity control, robust summaries and clearer reporting. See [statistical review](statistical-review-1.0.23.md) for its item-by-item scope and limitations.
+
+Dunnett treatment/control comparisons and Brunner–Munzel tests also reuse the existing SciPy installation. Their assumptions and interpretation are shown in Help. No additional runtime packages are required.
 
 ## Interface independence
 

@@ -171,16 +171,18 @@ df=pd.DataFrame({'Value':rng.normal(5,1,24)+np.repeat([0,1,2],8),
 render(df)
 """
     app = AppTest.from_string(source).run(timeout=90)
-    app.number_input(key='ht_reference').set_value(6.).run(timeout=60)
-    app.checkbox(key='ht_ref_unc').check().run(timeout=60)
-    app.number_input(key='ht_ref_u').set_value(.4).run(timeout=60)
-    assert not app.exception,app.exception
-    assert any('Combined u' in item.value.columns for item in app.dataframe)
+    app.number_input(key="ht_reference").set_value(6.0).run(timeout=60)
+    app.checkbox(key="ht_ref_unc").check().run(timeout=60)
+    app.number_input(key="ht_ref_u").set_value(0.4).run(timeout=60)
+    assert not app.exception, app.exception
+    assert any("Combined u" in item.value.columns for item in app.dataframe)
     for choice in TESTS:
         app.selectbox(key="ht_test").set_value(choice).run(timeout=90)
         assert not app.exception, (choice, app.exception)
         if choice.startswith("One-way"):
             app.radio(key="ht_variance").set_value("Equal variance + Tukey").run(timeout=90)
+            assert not app.exception, app.exception
+            app.radio(key="ht_control_posthoc").set_value("Treatments vs control (Dunnett)").run(timeout=90)
             assert not app.exception, app.exception
         if choice.startswith("Two-way"):
             app.selectbox(key="ht_ss").set_value("Type III (sum contrasts)").run(timeout=90)
@@ -204,6 +206,14 @@ calibration(pd.DataFrame({'Concentration':x,'Response':y}))
     assert any(item.label == "Weighted R²" for item in app.metric)
     tables = [d.value for d in app.dataframe if "95 % CI low" in d.value.columns]
     assert tables and np.isfinite(tables[-1]["95 % CI low"]).all()
+
+
+def test_dunnett_matches_scipy_and_keeps_direction():
+    groups = {"control": [1.0, 2.0, 3.0, 4.0, 5.0], "treated": [2.0, 3.0, 4.0, 5.0, 7.0]}
+    result = I.dunnett(groups, "control")
+    ref = stats.dunnett(groups["treated"], control=groups["control"], rng=np.random.default_rng(42))
+    np.testing.assert_allclose(result["Adjusted p"], ref.pvalue, atol=1e-12)
+    assert result.iloc[0]["Difference (treatment − control)"] > 0
 
 
 if __name__ == "__main__":
