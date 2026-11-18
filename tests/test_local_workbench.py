@@ -43,6 +43,8 @@ def test_workbench_uses_same_scientific_core():
     assert np.isclose(result["metrics"]["Nested Q²"], metrics["Nested Q²"])
     pca = calculate(dict(data, action="pca"))
     assert len(pca["rows"]) == 20 and pca["metrics"]["Calibration n"] == 25
+    complete = calculate(dict(data, action="pca", components=3))
+    assert all(row["Q"] == 0 and not row["Q above limit"] for row in complete["rows"])
     try:
         calculate(dict(data, predictors=["Response"]))
     except ValueError:

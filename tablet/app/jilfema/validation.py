@@ -162,9 +162,13 @@ def pca_monitor(
     def distances(values):
         z = prep.transform(values)
         score = model.transform(z)
-        return np.sum(score**2 / eigen, axis=1), np.sum(
-            (z - model.inverse_transform(score)) ** 2, axis=1
+        # A complete PCA basis has no residual subspace. Roundoff is not Q evidence.
+        residual = (
+            np.zeros(len(z))
+            if int(components) == train.shape[1]
+            else np.sum((z - model.inverse_transform(score)) ** 2, axis=1)
         )
+        return np.sum(score**2 / eigen, axis=1), residual
 
     ct, cq = distances(cal)
     t2, residual = distances(test)

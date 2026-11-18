@@ -31,7 +31,12 @@ def render(results, fits, analytes):
         "Standard assignment u (%)": 0.0,
         "Other independent u (%)": 0.0,
     }
-    defaults.update(stored.get(compound, {}))
+    defaults.update(
+        {
+            name: stored.get(compound, {}).get(name, value)
+            for name, value in defaults.items()
+        }
+    )
     frame = pd.DataFrame([defaults])
     edited = st.data_editor(
         frame,
@@ -44,15 +49,15 @@ def render(results, fits, analytes):
     )
     inputs = edited.iloc[0].to_dict()
     stored = dict(stored)
-    stored[compound] = inputs
-    st.session_state["ms_uncertainty_inputs"] = stored
     df = st.number_input(
         "Degrees of freedom for each additional component (0 = effectively infinite)",
         0,
         1000000,
-        0,
-        key="msu_df",
+        int(stored.get(compound, {}).get("Input df", 0)),
+        key=f"msu_df_{compound}",
     )
+    stored[compound] = {**inputs, "Input df": int(df)}
+    st.session_state["ms_uncertainty_inputs"] = stored
     st.warning(
         "Do not count repeatability/internal-standard noise twice: the residual response term already "
         "represents routine response variation. Additional components are independent, except the retained "

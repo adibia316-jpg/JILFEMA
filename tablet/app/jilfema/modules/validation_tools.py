@@ -154,6 +154,10 @@ def pca_panel(raw, predictors, how, log):
                     f"Excluded {int((~valid).sum())} rows with missing labels or nonfinite predictors."
                 )
                 st.dataframe(pd.DataFrame([limits]), hide_index=True)
+                if int(count) == len(predictors):
+                    st.info(
+                        "All predictor components are retained: there is no residual subspace. Q is zero and cannot detect residual anomalies."
+                    )
                 if not np.isfinite(limits["T² limit"]):
                     st.warning(
                         "Too few calibration samples for a finite limit at this tail probability. "

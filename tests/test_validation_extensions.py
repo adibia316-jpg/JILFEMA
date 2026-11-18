@@ -91,6 +91,9 @@ def test_pca_distances_and_finite_sample_limits():
     assert rows[-1]["T² above limit"] and rows[-1]["Q above limit"]
     _, tiny = V.pca_monitor(train, cal[:2], test, 2)
     assert np.isinf(tiny["T² limit"]) and np.isinf(tiny["Q limit"])
+    complete, complete_limits = V.pca_monitor(train, cal, test, 4)
+    assert complete_limits["Q limit"] == 0
+    assert all(row["Q"] == 0 and not row["Q above limit"] for row in complete)
     changed, _ = V.pca_monitor(train, cal + 500, test, 2)
     np.testing.assert_allclose([r["T²"] for r in changed], [r["T²"] for r in rows])
 
@@ -266,6 +269,9 @@ render(pd.DataFrame([{'File':'sample','Compound':'A','Type':'Sample','Found':Tru
 """).run(timeout=60)
     assert not app.exception, app.exception
     assert len(app.dataframe) >= 2
+    app.number_input[0].set_value(12).run(timeout=60)
+    assert not app.exception, app.exception
+    assert app.session_state["ms_uncertainty_inputs"]["A"]["Input df"] == 12
 
 
 if __name__ == "__main__":
