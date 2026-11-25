@@ -143,8 +143,10 @@ def chart_editor(fig, cid, container=None):
         fs = c1.number_input("Font size", 6, 40, fs0, key=f"{pref}_fs")
         h = c2.number_input("Height (px)", 150, max(2000, h0), h0, 10, key=f"{pref}_h")
         lg = c3.selectbox("Legend", list(LEGEND_POSITIONS), key=f"{pref}_lg")
-        drag = st.selectbox("Mouse drag action", ["Zoom", "Pan", "Box select", "Lasso select"], key=f"{pref}_drag")
-        fig.update_layout(dragmode={"Zoom": "zoom", "Pan": "pan", "Box select": "select", "Lasso select": "lasso"}[drag])
+        drag_modes = {"Zoom": "zoom", "Pan": "pan", "Box select": "select", "Lasso select": "lasso"}
+        default_drag = next((i for i, mode in enumerate(drag_modes.values()) if mode == lay.dragmode), 0)
+        drag = st.selectbox("Mouse drag action", list(drag_modes), index=default_drag, key=f"{pref}_drag")
+        fig.update_layout(dragmode=drag_modes[drag])
         st.button("↩️ Reset", key=f"{pref}_reset", on_click=_reset_edits, args=(pref,))
     grid0 = bool(lay.xaxis.showgrid or lay.yaxis.showgrid)
     if title != (lay.title.text or ""):

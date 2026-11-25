@@ -102,7 +102,9 @@ i18n.install()
 st.session_state['_seq'] = 0
 from jilfema.common import show_fig
 with patch('jilfema.gallery.export', return_value=(b'<svg></svg>', 'svg')):
-    show_fig(go.Figure(go.Scatter(x=[1,2,3],y=[2,3,4])),key='export_test')
+    fig = go.Figure(go.Scatter(x=[1,2,3],y=[2,3,4]))
+    fig.update_layout(dragmode='select')
+    show_fig(fig,key='export_test')
 ''', default_timeout=60).run()
     next(b for b in app.button if b.label == 'Prepare chart image').click().run()
     assert not app.exception
