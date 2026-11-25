@@ -45,6 +45,14 @@ Browser screenshots below use synthetic measurements and actual running controls
 ![Independent worksheet settings](progress/1.0.26-workbook-settings.png)
 ![Separate worksheet results](progress/1.0.26-workbook-results.png)
 
-Final CI results are recorded after checks complete.
+### Completed checks
+
+- Tested code revision: `09be8640a238a54df398ce60992eff0246311fe6`.
+- [GitHub Actions run 45702347106](https://github.com/adibia316-jpg/JILFEMA/actions/runs/45702347106): the focused 11-script workbook/file-I/O suite passed on Linux and Windows; older Streamlit compatibility and native Windows launcher checks also passed. All four jobs succeeded.
+- New tests cover selective transfer, independent edits, latest submitted control values, project replacement, workbook-only autosave, oversized-project refusal, preservation of the prior autosave and local CSV quota failures.
+- Local ecotox numerical references, growth, sequence import, projects, workflow/reliability, application smoke checks, Help/Word-guide consistency and the regenerated tablet copy passed. Workbook tests also passed with pandas 3 and older Streamlit.
+- Browser verification exercised a real Excel upload through the complete application, worksheet switching, targeted settings transfer and independent ECx edits. Screenshots use synthetic values. The earlier local preview additionally displayed diagnostic state; the final screenshots show the complete application.
+
+This final record and refreshed screenshots change documentation only after the tested code revision. The final ZIP is CRC-checked and every archived tracked file is verified against its Git blob. No public app deployment or release is created. Restart after updating so the new upload configuration takes effect.
 
 Copyright © 2026 Adibia .U. Nathan. All rights reserved. Existing third-party rights remain intact.
