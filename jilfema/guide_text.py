@@ -1801,4 +1801,39 @@ SECTIONS = [('',
   'format limits still apply; physical 30 GiB transfers have not been benchmarked. XLSX has its own row limits. '
   'Project archives retain the 1 GB unpacked protection. The small independent validation workbench retains its 8 '
   'MiB request limit, and online API/model limits are separate. Very large acquisition files should use local paths, '
-  'indexed reading and local exports rather than a browser download.')]
+  'indexed reading and local exports rather than a browser download.'),
+ ('JILFEMA 1.0.27: projects and observation review',
+  'JILFEMA 1.0.27: projects and observation review',
+  'Projects, returning to your work and ECx observation review · 1.0.27\n'
+  'JILFEMA starts in a named project. Leave the new-project name empty for Project 1, Project 2 and so on. Open '
+  'project on the home page, or Project · new, save or open in the sidebar. On Windows, enter an absolute Save '
+  'folder on this computer and choose Use this folder, then Save project to folder. The folder belongs to the '
+  'computer running the app, not a remote iPad. Saved projects have independent IDs and autosaves; identical names '
+  'do not overwrite another project. You can keep different projects open in separate browser tabs. Avoid '
+  'simultaneously editing the same project in two tabs: it is not a multi-user database.\n'
+  'Switching between MS, Ecotoxicology and the other sections retains their input tables and page settings. Separate '
+  'section inputs are restored when you return. A section visited for the first time inherits the current table; '
+  'after that, its inputs are independent. Loaded MS files remain available during section changes and when '
+  'reopening a project from the saved-project list in the same running browser session. Saving a project does not '
+  'embed large raw acquisition files or an active reader. After restarting, reload the original MS files or linked '
+  'sample list. Charts are rebuilt from retained data/settings; browser-only pan/zoom and transient selections are '
+  'not a saved scientific result. Save projects before closing; browser refresh is not an in-memory session backup. '
+  'The tablet uses downloadable project files; its Python/browser filesystem is not a Windows save folder.\n'
+  'Ecotoxicology → Dose-response: open Review observations · exclude from ECx fit. Mark Exclude from fit and supply '
+  'a scientific reason, then Apply observation decisions. A missing reason rejects the change and leaves the last '
+  'applied decisions active. Clear an exclusion and apply again to include the observation. All selected ECx '
+  'estimates (including EC10 and EC50), model comparisons and fitted charts use the same retained observations. Raw '
+  'data remain unchanged. Exclusions are tied to this dataset/worksheet and saved in the project; Apply current '
+  'settings to selected sheets never copies them. The observation-decision CSV/Excel table can also be added to the '
+  'report. Record your exclusion rules before examining results; an unusual measurement alone is not evidence of an '
+  'error.\n'
+  "The approved scientific badge is the app's brand image. Menus and action labels use text; scientific symbols, "
+  'formulae, table values and functional form controls are retained. Layout wraps at narrower window sizes; wide '
+  'scientific tables scroll horizontally. Use Windows browser full screen (F11) when useful. Edit chart includes '
+  'Mouse drag action and axis bounds; Export chart provides a labelled image action and offline interactive HTML. '
+  "Plotly's pictogram toolbar is hidden. A chart image may need the existing free image engine; HTML export works "
+  'offline without it.\n'
+  'Review fixes: calculated PCA monitoring, censored-group comparisons and mixed-model bootstrap results now remain '
+  'visible when adding their tables to the report or downloading. Changing an analysis input invalidates those '
+  'cached results. Indexed MS spectra can retain calculated precursor purity. These software checks do not replace '
+  'comparing a real acquisition batch with vendor software.')]

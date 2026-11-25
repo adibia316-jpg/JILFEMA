@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.27 · Named projects, plain interface and auditable ECx exclusions
+
+- Apply the approved badge and plain-text labels, preserving saved canonical page names and scientific symbols. Improve responsive layouts and chart actions.
+- Add automatic project names, chosen local folders, separate autosaves and live-session project switching; restore separate MS/ecotox input tables. Raw acquisitions remain external.
+- Add per-observation ECx exclusions with required reasons, worksheet isolation, reversal, export and project persistence. Raw data are unchanged.
+- Keep PCA, censored-group and mixed-bootstrap results available for report/export actions, invalidating them when their inputs change. Retain indexed-spectrum precursor purity.
+- Update Help, Windows/tablet branding and regression checks. No new runtime dependencies or paid services.
+
 ## 1.0.26 · Ecotox workbook sheets and local file sizes
 
 - Switch experimental dose-response worksheets in one workbook, copy settings to an explicit subset, then edit each sheet independently.

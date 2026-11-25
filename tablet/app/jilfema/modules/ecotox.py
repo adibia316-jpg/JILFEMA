@@ -130,6 +130,14 @@ def dose_response_page(df):
     d = test_data(df, "dr")
     if d is None:
         return
+    from jilfema.ecotox_exclusions import panel as exclusion_panel
+    included = exclusion_panel(df)
+    for key in ("x", "y", "r", "n", "group"):
+        if key in d:
+            d[key] = d[key].iloc[included]
+    if not included.any():
+        st.warning("All observations are excluded. Include measurements before fitting.")
+        return
     c1, c2, c3, c4 = st.columns(4)
     models = c1.multiselect("Models", list(e.MODELS), default=list(e.MODELS), key="dr_models")
     xs = [float(v) for v in c2.text_input("ECx to estimate (%)", "10, 20, 50", key="dr_ecx").replace(";", ",")
@@ -185,6 +193,8 @@ def dose_response_page(df):
                 row["Note"] = ("extrapolated beyond tested range" if est < pos.min() or est > pos.max() else "")
                 rows.append(row)
     res = pd.DataFrame(rows)
+    res["Observations retained"] = [len(fits[(r["Group"], r["Model"])].x) for r in rows]
+    res["Observations excluded by review"] = int((~included).sum())
     context = st.session_state.get("_ec_sheet_context", {})
     for column, value in reversed(list(context.items())):
         res.insert(0, column, value)

@@ -49,6 +49,7 @@ jobs:
         shell: bash
         env:
           PYTHONUTF8: "1"
+          JILFEMA_PROJECT_HOME: ${{ runner.temp }}/jilfema-projects
           JILFEMA_TEST_SUITE: ${{ github.event_name == 'workflow_dispatch' && inputs.suite || 'Full suite' }}
         run: |
           failed=0
@@ -114,9 +115,13 @@ jobs:
       - name: Install the oldest supported Streamlit
         run: python -m pip install -r requirements.txt "streamlit==1.45.0"
       - name: Check rendering bridges and validation UI
+        env:
+          JILFEMA_PROJECT_HOME: ${{ runner.temp }}/jilfema-projects
         run: |
           python tests/test_release_compat.py
           python tests/test_method_validation.py
           python tests/test_workspace_review.py
           python tests/test_ecotox_workbook.py
           python tests/test_validation_extensions.py
+          python tests/test_projects_and_exclusions.py
+          python tests/test_review_result_persistence.py

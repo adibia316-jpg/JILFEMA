@@ -123,6 +123,24 @@ def pca_panel(raw, predictors, how, log):
             format="%.3f",
             key="pca_alpha",
         )
+        signature = hashlib.sha256(
+            pd.util.hash_pandas_object(raw, index=True).values.tobytes()
+            + repr(
+                (
+                    predictors,
+                    how,
+                    log,
+                    split,
+                    training,
+                    calibration,
+                    evaluation,
+                    count,
+                    alpha,
+                )
+            ).encode()
+        ).hexdigest()
+        if st.session_state.get("pca_monitor_signature") != signature:
+            st.session_state.pop("pca_monitor_result", None)
         if st.button(
             "Calculate calibrated PCA distances",
             disabled=not evaluation,
@@ -150,24 +168,34 @@ def pca_panel(raw, predictors, how, log):
                 remember_reference("conformal", "sklearn")
                 result = pd.DataFrame(rows)
                 result.insert(0, "Sample", raw.index[test].astype(str))
-                st.caption(
-                    f"Excluded {int((~valid).sum())} rows with missing labels or nonfinite predictors."
+                st.session_state["pca_monitor_result"] = (
+                    result,
+                    limits,
+                    int((~valid).sum()),
                 )
-                st.dataframe(pd.DataFrame([limits]), hide_index=True)
-                if int(count) == len(predictors):
-                    st.info(
-                        "All predictor components are retained: there is no residual subspace. Q is zero and cannot detect residual anomalies."
-                    )
-                if not np.isfinite(limits["T² limit"]):
-                    st.warning(
-                        "Too few calibration samples for a finite limit at this tail probability. "
-                        "Add independent calibration samples; an infinite limit flags no observations."
-                    )
-                st.dataframe(result, hide_index=True)
-                download_df(result, "pca_monitor_distances")
-                download_df(pd.DataFrame([limits]), "pca_monitor_limits")
+                st.session_state["pca_monitor_signature"] = signature
             except ValueError as exc:
                 st.error(str(exc))
+
+        saved = st.session_state.get("pca_monitor_result")
+        if saved is not None:
+            result, limits, excluded = saved
+            st.caption(
+                f"Excluded {excluded} rows with missing labels or nonfinite predictors."
+            )
+            st.dataframe(pd.DataFrame([limits]), hide_index=True)
+            if int(count) == len(predictors):
+                st.info(
+                    "All predictor components are retained: there is no residual subspace. Q is zero and cannot detect residual anomalies."
+                )
+            if not np.isfinite(limits["T² limit"]):
+                st.warning(
+                    "Too few calibration samples for a finite limit at this tail probability. "
+                    "Add independent calibration samples; an infinite limit flags no observations."
+                )
+            st.dataframe(result, hide_index=True)
+            download_df(result, "pca_monitor_distances")
+            download_df(pd.DataFrame([limits]), "pca_monitor_limits")
 
 
 def censored_panel(df):
@@ -197,6 +225,12 @@ def censored_panel(df):
             "and non-informative censoring within each group. Unknown limits (n.d.) are excluded and counted. "
             "Do not use this test for paired/repeated data. With few detections its normal approximation is weak."
         )
+        signature = hashlib.sha256(
+            pd.util.hash_pandas_object(df, index=True).values.tobytes()
+            + repr((value, group, selected)).encode()
+        ).hexdigest()
+        if st.session_state.get("cens_compare_signature") != signature:
+            st.session_state.pop("cens_compare_result", None)
         if st.button(
             "Compare censored distributions",
             disabled=len(selected) != 2,
@@ -226,7 +260,12 @@ def censored_panel(df):
                     }
                 )
                 table = pd.DataFrame([result])
-                st.dataframe(table, hide_index=True)
-                download_df(table, "left_censored_group_comparison")
+                st.session_state["cens_compare_result"] = table
+                st.session_state["cens_compare_signature"] = signature
             except ValueError as exc:
                 st.error(str(exc))
+
+        saved = st.session_state.get("cens_compare_result")
+        if saved is not None:
+            st.dataframe(saved, hide_index=True)
+            download_df(saved, "left_censored_group_comparison")

@@ -67,8 +67,15 @@ def remember():
     store = ss.setdefault(STORE, {})
     pages = ss.setdefault(PAGE_OF, {})
     page = ss.get("current_page", "")
-    for k, vtype in _widget_types().items():
-        if vtype in SKIP_TYPES or vtype not in KEEP_TYPES or k not in ss:
+    # Keep safe analysis controls even when a Streamlit release changes metadata internals.
+    analysis_prefixes = ("ms_", "qb_", "dr_", "et_", "gg_", "gc_", "nc_", "ecwb_", "nt_")
+    types = ss.setdefault("_jilfema_widget_types", {})
+    types.update({k: v for k, v in _widget_types().items() if v is not None})
+    for key in list(ss.keys()):
+        if key not in ss.get("_jilfema_transient_keys", []) and types.get(key) not in SKIP_TYPES and str(key).startswith(analysis_prefixes) and _simple(ss[key]):
+            store[key] = ss[key]
+    for k, vtype in types.items():
+        if k in ss.get("_jilfema_transient_keys", []) or vtype in SKIP_TYPES or vtype not in KEEP_TYPES or k not in ss:
             continue
         v = ss[k]
         if _simple(v):

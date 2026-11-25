@@ -30,6 +30,17 @@ def test_linked_sample_list_navigation_and_metadata():
         samples=at.session_state['qb_samples']
         assert samples.Type.tolist()==['Standard','QC','Sample']
         assert samples['Dilution factor'].tolist()==[1,1,5]
+        # Return from ecotox without reopening the three mzML readers or losing the linked list.
+        loaded = dict(at.session_state['ms_runs'])
+        at.selectbox(key='nav_workflow').select('Chemical & biological analysis').run()
+        at.radio(key='nav_page').set_value('🐟 Ecotoxicology').run()
+        assert not at.exception
+        at.selectbox(key='nav_workflow').select('MS · targets & screening').run()
+        assert not at.exception, [e.message for e in at.exception]
+        assert at.radio(key='qb_src').value.startswith('A sample list')
+        assert at.session_state['qb_samples']['Dilution factor'].tolist() == [1, 1, 5]
+        assert all(at.session_state['ms_runs'][name] is run for name, run in loaded.items())
+        assert all(len(run.spectra[0].mz) > 0 for run in loaded.values())
         at.radio(key='ms_step').set_value('3 · Identify unknowns & suspects').run()
         assert not at.exception,[e.message for e in at.exception]
         info=at.session_state['nt_info'].set_index('Sample')

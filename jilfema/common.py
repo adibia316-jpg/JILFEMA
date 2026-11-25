@@ -123,7 +123,7 @@ def chart_editor(fig, cid, container=None):
     pref = f"ce_{cid}_{sig}"
     host = container or st
     with host.popover("✏️ Edit chart"):
-        st.caption("Changes apply to this chart, its image export (camera icon) and the report.")
+        st.caption("Changes apply to this chart, its export and the report. Use browser full screen (F11 on Windows) for more space.")
         title = st.text_input("Title", lay.title.text or "", key=f"{pref}_t")
         c1, c2 = st.columns(2)
         xt = c1.text_input("X-axis title", lay.xaxis.title.text or "", key=f"{pref}_xt")
@@ -143,6 +143,8 @@ def chart_editor(fig, cid, container=None):
         fs = c1.number_input("Font size", 6, 40, fs0, key=f"{pref}_fs")
         h = c2.number_input("Height (px)", 150, max(2000, h0), h0, 10, key=f"{pref}_h")
         lg = c3.selectbox("Legend", list(LEGEND_POSITIONS), key=f"{pref}_lg")
+        drag = st.selectbox("Mouse drag action", ["Zoom", "Pan", "Box select", "Lasso select"], key=f"{pref}_drag")
+        fig.update_layout(dragmode={"Zoom": "zoom", "Pan": "pan", "Box select": "select", "Lasso select": "lasso"}[drag])
         st.button("↩️ Reset", key=f"{pref}_reset", on_click=_reset_edits, args=(pref,))
     grid0 = bool(lay.xaxis.showgrid or lay.yaxis.showgrid)
     if title != (lay.title.text or ""):
@@ -259,11 +261,48 @@ def show_fig(fig, key=None, on_select=None, compact=False, selection_mode=("poin
         **extra,
         config={
             "displaylogo": False,
+            "displayModeBar": False,
+            "scrollZoom": True,
             "toImageButtonOptions": _export_options(fmt, scale),
         },
     )
     if compact:
         return
+    with st.popover("Export chart"):
+        from jilfema import gallery
+        options = _export_options(fmt, scale)
+        width = options.get("width", fig.layout.width or 900)
+        height = options.get("height", fig.layout.height or 520)
+        export_key = "chart_export_" + str(key or report.next_key("export_chart"))
+        import hashlib
+        signature = hashlib.sha256((fig.to_json() + repr(options)).encode()).hexdigest()
+        cached = st.session_state.get(export_key)
+        if cached and cached[0] != signature:
+            st.session_state.pop(export_key, None)
+            cached = None
+        if st.button("Prepare chart image", key=export_key + "_prepare"):
+            try:
+                data, extension = gallery.export(fig, fmt.upper(), width / 96 * 2.54,
+                                                     height / 96 * 2.54, options.get("scale", 1) * 96)
+                mime = {"svg": "image/svg+xml", "jpg": "image/jpeg"}.get(extension, "image/" + extension)
+                cached = (signature, data, "jilfema-chart." + extension, mime)
+                st.session_state[export_key] = cached
+            except Exception as exc:
+                st.error(f"Image export unavailable: {exc}. Use the interactive HTML download below.")
+        if cached:
+            st.download_button("Download chart image", cached[1], cached[2], cached[3], key=export_key + "_download")
+        html_key = export_key + "_interactive"
+        interactive = st.session_state.get(html_key)
+        if interactive and interactive[0] != signature:
+            st.session_state.pop(html_key, None)
+            interactive = None
+        if st.button("Prepare interactive chart (HTML)", key=html_key + "_prepare"):
+            interactive = (signature, fig.to_html(include_plotlyjs=True,
+                                                config={"displayModeBar": False, "scrollZoom": True}))
+            st.session_state[html_key] = interactive
+        if interactive:
+            st.download_button("Download interactive chart (HTML)", interactive[1],
+                               "jilfema-chart.html", "text/html", key=export_key + "_html")
     c1, c2 = st.columns([1, 3])
     if c1.button("➕ Add chart to report", key=report.next_key("add_fig"), type="tertiary"):
         title = fig.layout.title.text or "Chart"

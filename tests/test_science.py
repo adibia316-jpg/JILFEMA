@@ -846,7 +846,7 @@ def test_data_review_view_and_integration():
     r.set_value("Manual").run()
     at.button(key=f"qb_dr_go_{c}_{f}").click().run()
     assert (f, c) in S["qb_override"] and not at.exception, at.exception
-    assert any("✋ manual" in x.value for x in at.caption)
+    assert any("manual" in x.value for x in at.caption)
     at.button(key=f"qb_dr_all_{c}").click().run()
     n = sum(1 for k in S["qb_override"] if k[1] == c)
     assert n == len(S["qb_samples"])

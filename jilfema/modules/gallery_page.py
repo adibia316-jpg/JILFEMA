@@ -36,7 +36,7 @@ def preview(fig, fmt, w_cm, h_cm, dpi, key, data=None):
     except Exception:  # noqa: BLE001 - fall back to the drawn chart
         pass
     g = go.Figure(fig).update_layout(width=w_px, height=h_px, autosize=False)
-    responsive(st.plotly_chart, g, theme=None, key=f"gal_prev_{key}", stretch=False, config={"displaylogo": False})
+    responsive(st.plotly_chart, g, theme=None, key=f"gal_prev_{key}", stretch=False, config={"displaylogo": False, "displayModeBar": False})
 
 
 def _download_box(it, k):
@@ -86,7 +86,7 @@ def _merge(items):
     title = st.text_input("Title of the merged figure", "", key="gal_m_title")
     if title:
         merged.update_layout(title=title)
-    st.plotly_chart(merged, theme=None, key="gal_m_fig", config={"displaylogo": False})
+    st.plotly_chart(merged, theme=None, key="gal_m_fig", config={"displaylogo": False, "displayModeBar": False})
     st.markdown("**Size of the merged figure**")
     c = st.columns(4)
     fmt = c[0].selectbox("Format", G.FORMATS, key="gal_m_fmt")
@@ -149,7 +149,7 @@ def render(df=None):
                 with col:
                     k = zlib.crc32(it["id"].encode())
                     f = go.Figure(it["fig"]).update_layout(height=height, width=None)
-                    st.plotly_chart(f, theme=None, key=f"gal_fig_{k}", config={"displaylogo": False})
+                    st.plotly_chart(f, theme=None, key=f"gal_fig_{k}", config={"displaylogo": False, "displayModeBar": False})
                     st.caption(f"**{it['title']}** · {it['page']} · {it['time']}")
                     _download_box(it, k)
     with t2:

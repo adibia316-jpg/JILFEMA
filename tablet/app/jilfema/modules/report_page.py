@@ -183,7 +183,7 @@ def render(df):
                 fig = chart_editor(report.figure(it), f"rep_{it['id']}", container=c1)
                 it["data"] = fig.to_json()  # edits (titles, axes, ranges, fonts, legend) go into the report
                 if c2.toggle("Preview", key=f"prev_{it['id']}"):
-                    st.plotly_chart(fig, key=f"pf_{it['id']}", theme=None)
+                    st.plotly_chart(fig, key=f"pf_{it['id']}", theme=None, config={"displayModeBar": False})
 
     c1, c2 = st.columns([3, 1])
     if c1.button("🧠 Summarise the whole report", key="rep_summarise",

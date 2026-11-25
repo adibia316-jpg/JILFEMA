@@ -1,11 +1,12 @@
 {
- "version": "f39d59aad179",
+ "version": "a1f0dee989b8",
  "entrypoint": "app.py",
  "files": [
   "app.py",
   "jilfema/__init__.py",
   "jilfema/activity.py",
   "jilfema/ai.py",
+  "jilfema/assets/brand.png",
   "jilfema/assets/mode_of_action.json",
   "jilfema/assets/offline_compounds.csv",
   "jilfema/assets/toolbox-openapi-v6.json",
@@ -23,6 +24,7 @@
   "jilfema/ecopredict.py",
   "jilfema/ecotox.py",
   "jilfema/ecotox_endpoints.py",
+  "jilfema/ecotox_exclusions.py",
   "jilfema/ecotox_sources.py",
   "jilfema/ecotox_workbook.py",
   "jilfema/endpoint_display.py",
@@ -171,6 +173,7 @@
   "jilfema/platform.py",
   "jilfema/plotkit.py",
   "jilfema/power.py",
+  "jilfema/presentation.py",
   "jilfema/project.py",
   "jilfema/property_evidence.py",
   "jilfema/pt.py",
@@ -191,7 +194,8 @@
   "jilfema/validation.py",
   "jilfema/water.py",
   "jilfema/wbe.py",
-  "jilfema/workbench.py"
+  "jilfema/workbench.py",
+  "jilfema/workspaces.py"
  ],
  "requirements": [
   "numpy",

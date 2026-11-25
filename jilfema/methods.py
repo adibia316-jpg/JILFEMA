@@ -15,7 +15,6 @@ REFS = {
     "brunnermunzel": "Brunner E., Munzel U. (2000). The nonparametric Behrens–Fisher problem: asymptotic theory and a small-sample approximation. Biometrical Journal, 42, 17–25.",
     "hamedrao": "Hamed K.H., Rao A.R. (1998). A modified Mann-Kendall trend test for autocorrelated data. Journal of Hydrology, 204, 182–196.",
     "gameshowell": "Games P.A., Howell J.F. (1976). Pairwise multiple comparison procedures with unequal n's and/or variances. Journal of Educational Statistics, 1, 113–125.",
-    "dunn": "Dunn O.J. (1964). Multiple comparisons using rank sums. Technometrics, 6, 241–252.",
     "erm1": "European Commission, Joint Research Centre. ERM Application Note 1: Comparison of a measurement result with the certified value. Consult the applicable edition.",
     "numpy": "Harris C.R. et al. (2020) Array programming with NumPy. Nature 585:357–362.",
     "scipy": "Virtanen P. et al. (2020) SciPy 1.0: fundamental algorithms for scientific computing in Python. "

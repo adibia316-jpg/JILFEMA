@@ -1666,6 +1666,9 @@ def _rt_page():
 
 def render(df):
     st.header("MS identification")
+    if st.session_state.get("ms_runs"):
+        st.caption(f"{len(st.session_state['ms_runs'])} MS files remain loaded in "
+                   f"{st.session_state.get('proj_name', 'this project')}. Switch sections freely; reload raw files after restarting.")
     from jilfema.reference_sites import panel as reference_panel
     reference_panel('ms','ms_reference_sites')
     fn = _choose_tool()

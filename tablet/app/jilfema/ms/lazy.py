@@ -47,9 +47,10 @@ class LazySpectrum:
     """Spectrum metadata with peaks loaded from the file only when .mz / .intensity are used."""
 
     __slots__ = ("_run", "ms_level", "rt", "precursor_mz", "precursor_charge", "polarity", "collision_energy",
-                 "scan_id", "centroided", "function", "name", "meta", "_tic", "_bp", "_n")
+                 "scan_id", "centroided", "function", "name", "meta", "_tic", "_bp", "_n", "_purity")
 
     def __init__(self, run, row):
+        self._purity = np.nan
         self._run = run
         self.ms_level = int(row["ms_level"])
         self.rt = float(row["rt"])

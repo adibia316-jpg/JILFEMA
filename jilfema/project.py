@@ -25,7 +25,7 @@ STORE = "_jilfema_kept_widgets"
 PAGE_OF = "_jilfema_key_page"
 # session values saved besides the kept widget settings (all plain text/numbers)
 EXTRA_KEYS = ["nav_page", "data_name", "rep_title", "rep_author", "rep_project", "rep_summary", "help_chat",
-              "help_chat_ctx", "ec_workbook", "validation_method_keys", "ms_uncertainty_inputs", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "bibliography_records", "ep_epi_records", "ep_chart_labels", "tb_records", "ec_extra_records", "ec_source_records", "ep_endpoint_choices", "moa_records", "seq_source_metadata", "seq_online_reference_fasta", "seq_online_reference_metadata"]
+              "help_chat_ctx", "workspace_scope", "ecotox_exclusion_records", "ec_workbook", "validation_method_keys", "ms_uncertainty_inputs", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "bibliography_records", "ep_epi_records", "ep_chart_labels", "tb_records", "ec_extra_records", "ec_source_records", "ep_endpoint_choices", "moa_records", "seq_source_metadata", "seq_online_reference_fasta", "seq_online_reference_metadata"]
 
 
 # ------------------------------------------------------------------------------------------------ encoding
@@ -110,7 +110,7 @@ def build(S, name="project"):
     buf = io.BytesIO()
     df = S.get("df")
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        manifest = {"format": FORMAT, "jilfema": __version__, "name": name,
+        manifest = {"format": FORMAT, "jilfema": __version__, "name": name, "project_id": S.get("project_id"),
                     "saved": dt.datetime.now().isoformat(timespec="seconds"),
                     "data": None if df is None else {"name": S.get("data_name", ""), "rows": int(df.shape[0]),
                                                      "columns": int(df.shape[1]),
@@ -125,6 +125,12 @@ def build(S, name="project"):
         if not loaded_evidence.empty:
             saved_extra['compound_evidence_records']=_enc(loaded_evidence.astype(object).where(pd.notna(loaded_evidence),None).to_dict('records'))
         saved_extra["property_workspace_tables"]={k:df_to_json(S[k]) for k in PROPERTY_TABLES if isinstance(S.get(k),pd.DataFrame)}
+        saved_extra["workspace_inputs"] = {
+            scope: {"data": df_to_json(item["df"]) if isinstance(item.get("df"), pd.DataFrame) else None,
+                    "name": str(item.get("data_name", ""))}
+            for scope, item in S.get("workspace_inputs", {}).items()
+            if scope != S.get("workspace_scope")
+        }
         settings = {"kept": _enc(dict(S.get(STORE, {}))), "pages": dict(S.get(PAGE_OF, {})),
                     "extra": saved_extra}
         z.writestr("settings.json", json.dumps(settings))
@@ -177,6 +183,20 @@ def read(data):
         res['property_tables']={k:df_from_json(v) for k,v in workspace_tables.items() if k in PROPERTY_TABLES}
     except (ValueError,TypeError,KeyError) as exc:
         raise ValueError('Invalid saved property workspace table.') from exc
+    res["workspace_inputs"] = {}
+    saved_inputs = res["settings"].get("extra", {}).get("workspace_inputs", {})
+    if not isinstance(saved_inputs, dict):
+        raise ValueError("Invalid saved section inputs in project.")
+    try:
+        for scope, item in saved_inputs.items():
+            if scope in ("ms", "ecotox", "general"):
+                if not isinstance(item, dict):
+                    raise ValueError("Invalid section input table.")
+                res["workspace_inputs"][scope] = {"data_name": item.get("name", "")}
+                if item.get("data") is not None:
+                    res["workspace_inputs"][scope]["df"] = df_from_json(item["data"])
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+        raise ValueError("Invalid saved section input table.") from exc
     if "quant.npz" in binary:
         from jilfema.ms import quant
         try:
@@ -191,7 +211,9 @@ def read(data):
 
 def apply(S, proj):
     """Put an opened project into the session-state mapping S (replacing the current session's work)."""
-    from jilfema import activity
+    from jilfema import activity, workspaces
+    workspaces.stash(S)
+    workspaces.clear(S)
     for key in PROPERTY_TABLES+('property_workspace_tables',):
         S.pop(key,None)
     # Isolate source-choice widgets from the session being replaced.
@@ -218,6 +240,8 @@ def apply(S, proj):
     for k, v in proj["settings"].get("extra", {}).items():
         S[k] = v
     S.update(proj.get("property_tables",{}))
+    S["workspace_inputs"] = proj.get("workspace_inputs", {})
+    workspaces.loaded_identity(S, proj["manifest"])
     if proj["df"] is not None:
         S["df"] = proj["df"]
         S["data_name"] = (proj["manifest"].get("data") or {}).get("name", "project data")
@@ -253,18 +277,20 @@ def autosave(S, min_interval=30):
     """Save the session to ~/.jilfema/autosave.jilfema when something changed (at most every min_interval s)."""
     from jilfema.activity import fingerprint
     property_versions={k:fingerprint(S[k]) for k in PROPERTY_TABLES if isinstance(S.get(k),pd.DataFrame)}
-    sig = json.dumps([property_versions,S.get("data_version", 0), len(S.get("report_items", [])), _enc(dict(S.get(STORE, {}))),
+    workspace_versions = {name: fingerprint(item.get("df")) for name, item in S.get("workspace_inputs", {}).items() if isinstance(item.get("df"), pd.DataFrame)}
+    sig = json.dumps([workspace_versions, S.get("project_id"), S.get("project_directory"), S.get("proj_name"), property_versions,S.get("data_version", 0), len(S.get("report_items", [])), _enc(dict(S.get(STORE, {}))),
                       len(S.get("activity_log", [])), _enc({k:S[k] for k in EXTRA_KEYS if k in S})], default=str)
     if sig == S.get("_autosave_sig") or time.time() - S.get("_autosave_t", 0) < min_interval:
         return False
-    if not property_versions and S.get("df") is None and not S.get("report_items") and not any(S.get(k) for k in ("ec_workbook", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "ec_source_records")):
+    if not S.get("workspace_inputs") and not workspaces_valid_project(S) and not property_versions and S.get("df") is None and not S.get("report_items") and not any(S.get(k) for k in ("ec_workbook", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "ec_source_records")):
         return False
-    path = autosave_path()
+    from jilfema import workspaces
+    path = str(workspaces.autosave_file(S)) if workspaces.valid_id(S.get("project_id")) else autosave_path()
     tmp = path + ".tmp"
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(tmp, "wb") as fh:
-            fh.write(build(S, "autosave"))
+            fh.write(build(S, S.get("proj_name") or "autosave"))
         os.replace(tmp, path)
         S["_autosave_sig"], S["_autosave_t"] = sig, time.time()
         S.pop("_autosave_error", None)
@@ -276,3 +302,8 @@ def autosave(S, min_interval=30):
         except OSError:
             pass
         return False
+
+
+def workspaces_valid_project(state):
+    from jilfema.workspaces import valid_id
+    return valid_id(state.get("project_id"))

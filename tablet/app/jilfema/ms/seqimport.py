@@ -27,7 +27,7 @@ TYPE_MAP = {"analyte": "Sample", "unknown": "Sample", "sample": "Sample", "unk":
             "qc": "QC", "check standard": "QC", "chk std": "QC", "spiked": "QC", "spike": "QC",
             "blank": "Blank", "solvent": "Blank", "solvent blank": "Blank", "matrix blank": "Blank",
             "doubleblank": "Blank", "double blank": "Blank", "matrixblank": "Blank", "reagent blank": "Blank",
-            "skip": "Skip", "cal std": "Standard", "calibration standard": "Standard",
+            "skip": "Skip", "calibration standard": "Standard",
             "quality control": "QC", "qc sample": "QC"}
 
 

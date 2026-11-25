@@ -492,8 +492,9 @@ def impute_mixed(L, seed=0, low_quantile=0.25):
     low_quantile of the feature means: probably below the detection limit) or missing-at-random (otherwise), then
     imputed with half of the feature minimum and with random forest respectively (the idea of MAI, Dekermanjian et
     al. 2022, with a simple classification rule)."""
-    means = np.nanmean(L, axis=1)
-    thr = np.nanquantile(means, low_quantile)
+    counts = np.sum(np.isfinite(L), axis=1)
+    means = np.divide(np.nansum(L, axis=1), counts, out=np.full(len(L), np.nan), where=counts > 0)
+    thr = np.nanquantile(means, low_quantile) if np.isfinite(means).any() else np.nan
     mnar_rows = means <= thr
     rf = _missforest(L, seed)
     with np.errstate(all="ignore"), __import__("warnings").catch_warnings():

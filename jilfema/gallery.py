@@ -77,7 +77,7 @@ def _export(fig, fmt="PNG", w_cm=17.0, h_cm=11.0, dpi=300):
     w, h = round(w_cm * PX_PER_CM), round(h_cm * PX_PER_CM)
     g.update_layout(width=w, height=h)
     if fmt == "Interactive HTML":
-        return g.to_html(include_plotlyjs=True, full_html=True, config={"displaylogo": False}).encode(), "html"
+        return g.to_html(include_plotlyjs=True, full_html=True, config={"displaylogo": False, "displayModeBar": False}).encode(), "html"
     from jilfema import report
     ext = fmt.lower().replace("jpeg", "jpg")
     if report.chart_engine_status()[0]:

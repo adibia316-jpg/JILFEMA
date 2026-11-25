@@ -13,6 +13,7 @@ shown while you use JILFEMA, so a native speaker can translate exactly what is n
 """
 
 import functools
+import inspect
 import json
 import os
 
@@ -204,18 +205,46 @@ def ai_instruction():
 _TEXT_FIRST = ["title", "header", "subheader", "caption", "markdown", "info", "success", "warning", "error",
                "button", "download_button", "checkbox", "toggle", "radio", "selectbox", "multiselect", "slider",
                "select_slider", "number_input", "text_input", "text_area", "file_uploader", "expander", "popover",
-               "metric", "form_submit_button", "date_input", "color_picker", "toast"]
+               "metric", "form_submit_button", "date_input", "color_picker", "toast", "segmented_control", "pills", "text", "write", "data_editor"]
 _patched = {"done": False}
 
 
+def display(text):
+    from jilfema.presentation import plain
+    return plain(t(text))
+
+
 def _wrap(fn):
+    parameters = list(inspect.signature(fn).parameters)
+    positions = [name for name in parameters if name != "self"]
+    options_widget = fn.__name__ in ("radio", "selectbox", "multiselect", "select_slider", "segmented_control", "pills")
+    fmt_position = positions.index("format_func") if "format_func" in positions else None
+
     @functools.wraps(fn)
     def inner(self, *args, **kwargs):
+        from jilfema.presentation import plain
+        if fn.__name__ in ("button", "download_button", "form_submit_button", "file_uploader", "data_editor") and kwargs.get("key"):
+            session = _session()
+            if session is not None:
+                transient = session.setdefault("_jilfema_transient_keys", [])
+                if kwargs["key"] not in transient:
+                    transient.append(kwargs["key"])
         if args and isinstance(args[0], str):
-            args = (t(args[0]),) + args[1:]
+            args = (plain(t(args[0]), action=fn.__name__ in ("button", "download_button", "form_submit_button")),) + args[1:]
         for kw in ("label", "body", "help", "placeholder"):
             if isinstance(kwargs.get(kw), str):
-                kwargs[kw] = t(kwargs[kw])
+                kwargs[kw] = plain(t(kwargs[kw]), action=kw == "label" and fn.__name__ in ("button", "download_button"))
+        if "icon" in kwargs:
+            kwargs["icon"] = None
+        if options_widget and fmt_position is not None:
+            positional = len(args) > fmt_position
+            formatter = args[fmt_position] if positional else kwargs.get("format_func")
+            def formatted(value):
+                return display((formatter or str)(value))
+            if positional:
+                args = args[:fmt_position] + (formatted,) + args[fmt_position + 1:]
+            else:
+                kwargs["format_func"] = formatted
         return fn(self, *args, **kwargs)
     return inner
 
@@ -223,7 +252,7 @@ def _wrap(fn):
 def _wrap_tabs(fn):
     @functools.wraps(fn)
     def inner(self, tabs, *args, **kwargs):
-        return fn(self, [t(x) for x in tabs], *args, **kwargs)
+        return fn(self, [display(x) for x in tabs], *args, **kwargs)
     return inner
 
 
@@ -245,7 +274,7 @@ def install():
     st.tabs = main.tabs
     if hasattr(st, "toast") and not hasattr(st.toast, "__self__"):  # st.toast is a plain function
         orig_toast = st.toast
-        st.toast = functools.wraps(orig_toast)(lambda body, *a, **k: orig_toast(t(body), *a, **k))
+        st.toast = functools.wraps(orig_toast)(lambda body, *a, **k: orig_toast(display(body), *a, **k))
     _patched["done"] = True
 
 

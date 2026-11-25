@@ -116,7 +116,7 @@ def mixed_page(df):
                  + ("The groups differ: keep the random effect." if p < 0.05 else
                     "No clear group effect; an ordinary regression gives similar results."))
     with st.expander("Fixed-effect bootstrap test · Gaussian mixed model"):
-        from jilfema.mixed_inference import fixed_term_bootstrap, design_info
+        from jilfema.mixed_inference import design_info, fixed_term_bootstrap
         terms = [t for t in design_info(res).term_names if t != "Intercept"]
         term = st.selectbox("Fixed-effect term to test jointly", terms, key="mm_boot_term")
         repetitions = st.number_input("Bootstrap repetitions", 99, 999, 199, step=100, key="mm_boot_n")
@@ -124,19 +124,29 @@ def mixed_page(df):
                    "This is a parametric Gaussian-model test, not Kenward–Roger/Satterthwaite inference. "
                    "Few independent groups, model misspecification and boundary fits remain limitations. "
                    "Runs locally and may take several minutes. Failed replicates suppress the p-value.")
+        import hashlib
+        signature = hashlib.sha256(pd.util.hash_pandas_object(df, index=True).values.tobytes() +
+                                   repr((response, fixed, group, cats, inter, slope, term, repetitions)).encode()).hexdigest()
+        if st.session_state.get("mm_boot_signature") != signature:
+            st.session_state.pop("mm_boot_result", None)
         if st.button("Run fixed-effect bootstrap", key="mm_boot_go"):
             try:
                 with st.spinner("Fitting simulated reduced and full models…"):
                     result, draws = fixed_term_bootstrap(res, term, int(repetitions))
                 from jilfema.modules.validation_tools import remember_reference
                 remember_reference("parambootstrap", "statsmodels")
-                st.dataframe(pd.DataFrame([result]), hide_index=True)
-                if result["Failed repetitions"]:
-                    st.warning("At least one simulated fit failed; no bootstrap p-value is reported. Review the design/model.")
-                download_df(pd.DataFrame([result]), "mixed_bootstrap_test")
-                download_df(pd.DataFrame({"Simulated null LR": draws}), "mixed_bootstrap_distribution")
+                st.session_state["mm_boot_result"] = (result, draws)
+                st.session_state["mm_boot_signature"] = signature
             except ValueError as exc:
                 st.error(str(exc))
+        saved = st.session_state.get("mm_boot_result")
+        if saved is not None:
+            result, draws = saved
+            st.dataframe(pd.DataFrame([result]), hide_index=True)
+            if result["Failed repetitions"]:
+                st.warning("At least one simulated fit failed; no bootstrap p-value is reported. Review the design/model.")
+            download_df(pd.DataFrame([result]), "mixed_bootstrap_test")
+            download_df(pd.DataFrame({"Simulated null LR": draws}), "mixed_bootstrap_distribution")
     _diagnostics(res.fittedvalues, res.resid, "mm")
     if cont:
         x = cont[0]
