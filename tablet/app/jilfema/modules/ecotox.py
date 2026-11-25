@@ -132,6 +132,7 @@ def dose_response_page(df):
         return
     from jilfema.ecotox_exclusions import panel as exclusion_panel
     included = exclusion_panel(df)
+    original_groups = d["group"].copy()
     for key in ("x", "y", "r", "n", "group"):
         if key in d:
             d[key] = d[key].iloc[included]
@@ -194,7 +195,9 @@ def dose_response_page(df):
                 rows.append(row)
     res = pd.DataFrame(rows)
     res["Observations retained"] = [len(fits[(r["Group"], r["Model"])].x) for r in rows]
-    res["Observations excluded by review"] = int((~included).sum())
+    res["Observations excluded by review"] = [
+        int(((original_groups == row["Group"]).to_numpy() & ~included).sum()) for row in rows
+    ]
     context = st.session_state.get("_ec_sheet_context", {})
     for column, value in reversed(list(context.items())):
         res.insert(0, column, value)

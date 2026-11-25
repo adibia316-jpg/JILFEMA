@@ -61,7 +61,7 @@ jobs:
             tests=(tests/test_validation_extensions.py tests/test_local_workbench.py)
           fi
           if [[ "$JILFEMA_TEST_SUITE" == "Workbook and file IO" ]]; then
-            tests=(tests/test_ecotox_workbook.py tests/test_ecotox_validation.py tests/test_ecotox_many_control.py tests/test_growth.py tests/test_sequence_import.py tests/test_project.py tests/test_workflow_ui.py tests/test_workflow_reliability.py tests/test_app_audit.py tests/test_help.py tests/test_tablet.py)
+            tests=(tests/test_projects_and_exclusions.py tests/test_review_result_persistence.py tests/test_ecotox_workbook.py tests/test_ecotox_validation.py tests/test_ecotox_many_control.py tests/test_growth.py tests/test_sequence_import.py tests/test_project.py tests/test_workflow_ui.py tests/test_workflow_reliability.py tests/test_app_audit.py tests/test_help.py tests/test_tablet.py)
           fi
           for t in "${tests[@]}"; do
             echo "::group::$t"

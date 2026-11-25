@@ -171,11 +171,13 @@ st.session_state['_seq'] = 0
 x = np.repeat([0., .1, .3, 1., 3., 10.], 3)
 y = 100 / (1 + (x / 2)**1.5) + np.random.default_rng(4).normal(0, .2, len(x))
 y[5] = 900
-frame = pd.DataFrame({'Concentration':x,'Response':y})
+frame = pd.DataFrame({'Concentration':x,'Response':y,'Substance':'A'})
+other = pd.DataFrame({'Concentration':x,'Response':100 / (1 + (x / 2)**1.5),'Substance':'B'})
+frame = pd.concat([frame, other],ignore_index=True)
 if 'configured' not in st.session_state:
     st.session_state['configured'] = True
     st.session_state.update(dr_x='Concentration',dr_y='Response',dr_models=['Log-logistic'],
-                            dr_lim='4 parameters: estimate both levels',dr_ecx='10, 50')
+                            dr_lim='4 parameters: estimate both levels',dr_ecx='10, 50',dr_group='Substance')
     st.session_state['ecotox_exclusion_records'] = {E.identity(st.session_state,frame):
         [{'Row':6,'Exclude':True,'Reason':'Documented synthetic dispensing error'}]}
 st.session_state['raw_test_frame'] = frame.copy()
@@ -187,10 +189,14 @@ st.session_state['ecx_test_result'] = result
     assert not app.exception
     result = app.session_state["ecx_test_result"]
     assert set(result["Endpoint"]) == {"EC10", "EC50"}
-    assert (result["Observations retained"] == 17).all()
-    assert (result["Observations excluded by review"] == 1).all()
+    a = result[result['Group'] == 'A']
+    b = result[result['Group'] == 'B']
+    assert (a["Observations retained"] == 17).all()
+    assert (a["Observations excluded by review"] == 1).all()
+    assert (b["Observations retained"] == 18).all()
+    assert (b["Observations excluded by review"] == 0).all()
     assert app.session_state["raw_test_frame"]["Response"].iloc[5] == 900
-    ec50 = result.loc[result["Endpoint"] == "EC50", "Estimate (mg/L)"].iloc[0]
+    ec50 = a.loc[a["Endpoint"] == "EC50", "Estimate (mg/L)"].iloc[0]
     assert abs(ec50 - 2) < 0.05
 
 
