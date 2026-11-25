@@ -1,5 +1,5 @@
 {
- "version": "33e2b8a84212",
+ "version": "f39d59aad179",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -24,9 +24,11 @@
   "jilfema/ecotox.py",
   "jilfema/ecotox_endpoints.py",
   "jilfema/ecotox_sources.py",
+  "jilfema/ecotox_workbook.py",
   "jilfema/endpoint_display.py",
   "jilfema/episuite.py",
   "jilfema/explain.py",
+  "jilfema/file_exports.py",
   "jilfema/gallery.py",
   "jilfema/growth.py",
   "jilfema/guide_text.py",
@@ -82,6 +84,7 @@
   "jilfema/modules/ecotox.py",
   "jilfema/modules/ecotox_endpoints_page.py",
   "jilfema/modules/ecotox_sources_page.py",
+  "jilfema/modules/ecotox_workbook_page.py",
   "jilfema/modules/endpoint_display.py",
   "jilfema/modules/episuite_page.py",
   "jilfema/modules/gallery_page.py",

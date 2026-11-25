@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.26 · Ecotox workbook sheets and local file sizes
+
+- Switch experimental dose-response worksheets in one workbook, copy settings to an explicit subset, then edit each sheet independently.
+- Validate mapped columns before copying; preserve workbook/sheet identity in curves and results; save/reopen workbook data and per-sheet settings through projects and autosave.
+- Configure desktop uploads at 30 GiB and add atomic chunked local CSV exports with a 30 GiB ceiling. Format, memory, project, online-service and small-workbench limits remain separate and documented.
+- Update Help, Word guides, tablet source and regression checks. No new dependencies or paid services.
+
 ## 1.0.25 · Independent validation and MS uncertainty
 
 - Add nested/grouped PLS component selection and split-conformal PCA monitoring with separate training/calibration/evaluation datasets.

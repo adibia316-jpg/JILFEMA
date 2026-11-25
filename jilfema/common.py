@@ -289,8 +289,30 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 def download_df(df, name, label="Download table (CSV)", key=None):
     """CSV and Excel downloads plus an 'add to report' button for a results table."""
-    c = st.columns([1.3, 1.3, 1.6, 2])
     index = not isinstance(df.index, pd.RangeIndex)
+    from jilfema.platform import IS_BROWSER
+    if not IS_BROWSER:
+        large = int(df.memory_usage(deep=True).sum()) > 64 * 1024**2
+        with st.container():
+            local = st.checkbox("Local CSV export · save directly to disk", value=large,
+                                key=report.next_key(f"local_export_{key or name}"))
+            if local:
+                from jilfema.file_exports import write_csv
+                st.caption("Writes CSV in chunks, up to 30 GiB, without making a complete download byte copy. "
+                           "The input table must still fit in memory. Excel, report and project limits are separate.")
+                destination = st.text_input("Destination CSV path", value=f"{name}.csv",
+                                           key=report.next_key(f"local_path_{key or name}"))
+                overwrite = st.checkbox("Overwrite an existing destination file", False,
+                                       key=report.next_key(f"local_overwrite_{key or name}"))
+                if st.button("Save CSV to local disk", key=report.next_key(f"local_save_{key or name}")):
+                    try:
+                        result = write_csv(df, destination, index=index, overwrite=overwrite)
+                        st.success(f"Saved {result['Rows']} rows to {result['Path']}")
+                    except (OSError, ValueError) as exc:
+                        st.error(str(exc))
+        if local:
+            return
+    c = st.columns([1.3, 1.3, 1.6, 2])
     from jilfema import activity
     c[0].download_button(label, df.to_csv(index=index).encode("utf-8"), f"{name}.csv", "text/csv",
                          key=report.next_key(f"csv_{key or name}"), on_click=activity.log,

@@ -185,6 +185,10 @@ def dose_response_page(df):
                 row["Note"] = ("extrapolated beyond tested range" if est < pos.min() or est > pos.max() else "")
                 rows.append(row)
     res = pd.DataFrame(rows)
+    context = st.session_state.get("_ec_sheet_context", {})
+    for column, value in reversed(list(context.items())):
+        res.insert(0, column, value)
+        comp.insert(0, column, value)
     show_best = st.toggle("Show only the best model per group", True, key="dr_best")
     view = res[res["Best (lowest AIC)"]] if show_best else res
     st.subheader("Effect concentrations")
@@ -211,6 +215,8 @@ def dose_response_page(df):
         st.dataframe(f.param_table().style.format(precision=4), hide_index=True)
         st.caption("Model: y = d + (c − d)·F(b·(ln x − ln e)); for the log-logistic and log-normal models e is the "
                    "EC50." + (f" Heterogeneity factor {f.heterogeneity:.2f}." if f.kind == "quantal" else ""))
+
+    return res
 
 
 def _noec_for(d, m):
@@ -398,7 +404,9 @@ def curve_charts(d, fits, best, models, xs):
                          range=[np.log10(xleft), np.log10(grid[-1])], showgrid=sty["gridlines"],
                          minor=dict(showgrid=sty["gridlines"]), ticks="outside", showline=True, linecolor="#333")
         fig.update_yaxes(showgrid=sty["gridlines"], ticks="outside", showline=True, linecolor="#333", zeroline=False)
-        fig.update_layout(title=dict(text=sty["title"] or auto, x=0.5, xanchor="center"), yaxis_title=sty["ylab"],
+        sheet_label = st.session_state.get("_ec_sheet_label", "")
+        title = (sheet_label + " · " if sheet_label else "") + (sty["title"] or auto)
+        fig.update_layout(title=dict(text=title, x=0.5, xanchor="center"), yaxis_title=sty["ylab"],
                           height=520, showlegend=True, legend=dict(LEGEND[sty["legend"]], bgcolor="rgba(255,255,255,0.8)",
                                                                    bordercolor="#dde", borderwidth=1))
         show_fig(fig)
@@ -1110,6 +1118,10 @@ def render(df):
     fn = function_picker("Function", FUNCTIONS, "et_function", GUIDE)
     from jilfema.reference_sites import panel as reference_panel
     reference_panel('ecotox','ecotox_reference_sites')
+    if fn == FUNCTIONS[0]:
+        from jilfema.modules.ecotox_workbook_page import render as workbook_page
+        workbook_page(df, dose_response_page)
+        return
     if fn == "🌐 Phenotype & observed effects":
         from jilfema.modules.biology_online import phenotype_page
         phenotype_page()

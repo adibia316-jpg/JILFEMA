@@ -4,7 +4,7 @@ gatherUsageStats = false
 [server]
 headless = false
 address = "localhost"
-maxUploadSize = 10240  # MiB; 10 GiB per file
+maxUploadSize = 30720  # MiB; 30 GiB per file
 
 [theme]
 base = "light"

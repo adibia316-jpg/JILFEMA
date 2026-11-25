@@ -174,7 +174,7 @@ def import_page():
             " **Vendor raw data opens directly:** give the path of a Waters .raw folder, a Thermo .raw file or an "
             "Agilent .d folder below (or upload a Thermo .raw). Waters full-scan/MSᴱ data are decoded directly; other "
             "data and acquisition modes are converted in the background (needs ProteoWizard or ThermoRawFileParser). "
-            "Uploads accept up to 10 GB per file. For files near this size, use a local path or linked sample list "
+            "Uploads accept up to 30 GiB per file. For files near this size, use a local path or linked sample list "
             "to avoid the browser upload buffer; large mzML/mzXML files are indexed on disk."))
         ups = st.file_uploader("Upload files", accept_multiple_files=True, key="ms_upload",
                                type=["mzml", "mzxml", "mgf", "msp", "csv", "txt", "gz"] +

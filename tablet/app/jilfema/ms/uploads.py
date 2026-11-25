@@ -26,7 +26,7 @@ def stage_upload(upload, folder=None, max_bytes=MAX_UPLOAD_BYTES, chunk_bytes=UP
         raise ValueError('Upload limits must be positive.')
     declared = getattr(upload, 'size', None)
     if declared is not None and declared > max_bytes:
-        raise ValueError('The upload exceeds the 10 GB per-file limit.')
+        raise ValueError('The upload exceeds the 30 GiB per-file limit.')
     name = str(upload.name).replace('\\', '/').rsplit('/', 1)[-1]
     position = upload.tell()
     path = None
@@ -43,7 +43,7 @@ def stage_upload(upload, folder=None, max_bytes=MAX_UPLOAD_BYTES, chunk_bytes=UP
                     break
                 size += len(chunk)
                 if size > max_bytes:
-                    raise ValueError('The upload exceeds the 10 GB per-file limit.')
+                    raise ValueError('The upload exceeds the 30 GiB per-file limit.')
                 digest.update(chunk)
                 file.write(chunk)
         staged = StagedUpload(path, name, size, digest.hexdigest())

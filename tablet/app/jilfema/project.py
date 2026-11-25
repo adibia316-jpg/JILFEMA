@@ -25,7 +25,7 @@ STORE = "_jilfema_kept_widgets"
 PAGE_OF = "_jilfema_key_page"
 # session values saved besides the kept widget settings (all plain text/numbers)
 EXTRA_KEYS = ["nav_page", "data_name", "rep_title", "rep_author", "rep_project", "rep_summary", "help_chat",
-              "help_chat_ctx", "validation_method_keys", "ms_uncertainty_inputs", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "bibliography_records", "ep_epi_records", "ep_chart_labels", "tb_records", "ec_extra_records", "ec_source_records", "ep_endpoint_choices", "moa_records", "seq_source_metadata", "seq_online_reference_fasta", "seq_online_reference_metadata"]
+              "help_chat_ctx", "ec_workbook", "validation_method_keys", "ms_uncertainty_inputs", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "bibliography_records", "ep_epi_records", "ep_chart_labels", "tb_records", "ec_extra_records", "ec_source_records", "ep_endpoint_choices", "moa_records", "seq_source_metadata", "seq_online_reference_fasta", "seq_online_reference_metadata"]
 
 
 # ------------------------------------------------------------------------------------------------ encoding
@@ -142,6 +142,8 @@ def build(S, name="project"):
         if S.get("qb_xics"):  # a processed quantitation batch: reopens without the raw files
             from jilfema.ms import quant
             z.writestr("quant.npz", quant.batch_to_bytes(S))
+        if sum(item.file_size for item in z.infolist()) > MAX_UNPACKED:
+            raise ValueError("The project exceeds the 1 GB unpacked archive limit. Export large tables to local CSV and keep raw acquisitions in linked local folders.")
     return buf.getvalue()
 
 
@@ -202,7 +204,7 @@ def apply(S, proj):
         if k in S:
             del S[k]
     for key in list(S.keys()):
-        if str(key).startswith(("mv_editor_", "mv_upload", "dossier_", "rq_", "msu_", "nested_")) or key in ("validation_method_keys", "ms_uncertainty_inputs", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records"):
+        if str(key).startswith(("mv_editor_", "mv_upload", "dossier_", "rq_", "msu_", "nested_", "ecwb_", "_ec_")) or key in ("ec_workbook", "validation_method_keys", "ms_uncertainty_inputs", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records"):
             del S[key]
     S["mv_revision"] = int(S.get("mv_revision", 0))+1
     kept = proj["settings"].get("kept", {})
@@ -255,16 +257,22 @@ def autosave(S, min_interval=30):
                       len(S.get("activity_log", [])), _enc({k:S[k] for k in EXTRA_KEYS if k in S})], default=str)
     if sig == S.get("_autosave_sig") or time.time() - S.get("_autosave_t", 0) < min_interval:
         return False
-    if not property_versions and S.get("df") is None and not S.get("report_items") and not any(S.get(k) for k in ("mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "ec_source_records")):
+    if not property_versions and S.get("df") is None and not S.get("report_items") and not any(S.get(k) for k in ("ec_workbook", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "ec_source_records")):
         return False
     path = autosave_path()
+    tmp = path + ".tmp"
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
         with open(tmp, "wb") as fh:
             fh.write(build(S, "autosave"))
         os.replace(tmp, path)
         S["_autosave_sig"], S["_autosave_t"] = sig, time.time()
+        S.pop("_autosave_error", None)
         return True
-    except OSError:
+    except (OSError, ValueError) as exc:
+        S["_autosave_error"] = str(exc)
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
         return False

@@ -20,7 +20,7 @@ def rejects(fn):
 def test_upload_limit_and_chunked_staging():
     import launch
     config=tomllib.loads((Path(__file__).resolve().parents[1]/'.streamlit/config.toml').read_text())
-    assert MAX_UPLOAD_MB==10240 and MAX_UPLOAD_BYTES==10*1024**3
+    assert MAX_UPLOAD_MB==30720 and MAX_UPLOAD_BYTES==30*1024**3
     assert launch.FLAGS['server.maxUploadSize']==config['server']['maxUploadSize']==MAX_UPLOAD_MB
     class Upload(io.BytesIO):
         name='run.mzML'

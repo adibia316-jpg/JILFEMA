@@ -170,8 +170,12 @@ def project_box(sb):
         st.caption("Saves the data, the settings of every page, the report contents and the activity log in one "
                    "file to continue later or share. Loaded MS files are listed by name only (reload them).")
         if st.button("💾 Prepare the project file", key="proj_build"):
-            S["_proj_bytes"] = project.build(S, name)
-            activity.log("Project saved", f"{name}{project.SUFFIX}")
+            S.pop("_proj_bytes", None)
+            try:
+                S["_proj_bytes"] = project.build(S, name)
+                activity.log("Project saved", f"{name}{project.SUFFIX}")
+            except (OSError, ValueError) as exc:
+                st.error(str(exc))
         if S.get("_proj_bytes"):
             st.caption("Prepared snapshot: prepare again after editing the project.")
             safe = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in name).strip() or "project"
@@ -184,6 +188,8 @@ def project_box(sb):
             st.checkbox("Autosave to this computer", True, key="proj_autosave",
                         help=f"Every change is kept in {project.autosave_path()} (only on this computer), so the "
                              "last session can be restored after closing JILFEMA.")
+            if S.get("_autosave_error"):
+                st.warning("Autosave did not complete: " + S["_autosave_error"])
             path = project.autosave_path()
             if os.path.exists(path) and not S.get("_autosave_t"):
                 when = dt.datetime.fromtimestamp(os.path.getmtime(path)).strftime("%d %b %H:%M")
@@ -224,6 +230,8 @@ def sidebar():
             sheets = pd.ExcelFile(up).sheet_names
             sheet = sb.selectbox("Sheet", sheets, key=f"sheet_{up.file_id}")
             up.seek(0)
+            if st.session_state.get("_ec_excel_upload", {}).get("File id") != up.file_id:
+                st.session_state["_ec_excel_upload"] = {"Name": up.name, "Data": up.getvalue(), "File id": up.file_id}
         except Exception as exc:
             sb.error(f"Could not read workbook: {exc}")
             up = None

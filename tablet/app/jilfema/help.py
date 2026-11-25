@@ -1,6 +1,17 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### Ecotox workbooks and larger local data files · 1.0.26
+Ecotoxicology → Dose-response (EC10, EC50) now offers Analyse workbook sheets. Upload one Excel workbook there, or use the one loaded in the sidebar. Each compound can have its own worksheet using the same column arrangement. Choose Sheets to include and Sheet / compound to switch between data, curves and results. The data preview can show all rows. Sheets remain separate; measurements and controls are never pooled across compounds.
+
+Configure concentration, response/count columns, units, grouping, models, ECx, confidence intervals and chart appearance on the active sheet. Select exactly which Sheets to receive the settings, then Apply current settings to selected sheets. Incompatible mappings are skipped with a reason. The copy is a snapshot: afterwards every sheet can be edited independently, and later edits are not automatically synchronised. Applying again deliberately replaces the target sheets' previous settings. Derived parameter-inspection choices stay sheet-specific. Review that units, control conventions and assay meanings really match; equal column names do not establish biological equivalence.
+
+Switch to each selected sheet to fit/review it. Combined results from reviewed sheets retains workbook and worksheet labels in every row; it contains selected sheets already fitted, not a claim that unvisited sheets have been processed. Applying settings invalidates prior target results until those sheets are reviewed again. Save a .jilfema project to retain loaded worksheet data and each sheet's settings/results; workbook-only changes also trigger autosave. This new workflow covers experimental concentration-response and its biomass-to-growth-rate option, not every other ecotox submodule or automatic classification of QSAR workbooks.
+
+Desktop upload configuration is now 30 GiB per file (30720 MiB; restart required). MS local paths and linked sample lists avoid browser upload buffering. Local MS-format export already writes to disk; generic result tables now offer Local CSV export · save directly to disk. The CSV writer uses chunks, a 30 GiB output ceiling and a temporary file, preserving an existing destination if the write fails. Tables above 64 MiB estimated in-memory size default to this local mode. The table itself must still fit in RAM.
+
+This is not a guarantee that every 30 GiB file works on every laptop. Browser buffering, available RAM/disk and format limits still apply; physical 30 GiB transfers have not been benchmarked. XLSX has its own row limits. Project archives retain the 1 GB unpacked protection. The small independent validation workbench retains its 8 MiB request limit, and online API/model limits are separate. Very large acquisition files should use local paths, indexed reading and local exports rather than a browser download.
+
 ### Independent validation and MS uncertainty · 1.0.25
 All new calculations use the existing free scientific stack. No paid licence, subscription or extra runtime dependency is required. Internet access is not needed for these calculations once the app dependencies are installed.
 
@@ -427,12 +438,12 @@ Non-target setup receives sample groups, batch and sequence order, with standard
 from study samples. Review those roles before processing. Paths refer to the computer running JILFEMA;
 this workflow is not available in the tablet browser build.
 
-The desktop upload limit is now **10 GB per file** (10240 MiB; restart after updating).
+The desktop upload limit is now **30 GiB per file** (30720 MiB; restart after updating).
 Browser uploads still consume memory; for large acquisitions prefer local paths or linked sample lists,
 which bypass the browser upload buffer. Upload staging hashes and writes bounded chunks, skips already
 loaded uploads and requires explicit retry after failures. Compressed mzML/mzXML use indexed reads,
 with expanded disk caches separated by source path, size and modification time. Allow sufficient disk
-space for decompression and indexes. The limit is configured and browser-checked; a physical 10 GB
+space for decompression and indexes. The limit is configured and browser-checked; a physical 30 GiB
 upload and Windows/vendor-reader validation have not been performed in development.
 
 Project format 2 preserves floating-point table values, including trace concentrations, and nanosecond

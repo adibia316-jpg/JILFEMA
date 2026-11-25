@@ -31,6 +31,10 @@ scan-time behaviour, candidate evidence and detailed import instructions.
 
 Run `start_windows_workbench.bat` (or `python workbench.py`) for a small local validation interface with CSV preview, nested PLS, calibrated PCA, charts and downloadable review records. It uses the existing free dependencies and local assets. The complete MS/ecotoxicology application remains available through `start_windows.bat`. See [the update and its limitations](docs/validation-1.0.25.md).
 
+## Experimental ecotox workbooks
+
+Dose-response now supports one compound per worksheet, a sheet panel, copying settings to a chosen subset, and independent edits after copying. Workbook data/settings/results travel with projects. Desktop uploads are configured at 30 GiB; large tables can use chunked local CSV export. Format, memory and project limits remain separate. See [workflow and limits](docs/workbook-ecotox-1.0.26.md).
+
 ## Updates
 
 See [CHANGELOG.md](CHANGELOG.md) for release history and the in-app Help for workflow instructions.

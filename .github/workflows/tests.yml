@@ -17,7 +17,7 @@ on:
         description: "Tests to run (pull requests always run the full suite)"
         type: choice
         default: "Full suite"
-        options: ["Full suite", "Quantification and endpoint regressions", "Validation extensions only"]
+        options: ["Full suite", "Quantification and endpoint regressions", "Validation extensions only", "Workbook and file IO"]
 
 permissions:
   contents: read
@@ -58,6 +58,9 @@ jobs:
           fi
           if [[ "$JILFEMA_TEST_SUITE" == "Validation extensions only" ]]; then
             tests=(tests/test_validation_extensions.py tests/test_local_workbench.py)
+          fi
+          if [[ "$JILFEMA_TEST_SUITE" == "Workbook and file IO" ]]; then
+            tests=(tests/test_ecotox_workbook.py tests/test_ecotox_validation.py tests/test_ecotox_many_control.py tests/test_growth.py tests/test_sequence_import.py tests/test_project.py tests/test_workflow_ui.py tests/test_workflow_reliability.py tests/test_app_audit.py tests/test_help.py tests/test_tablet.py)
           fi
           for t in "${tests[@]}"; do
             echo "::group::$t"
@@ -115,4 +118,5 @@ jobs:
           python tests/test_release_compat.py
           python tests/test_method_validation.py
           python tests/test_workspace_review.py
+          python tests/test_ecotox_workbook.py
           python tests/test_validation_extensions.py
