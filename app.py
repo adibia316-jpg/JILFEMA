@@ -369,15 +369,10 @@ def project_box(sb):
 def sidebar():
     sb = st.sidebar
     sb.subheader("Workspace")
-    from jilfema import __author__, __copyright__, __version__
+    from jilfema import __author__
 
     with sb.expander("About JILFEMA"):
         st.write(f"Developed by {__author__}")
-        st.caption(f"Version {__version__}")
-        st.caption(__copyright__)
-        st.caption(
-            "Source credits and bibliography: open Report → Credits & references."
-        )
     sb.selectbox(
         "🌐 Language",
         list(i18n.LANGUAGES),

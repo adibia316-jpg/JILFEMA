@@ -13,4 +13,8 @@ if ! cmp -s requirements.txt .venv/requirements.installed; then
     .venv/bin/python -m pip install --disable-pip-version-check -r requirements.txt || { echo "Package installation failed."; exit 1; }
     cp requirements.txt .venv/requirements.installed
 fi
-.venv/bin/python launch.py --browser
+if [ "$#" -gt 0 ]; then
+    .venv/bin/python launch.py "$@"
+else
+    .venv/bin/python launch.py --browser
+fi
