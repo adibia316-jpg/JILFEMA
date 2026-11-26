@@ -1,5 +1,6 @@
 """Official reference destinations. Links are separate from automated data connectors."""
 SITES = [
+ ("TRIDENT", "https://trident.serve.scilifelab.se/", "External EC10/EC50 predictions. Preserve organism/effect, duration, model version and publication; not an installed model or confirmed bundling licence.", "ecotox,prediction"),
  ('MZmine raw data overview', 'https://mzmine.github.io/mzmine_documentation/latest/visualization_modules/raw_data_overview/raw_data_overview.html', 'Linked chromatogram/spectrum interface reference; not an executed dependency.', 'ms'),
  ('Agilent MassHunter quantitative review', 'https://www.agilent.com/en/p/software-informatics/mass-spectrometry/quantitative-analysis', 'Batch and exception review interface reference.', 'ms'),
  ('Thermo TraceFinder 5.0 user guide', 'https://documents.thermofisher.com/TFS-Assets/CMD/manuals/man-xcali-97863-tracefinder-50-user-efs-manxcali97863-en.pdf', 'Quantitation-review layout reference; no vendor equivalence claimed.', 'ms'),

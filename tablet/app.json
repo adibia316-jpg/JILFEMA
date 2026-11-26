@@ -1,5 +1,5 @@
 {
- "version": "6005ded82132",
+ "version": "697493382a85",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -109,6 +109,7 @@
   "jilfema/modules/nontarget_page.py",
   "jilfema/modules/plate_page.py",
   "jilfema/modules/power_page.py",
+  "jilfema/modules/prediction_review_page.py",
   "jilfema/modules/property_sources.py",
   "jilfema/modules/props_page.py",
   "jilfema/modules/qc.py",
@@ -173,6 +174,7 @@
   "jilfema/platform.py",
   "jilfema/plotkit.py",
   "jilfema/power.py",
+  "jilfema/prediction_review.py",
   "jilfema/presentation.py",
   "jilfema/project.py",
   "jilfema/property_evidence.py",

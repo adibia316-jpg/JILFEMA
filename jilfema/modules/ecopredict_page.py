@@ -142,6 +142,8 @@ def page(df=None):
         epi_render(base,labels)
         return
     st.info("Local baseline estimates below are not EPI Suite or ECOSAR outputs. Select EPI Web Suite / ECOSAR above for direct source results.")
+    from jilfema.modules.prediction_review_page import render as review_predictions
+    review_predictions(pd.DataFrame([P.finish(dict(r), ph) for _, r in base.iterrows()]), use_logd)
     res = local_results
     S["ep_result"] = res
     if not st.checkbox('Show the fate/PBT summary and its exports',True,key='ep_show_fate'):

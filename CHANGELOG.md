@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.28 · Prediction reliability and Mac startup verification
+
+- Simplify About to the developer credit while preserving source notices and report bibliography.
+- Add optional endpoint-specific baseline assumption review and independent measured-value benchmarking. Do not score measured overrides as predictions or invent uncertainty intervals.
+- Add an external TRIDENT reference and credit option; no copied model, API connector or changed toxicity equations.
+- Add Mac-only Actions and first-run launcher/server self-test support.
+- Update Help, Word guides, tablet source and targeted regression checks; no new dependencies.
+
 ## 1.0.27 · Named projects, plain interface and auditable ECx exclusions
 
 - Apply the approved badge and plain-text labels, preserving saved canonical page names and scientific symbols. Improve responsive layouts and chart actions.

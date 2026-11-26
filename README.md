@@ -31,6 +31,10 @@ scan-time behaviour, candidate evidence and detailed import instructions.
 
 Run `start_windows_workbench.bat` (or `python workbench.py`) for a small local validation interface with CSV preview, nested PLS, calibrated PCA, charts and downloadable review records. It uses the existing free dependencies and local assets. The complete MS/ecotoxicology application remains available through `start_windows.bat`. See [the update and its limitations](docs/validation-1.0.25.md).
 
+## Prediction reliability review
+
+The local prediction workflow now offers optional assumption checks and an independent comparison with your measured endpoints. Measurements are removed from model inputs before scoring predictions, so measured overrides cannot produce circular perfect agreement. TRIDENT is available as an external reference, with no bundled model or implied API connection. See [scope and verification](docs/prediction-review-and-mac-1.0.28.md).
+
 ## Projects and observation review
 
 Start a named project (automatic Project 1, 2, 3 names are available), choose a local save folder and return to independent MS/ecotox inputs. Experimental ECx fitting supports reversible observation exclusions with required reasons. The approved badge and text labels adapt to smaller windows. See [what changed and practical limits](docs/projects-and-observation-review-1.0.27.md).
