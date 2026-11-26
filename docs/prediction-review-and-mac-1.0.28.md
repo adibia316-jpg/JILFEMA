@@ -13,7 +13,7 @@ Mac verification uses a Mac-only GitHub Actions run: the actual start_mac.comman
 
 ## Verification
 
-Verification results are recorded once the Mac run completes.
+This work is included in the combined 1.0.29 update. The fresh Intel Mac startup and focused follow-up passed; see [the complete verification record](analysis-and-tp-review-1.0.29.md#cross-platform-verification--26-november-2026). Apple Silicon and local Finder security behaviour remain unverified.
 
 ## Interpreting the display
 

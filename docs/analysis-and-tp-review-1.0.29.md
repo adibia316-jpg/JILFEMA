@@ -15,8 +15,30 @@ Prediction review now calls a supplied measured endpoint Experimental value used
 
 ## Verification
 
-Verification results will be recorded after the focused cross-platform run. Reference calculations test software behaviour; real instrument-batch and biological endpoint validation remain necessary.
+The full local run passed all 74 non-tablet test scripts; the separate tablet synchronisation check also passed (75 scripts total). New prediction-review and numerical/TP audit scripts also passed with Streamlit 1.45. Changed-code unused-name/import checks and Python compilation passed. Cross-platform Actions results are recorded below. Reference calculations test software behaviour; real instrument-batch and biological endpoint validation remain necessary.
 
 ## Review scope
 
 The local regression suite covers general statistics, calibration, uncertainty, power, DOE, mixed models, multivariate analysis, ecotox/growth/endpoint workflows, MS readers and quantification, source connectors, reports, projects, workbook settings and tablet synchronisation. A passing suite is not a guarantee that every scientific use case or platform configuration has been validated. No new measured dataset or trained toxicity model is supplied in this release.
+
+## Decisions from the broader review
+
+- Keep current calculations that already agree with independent references; avoid rewriting a section solely to change its appearance or replace a working Python method with an R dependency.
+- Prefer explicit invalid/unavailable results over apparently precise values from unsupported inputs, saturated designs, nonfinite fits or unvalidated models.
+- Prioritise real batch validation and endpoint-matched evidence over increasing the number of model names. Vendor peak-area agreement still needs real acquisitions and matched extraction/integration settings.
+- Preserve compact existing tables and optional review panels. Additional model outputs should retain source and endpoint context instead of creating a second contradictory summary table.
+- Keep advanced ML/spectral engines optional until their benefit, platform support, package versions, trained weights and reuse terms are checked. An open-source framework alone does not provide a validated model.
+- Future CI improvement: split the large scientific UI smoke script from shorter numerical regressions so routine audits can target changed areas without repeatedly paying for long Mac interface runs. The present verification includes that script deliberately; no scheduled Actions were added.
+
+## Cross-platform verification · 26 November 2026
+
+Tested runtime commit: `3188f97d01bcb8ec4d7ad9d1b9dab6dc58a0ebbe`.
+
+- [Linux and Windows Actions run 45860769640](https://github.com/adibia316-jpg/JILFEMA/actions/runs/45860769640): all four jobs passed — the 13-script Analysis and TP audit on both systems, actual Windows launcher installation/import, and older Streamlit compatibility.
+- [Intel Mac Actions run 45860794368](https://github.com/adibia316-jpg/JILFEMA/actions/runs/45860794368): passed all 13 audit scripts. The actual `start_mac.command` created a fresh environment, installed dependencies and started the local server successfully. Runner reported Darwin x86_64 and Python 3.12.10.
+- The earlier full Mac run passed 73 of 74 scripts but failed an exact repeated floating-point equality assertion in PLS validation. The strengthened regression preserves exact fold/component metadata, compares numerical metrics at 1e-12 and independently refits all folds. On the passing follow-up, the maximum repeated-metric difference was 4.440892098500626e-16; the independent fold comparisons passed. No PLS algorithm was changed for this precision issue.
+- Full local suite: 74 non-tablet scripts plus the separate tablet synchronisation check passed (75 scripts). Prediction-review and numerical/TP audit scripts passed with Streamlit 1.45 too. Changed-code unused-name/import checks, compilation and browser demonstration checks passed.
+
+The final follow-up commit changes verification documentation only. No public release, deployment, installer build or tag was created. The source ZIP is rebuilt from its final Git commit and checked against every tracked file and ZIP CRC.
+
+This verifies the tested Intel Mac/Python configuration, not Apple Silicon, all macOS versions or Finder/quarantine prompts on the user's laptop. If double-clicking fails, open Terminal in the extracted folder and run `bash start_mac.command`, using Python 3.12, and retain the error text. Software regressions do not replace matched real-vendor batch comparisons or experimental toxicity validation. The new review improves transparency and input handling; it does not establish new predictive accuracy.
