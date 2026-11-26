@@ -71,6 +71,8 @@ def test_plain_labels_preserve_scientific_symbols_and_canonical_values():
         plain("μg/L · ΔAIC · χ² · [M+H]+ → EC50") == "μg/L · ΔAIC · χ² · [M+H]+ → EC50"
     )
     assert plain("🗑️", action=True) == "Delete"
+    assert plain("◀", action=True) == "Previous"
+    assert plain("▶", action=True) == "Next"
     app = AppTest.from_string("""
 import streamlit as st
 from jilfema import i18n

@@ -8,6 +8,9 @@ from pathlib import Path
 _ATOM = r"[\U0001f000-\U0001faff\u2600-\u27bf\u23f0-\u23f3\u231a\u231b\u2b05-\u2b07\u2b1b\u2b1c\u2b50\u2b55\u25b6\u25c0\u25a6\u2139][\ufe0e\ufe0f]?"
 _ICONS = re.compile(_ATOM + r"(?:\u200d" + _ATOM + r")*")
 _ACTIONS = {
+    "◀": "Previous",
+    "▶": "Next",
+    "🔄": "Refresh",
     "↑": "Move up",
     "↓": "Move down",
     "✕": "Close",

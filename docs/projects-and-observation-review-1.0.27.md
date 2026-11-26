@@ -13,4 +13,13 @@ Review fixes: calculated PCA monitoring, censored-group comparisons and mixed-mo
 
 ## Verification
 
-Local regression tests, actual browser screenshots and GitHub Actions results are recorded after verification. Screenshots use the real app; assay examples are synthetic. No physical 30 GiB transfer or vendor-batch agreement is claimed.
+Verified on 26 November 2026 (Europe/Brussels):
+
+- All 73 standalone test scripts passed locally across the broad run and focused reruns; the tablet source copy matches the desktop source.
+- [Full GitHub Actions suite](https://github.com/adibia316-jpg/JILFEMA/actions/runs/45714381099): passed on Linux and Windows at `54c887176e25729f5d2ef3f6a932e507ed762288`, including older Streamlit and the real Windows launcher/runtime checks.
+- [Final workbook/project checks](https://github.com/adibia316-jpg/JILFEMA/actions/runs/45714998978): all four jobs passed at `3b5c5201b19fdba9a0723c7ca102d43b439ef8b1`. The 13-script Linux/Windows subset covers the final per-group exclusion counts; older Streamlit and Windows launcher checks passed again.
+- The final text-only Previous/Next label refinement passed the local chart/report regression script on current Streamlit and Streamlit 1.45; the tablet copy was rebuilt and checked. No scientific engine changed after the final Actions run.
+- Real browser checks covered 1500, 820 and 480 pixel windows, opening/closing narrow navigation, and absence of horizontal page overflow. The screenshots are from the actual app; assay examples are synthetic.
+- Native Windows folder browsing uses standard Tkinter where available, with an absolute-path text field as the fallback. The native picker and physical iPad hardware have not been manually exercised here.
+
+Raw acquisition files remain external. Compare a real batch for each acquisition method against your vendor results before relying on quantitative agreement. No physical 30 GiB transfer or vendor-batch agreement is claimed. No new runtime dependency, paid service or R installation was added.
