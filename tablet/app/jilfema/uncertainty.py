@@ -74,7 +74,23 @@ DISTRIBUTIONS = {
 
 
 def standard_u(value, kind, k=2.0):
-    return float(DISTRIBUTIONS[kind](float(value), float(k)))
+    value = float(value)
+    if not np.isfinite(value) or value < 0:
+        raise ValueError("Uncertainty must be finite and nonnegative.")
+    if kind not in DISTRIBUTIONS:
+        raise ValueError("Choose a supported uncertainty distribution.")
+    if kind.startswith(("Expanded uncertainty", "Standard deviation")):
+        try:
+            k = float(k)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Enter a positive coverage factor or replicate count.") from exc
+        if not np.isfinite(k) or k <= 0:
+            raise ValueError("The coverage factor or replicate count must be finite and positive.")
+        if kind.startswith("Standard deviation") and (k < 1 or not k.is_integer()):
+            raise ValueError("The number of repeats must be a positive integer.")
+    else:
+        k = 1.0  # not used by this distribution; blank k cells are allowed
+    return float(DISTRIBUTIONS[kind](value, k))
 
 
 # ------------------------------------------------------------------------------------------------ GUM budget
@@ -82,6 +98,16 @@ def budget(formula, inputs):
     """inputs: DataFrame with columns Name, Value, Uncertainty, Type, k (or n), DoF (optional, ∞ if empty).
     Returns (result dict, budget table)."""
     tree, names = compile_model(formula)
+    if not names:
+        y = float(evaluate(tree, {}))
+        if not np.isfinite(y):
+            raise ValueError("The constant model is undefined.")
+        return {"y": y, "u_c": 0., "u_rel %": 0. if y else np.nan, "nu_eff": np.inf,
+                "k": 2., "U": 0., "U_rel %": 0. if y else np.nan}, pd.DataFrame(
+                    columns=["Input", "Value", "Standard uncertainty", "Relative u (%)", "Sensitivity coefficient",
+                             "Contribution u_i(y)", "DoF", "Share of variance (%)"])
+    if inputs["Name"].duplicated().any():
+        raise ValueError("Each uncertainty input name must be unique.")
     inp = inputs.set_index("Name")
     missing = [n for n in names if n not in inp.index]
     if missing:
@@ -89,7 +115,11 @@ def budget(formula, inputs):
     x = {n: float(inp.at[n, "Value"]) for n in names}
     u = {n: standard_u(inp.at[n, "Uncertainty"], inp.at[n, "Type"], inp.at[n, "k"] if "k" in inp else 2.0)
          for n in names}
+    if not all(np.isfinite(v) for v in x.values()):
+        raise ValueError("Model input values must be finite.")
     y = float(evaluate(tree, x))
+    if not np.isfinite(y):
+        raise ValueError("The measurement model is undefined at these input values.")
     rows = []
     for n in names:
         h = max(abs(x[n]) * 1e-6, u[n] * 1e-3, 1e-12)
@@ -98,6 +128,10 @@ def budget(formula, inputs):
         dn[n] -= h
         c = (float(evaluate(tree, up)) - float(evaluate(tree, dn))) / (2 * h)
         dof = inp.at[n, "DoF"] if "DoF" in inp and pd.notna(inp.at[n, "DoF"]) and inp.at[n, "DoF"] != "" else np.inf
+        if not np.isfinite(c):
+            raise ValueError(f"The sensitivity for {n} is undefined at this input value.")
+        if np.isnan(float(dof)) or float(dof) <= 0:
+            raise ValueError("Degrees of freedom must be positive, or infinity.")
         rows.append({"Input": n, "Value": x[n], "Standard uncertainty": u[n],
                      "Relative u (%)": 100 * u[n] / abs(x[n]) if x[n] else np.nan,
                      "Sensitivity coefficient": c, "Contribution u_i(y)": abs(c) * u[n], "DoF": float(dof)})
@@ -105,7 +139,8 @@ def budget(formula, inputs):
     uc = float(np.sqrt((tab["Contribution u_i(y)"] ** 2).sum()))
     tab["Share of variance (%)"] = 100 * tab["Contribution u_i(y)"] ** 2 / uc ** 2 if uc > 0 else 0.0
     finite = tab["DoF"].replace(np.inf, np.nan).dropna()
-    veff = (uc ** 4 / ((tab["Contribution u_i(y)"] ** 4) / tab["DoF"]).sum()) if len(finite) else np.inf
+    denominator = float(((tab["Contribution u_i(y)"] ** 4) / tab["DoF"]).sum())
+    veff = uc ** 4 / denominator if len(finite) and denominator > 0 else np.inf
     k = float(stats.t.ppf(0.975, veff)) if np.isfinite(veff) else 2.0
     return {"y": y, "u_c": uc, "u_rel %": 100 * uc / abs(y) if y else np.nan, "nu_eff": veff, "k": k,
             "U": k * uc, "U_rel %": 100 * k * uc / abs(y) if y else np.nan}, tab
@@ -115,14 +150,28 @@ def monte_carlo(formula, inputs, n=200_000, seed=1):
     """JCGM 101 Monte Carlo: inputs sampled from their distributions (normal, rectangular, triangular, t for
     finite DoF). Returns mean, standard deviation and the 95 % probabilistically symmetric interval."""
     tree, names = compile_model(formula)
+    if not names:
+        inputs = pd.DataFrame(columns=["Name"])
+    if inputs["Name"].duplicated().any():
+        raise ValueError("Each uncertainty input name must be unique.")
     inp = inputs.set_index("Name")
+    if not isinstance(n, (int, np.integer)) or n < 2:
+        raise ValueError("Monte Carlo requires at least two draws.")
+    missing = [name for name in names if name not in inp.index]
+    if missing:
+        raise ValueError("No input given for: " + ", ".join(missing))
     rng = np.random.default_rng(seed)
     samples = {}
     for nm in names:
         v, a = float(inp.at[nm, "Value"]), float(inp.at[nm, "Uncertainty"])
         kind = inp.at[nm, "Type"]
-        k = float(inp.at[nm, "k"]) if "k" in inp else 2.0
-        if kind.startswith("Rectangular"):
+        k = inp.at[nm, "k"] if "k" in inp else 2.0
+        standard_u(a, kind, k)  # validate all distribution branches consistently
+        if not np.isfinite(v):
+            raise ValueError("Model input values must be finite.")
+        if a == 0:
+            samples[nm] = np.full(n, v)
+        elif kind.startswith("Rectangular"):
             samples[nm] = rng.uniform(v - a, v + a, n)
         elif kind.startswith("Triangular"):
             samples[nm] = rng.triangular(v - a, v, v + a, n)
@@ -131,9 +180,16 @@ def monte_carlo(formula, inputs, n=200_000, seed=1):
             dof = inp.at[nm, "DoF"] if "DoF" in inp and pd.notna(inp.at[nm, "DoF"]) and inp.at[nm, "DoF"] != "" \
                 else np.inf
             dof = float(dof)
+            if np.isnan(dof) or dof <= 2:
+                raise ValueError("A finite-variance Student t Monte Carlo input requires more than 2 degrees of freedom.")
             samples[nm] = v + s * (rng.standard_t(dof, n) * np.sqrt((dof - 2) / dof) if np.isfinite(dof) and dof > 2
                                    else rng.standard_normal(n))
-    y = np.asarray(evaluate(tree, samples), float)
+    with np.errstate(all="ignore"):
+        y = np.asarray(evaluate(tree, samples), float)
+    if y.ndim == 0:
+        y = np.full(n, float(y))
+    if not np.isfinite(y).all():
+        raise ValueError("The model produced undefined/nonfinite Monte Carlo results; review its domain and input distributions.")
     lo, hi = np.quantile(y, [0.025, 0.975])
     return {"mean": float(y.mean()), "u": float(y.std(ddof=1)), "low 2.5 %": float(lo), "high 97.5 %": float(hi),
             "draws": n}, y

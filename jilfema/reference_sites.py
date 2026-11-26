@@ -1,5 +1,11 @@
 """Official reference destinations. Links are separate from automated data connectors."""
 SITES = [
+ ('OPERA (NIEHS)', 'https://github.com/NIEHS/OPERA', 'Published physicochemical/fate and selected toxicity models, including model applicability information; external software, not an installed JILFEMA engine.', 'chemical,ecotox,prediction'),
+ ('Chemprop', 'https://github.com/chemprop/chemprop', 'Published molecular machine-learning framework; endpoint-specific trained models and validation data are still required.', 'chemical,prediction'),
+ ('matchms', 'https://github.com/matchms/matchms', 'Published MS/MS processing and similarity-scoring reference; not an additional installed dependency.', 'ms'),
+ ('BioTransformer', 'https://github.com/Wishartlab-openscience/Biotransformer', 'Published metabolism and TP prediction reference; external model, not the JILFEMA rule engine.', 'ms,prediction'),
+ ('SyGMa', 'https://github.com/3D-e-Chem/sygma', 'Published phase I/II metabolism reference; separate software, not an installed JILFEMA engine.', 'ms,prediction'),
+ ('enviPath', 'https://envipath.org/', 'Environmental microbial biotransformation data and pathway prediction; retain dataset, model and source terms.', 'ms,ecotox,prediction'),
  ("TRIDENT", "https://trident.serve.scilifelab.se/", "External EC10/EC50 predictions. Preserve organism/effect, duration, model version and publication; not an installed model or confirmed bundling licence.", "ecotox,prediction"),
  ('MZmine raw data overview', 'https://mzmine.github.io/mzmine_documentation/latest/visualization_modules/raw_data_overview/raw_data_overview.html', 'Linked chromatogram/spectrum interface reference; not an executed dependency.', 'ms'),
  ('Agilent MassHunter quantitative review', 'https://www.agilent.com/en/p/software-informatics/mass-spectrometry/quantitative-analysis', 'Batch and exception review interface reference.', 'ms'),

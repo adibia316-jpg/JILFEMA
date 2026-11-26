@@ -56,11 +56,31 @@ def proportions(p1, p2, alpha=0.05, power=None, n=None):
 
 def correlation(r, alpha=0.05, power=None, n=None):
     """n to detect a correlation r (two-sided, Fisher z), or the power for n."""
+    from scipy.optimize import brentq
+    r, alpha = float(r), float(alpha)
+    if not np.isfinite(r) or abs(r) >= 1 or not 0 < alpha < 1:
+        raise ValueError("Use a finite correlation strictly between −1 and 1 and alpha between 0 and 1.")
     z = np.arctanh(abs(r))
     za = stats.norm.ppf(1 - alpha / 2)
-    if n is None:
-        return _ceil(((za + stats.norm.ppf(power)) / z) ** 2 + 3)
-    return float(stats.norm.cdf(z * np.sqrt(n - 3) - za))
+    def achieved(count):
+        delta = z * np.sqrt(count - 3)
+        return float(stats.norm.sf(za - delta) + stats.norm.cdf(-za - delta))
+    if n is not None:
+        if not np.isfinite(n) or n <= 3:
+            raise ValueError("Fisher-z planning requires more than three pairs.")
+        return achieved(n)
+    if power is None or not alpha < power < 1 or r == 0:
+        raise ValueError("Sample-size planning needs a nonzero effect and target power between alpha and 1.")
+    if achieved(4) >= power:
+        return 4
+    if z*z == 0:
+        raise ValueError("This effect is too small for numerical sample-size planning.")
+    upper = max(8., ((za + stats.norm.ppf(power)) / z)**2 + 4)
+    if not np.isfinite(upper):
+        raise ValueError("This effect is too small for numerical sample-size planning.")
+    while achieved(upper) < power:
+        upper *= 2
+    return _ceil(brentq(lambda count: achieved(count) - power, 4., upper))
 
 
 def curve(fn, ns, **kw):

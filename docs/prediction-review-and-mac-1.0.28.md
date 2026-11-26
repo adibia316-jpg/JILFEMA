@@ -14,3 +14,13 @@ Mac verification uses a Mac-only GitHub Actions run: the actual start_mac.comman
 ## Verification
 
 Verification results are recorded once the Mac run completes.
+
+## Interpreting the display
+
+“Experimental value used” means a value entered in an endpoint’s measured column replaces that endpoint in the main results. It does not train, correct or overwrite the original model prediction. The review recomputes that prediction independently. The app cannot verify that a user-entered value was experimentally measured: do not put another model’s output in a measured column. Keep model-to-model comparisons source-labelled and distinguish them from comparison against experimental evidence.
+
+## TRIDENT licensing and citation
+
+The core repository explicitly declares the MIT licence: https://github.com/StyrbjornKall/TRIDENT/blob/master/LICENSE . This is distinct from the separate TRIDENT_application repository. Pretrained transformer weights and any third-party data still require their own provenance/licence checks before bundling; this release copies no TRIDENT code or weights and makes no automatic requests to its prediction service.
+
+Gustavsson, M., Käll, S., Svedberg, P., Inda-Diaz, J. S., Molander, S., Coria, J., Backhaus, T., & Kristiansson, E. (2024). Transformers enable accurate prediction of acute and chronic chemical toxicity in aquatic organisms. *Science Advances, 10*(10), eadk6669. https://doi.org/10.1126/sciadv.adk6669

@@ -31,7 +31,9 @@ def render(base, use_logd=True):
         st.caption(
             "Uses the explicitly named measured mg/L endpoint columns in the property table. Verify "
             "matching taxon, endpoint, duration and assay conditions. Predictions are recomputed without "
-            "measured overrides. This is retrospective agreement, not independent external validation; "
+            "measured overrides. Only use actual experimental results in these measured columns; "
+            "keep other model predictions in the source-labelled endpoint table. "
+            "This is retrospective agreement, not independent external validation; "
             "do not use the same data to tune the model and claim validation."
         )
         if pairs.empty:

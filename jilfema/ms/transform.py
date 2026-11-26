@@ -98,6 +98,8 @@ def available():
 def _mol(smiles):
     from rdkit import Chem, RDLogger
     RDLogger.DisableLog("rdApp.*")
+    if not isinstance(smiles, str):
+        raise ValueError("Supply a SMILES text string for the TP parent.")
     m = Chem.MolFromSmiles(smiles)
     if m is None:
         raise ValueError(f"Cannot read the structure (SMILES): {smiles}")
@@ -107,6 +109,20 @@ def _mol(smiles):
 def canonical(smiles):
     from rdkit import Chem
     return Chem.MolToSmiles(_mol(smiles))
+
+
+def _neutral_structure(smiles):
+    from rdkit import Chem
+    initial = _mol(smiles)
+    if len(Chem.GetMolFrags(initial)) != 1:
+        raise ValueError("TP structure prediction requires one connected molecule. Remove counterions/solvates explicitly and verify the parent identity.")
+    if any(atom.GetIsotope() for atom in initial.GetAtoms()):
+        raise ValueError("Isotope-labelled TP parents require isotope-aware mass mapping, which this rule workflow does not provide. Use an unlabelled parent only for exploratory prediction.")
+    if any(atom.GetNumRadicalElectrons() for atom in initial.GetAtoms()):
+        raise ValueError("This TP workflow requires a closed-shell parent, not a radical intermediate.")
+    if Chem.GetFormalCharge(initial) != 0:
+        raise ValueError("This TP/adduct workflow assumes a neutral parent structure. Charged structures require charge-aware ion handling; use a neutral form only when chemically valid. Permanent ions are not supported here.")
+    return initial
 
 
 def _formula(mol):
@@ -134,6 +150,8 @@ def apply_rule(rule, smiles, min_heavy=4):
                         if ref.GetDegree() == 3:
                             a.SetNumExplicitHs(1)
                 Chem.SanitizeMol(p)
+                if Chem.GetFormalCharge(p) != 0 or any(atom.GetNumRadicalElectrons() for atom in p.GetAtoms()):
+                    continue  # this neutral, closed-shell adduct workflow cannot represent these ions/intermediates
                 smi = Chem.MolToSmiles(p)
                 if Chem.MolFromSmiles(smi) is None:
                     continue
@@ -156,6 +174,15 @@ def predict(smiles, scenario="metabolism", generations=2, max_per_generation=30,
     reaction gives several positional isomers (e.g. hydroxylation at different ring positions), keep one
     representative (plus any known TP) and count the others. Returns Pathway."""
     from rdkit import Chem
+    _neutral_structure(smiles)
+    if scenario not in (M, B, H):
+        raise ValueError("Choose a supported transformation scenario.")
+    if not isinstance(generations, (int, np.integer)) or not 0 <= generations <= 5:
+        raise ValueError("Use an integer generation count between 0 and 5.")
+    if not isinstance(max_per_generation, (int, np.integer)) or max_per_generation < 1 or not 0 <= min_likelihood <= 1:
+        raise ValueError("Use a positive candidate limit and a rule-score threshold between 0 and 1.")
+    if any(a not in chem.ADDUCTS for a in adducts):
+        raise ValueError("Choose a supported adduct.")
     root = canonical(smiles)
     rules = [r for r in RULES if scenario in r.scenarios]
     names = {}
@@ -230,6 +257,8 @@ def predict(smiles, scenario="metabolism", generations=2, max_per_generation=30,
             seen[b] = seen.get(b, 0) + 1
             ids[i] = f"{b}{chr(96 + seen[b]) if seen[b] <= 26 else seen[b]}"
     nd.insert(0, "ID", ids)
+    nd["Evidence type"] = "Predicted structural candidate; not a confirmed sample identification"
+    nd["Score interpretation"] = "Heuristic rule weight, not a calibrated occurrence probability"
     sid = dict(zip(nd["SMILES"], nd["ID"]))
     nd["Δ mass vs parent"] = nd["Monoisotopic mass"] - nd.loc[0, "Monoisotopic mass"]
     nd["Formed by"] = ""
@@ -258,7 +287,13 @@ def name_known(nodes, table):
 
 def predict_formula(formula, adducts=("[M+H]+", "[M-H]-"), generations=1):
     """Formula mode: mass changes of common transformations (no structure needed)."""
+    if not isinstance(generations, (int, np.integer)) or not 0 <= generations <= 3:
+        raise ValueError("Formula-only predictions support 0–3 integer generations.")
+    if any(a not in chem.ADDUCTS for a in adducts):
+        raise ValueError("Choose a supported adduct.")
     parent = chem.parse_formula(formula)
+    if not parent or any(n <= 0 for n in parent.values()):
+        raise ValueError("Use a nonempty neutral parent formula with positive atom counts.")
     rows = [{"ID": "Parent", "Generation": 0, "Formula": chem.format_formula(parent), "Formed by": ""}]
     frontier = [(chem.format_formula(parent), parent, "")]
     seen = {chem.format_formula(parent)}
@@ -274,6 +309,8 @@ def predict_formula(formula, adducts=("[M+H]+", "[M-H]-"), generations=1):
                 if min(c.values(), default=0) < 0:
                     continue
                 c = {k: v for k, v in c.items() if v}
+                if not c:
+                    continue
                 f = chem.format_formula(c)
                 if f in seen:
                     continue
@@ -288,6 +325,11 @@ def predict_formula(formula, adducts=("[M+H]+", "[M-H]-"), generations=1):
         d[f"{a} m/z"] = [chem.ADDUCTS[a].mz(m) for m in d["Monoisotopic mass"]]
     d["Δ mass vs parent"] = d["Monoisotopic mass"] - d.loc[0, "Monoisotopic mass"]
     d.loc[d["Generation"] > 0, "ID"] = [f"TP{int(round(m))}" for m in d.loc[d["Generation"] > 0, "Monoisotopic mass"]]
+    duplicate = d["ID"].duplicated(keep=False) & d["Generation"].gt(0)
+    for name, group in d[duplicate].groupby("ID", sort=False):
+        for sequence, index in enumerate(group.index, 1):
+            d.at[index, "ID"] = f"{name}_{sequence}"
+    d["Evidence type"] = "Formula-only mass-shift hypothesis; structure and charge not established"
     return d
 
 
@@ -382,7 +424,7 @@ def pathway_svg(pw, box_w=230, box_h=170, gap_x=150, gap_y=34, max_nodes=80, max
         if r.get("Positional isomers", 1) > 1:
             sub += f"  ·  ×{r['Positional isomers']} isomers"
         if r["Generation"] > 0:
-            sub += f"  ·  L = {r['Likelihood']:.2f}"
+            sub += f"  ·  score = {r['Likelihood']:.2f}"
         parts.append(f'<text x="{x + box_w / 2}" y="{y + box_h + 33 * scale:.1f}" font-size="{10.5 * scale:.1f}" text-anchor="middle" '
                      f'fill="#444">{_esc(sub)}</text>')
     parts.append("</svg>")
@@ -395,8 +437,16 @@ def _esc(t):
 
 # ---------------------------------------------------------------- suspect screening of predicted TPs in MS data
 
+def _check_structures(table):
+    if "SMILES" in table:
+        for smiles in table["SMILES"].dropna().astype(str).unique():
+            if smiles.strip():
+                _neutral_structure(smiles)
+
+
 def annotation_suspects(table):
     """Prediction table → suspect candidates; no claim of measured detection or identification."""
+    _check_structures(table)
     out = table.copy()
     names = out.get("Name", out.get("Known as", pd.Series("", index=out.index)))
     identifiers = out.get("ID", pd.Series([f"Candidate {i+1}" for i in range(len(out))], index=out.index))
@@ -416,6 +466,7 @@ def screen(runs, table, adducts, tol=5.0, unit="ppm", min_sn=10.0, rt_range=None
     """Look for the predicted TPs in the loaded runs: XIC of each TP ion in the survey scans, apex, height, S/N.
     Returns a DataFrame (one row per run × TP × adduct with a peak above min_sn)."""
     from jilfema.ms import acquisition as acq
+    _check_structures(table)
     rows = []
     for rname, run in runs.items():
         ms1 = [s for s in run.spectra if s.ms_level == 1 and np.isfinite(s.rt)
@@ -550,6 +601,8 @@ def suspect_list(parents, scenario, generations=2, per_generation=15, known=None
             label = n["Known as"] or (name if n["Generation"] == 0 else f"{name} {n['ID']}")
             rows.append({"Parent": name, "Name": label, "Type": kind, "Generation": int(n["Generation"]),
                          "Likelihood": n["Likelihood"], "Formula": n["Formula"],
+                         "Evidence type": n.get("Evidence type", "Predicted candidate"),
+                         "Score interpretation": "Heuristic rule weight, not an occurrence probability",
                          "Monoisotopic mass": n["Monoisotopic mass"],
                          **{f"{a} m/z": n.get(f"{a} m/z") for a in adducts},
                          "Formed by": n.get("Formed by", ""), "SMILES": n["SMILES"]})

@@ -16,12 +16,14 @@ def diagnostics(x, y, predicted, weights, n_params, slope_low, through_origin=Fa
     syx = np.sqrt(np.sum(residual**2) / dof) if dof > 0 else np.nan
     wlow = w[np.flatnonzero(x == x.min())[0]]
     sd_low = np.sqrt(ss / dof / wlow) if dof > 0 else np.nan
+    slope_magnitude = abs(float(slope_low))
+    usable_slope = np.isfinite(slope_magnitude) and slope_magnitude > 0
     return {
         "R²": float(1 - ss / total) if total > 0 else np.nan,
         "Sy/x": float(syx),
         "SD at lowest standard": float(sd_low),
-        "LOD": float(3.3 * sd_low / slope_low) if slope_low > 0 else np.nan,
-        "LOQ": float(10 * sd_low / slope_low) if slope_low > 0 else np.nan,
+        "LOD": float(3.3 * sd_low / slope_magnitude) if usable_slope else np.nan,
+        "LOQ": float(10 * sd_low / slope_magnitude) if usable_slope else np.nan,
     }
 
 

@@ -26,7 +26,7 @@ def test_comparison_recomputes_without_measured_override():
     summary = R.agreement(pairs).iloc[0]
     assert summary["Exact pairs"] == 1
     assert np.isclose(summary["RMSE (log10 units)"], 1)
-    assert records.iloc[0]["Displayed endpoint basis"] == "Measured override"
+    assert records.iloc[0]["Displayed endpoint basis"] == "Experimental value used"
 
 
 def test_context_warnings_and_qualified_values():

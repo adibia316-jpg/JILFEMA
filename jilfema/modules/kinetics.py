@@ -37,6 +37,19 @@ def parent_tp(tt, a0, k1, k2, f):
     return np.r_[parent, product]
 
 
+def parent_tp_peak_time(k1, k2):
+    """Analytic peak time, stable for nearly equal rates; zero TP loss has no finite peak."""
+    if not np.isfinite(k1) or not np.isfinite(k2) or k1 <= 0 or k2 < 0:
+        return np.nan
+    if k2 == 0:
+        return np.inf
+    delta = k2-k1
+    if delta == 0:
+        return 1/k1
+    numerator = np.log1p(delta/k1) if abs(delta) < .5*k1 else np.log(k2)-np.log(k1)
+    return float(numerator/delta)
+
+
 def r2(y, f):
     denom = np.sum((y - np.mean(y)) ** 2)
     return 1 - np.sum((y - f) ** 2) / denom if denom > 0 else np.nan
@@ -96,6 +109,9 @@ def render(df):
         if len(num) < 3:
             st.info("Needs time, parent and transformation-product columns.")
             return
+        st.caption("The consecutive-reaction model assumes zero TP at time zero and a single parent-to-TP formation/loss route. "
+                   "Use consistent concentration units. Interpret f as a yield only on a justified common molar basis; "
+                   "otherwise it is an apparent response/mass scaling parameter, fitted within 0–1.5.")
         c1, c2 = st.columns(2)
         pcol = c1.selectbox("Parent", [c for c in num if c != tcol], key="kp")
         tpcol = c2.selectbox("Transformation product", [c for c in num if c not in (tcol, pcol)], key="ktp")
@@ -115,21 +131,23 @@ def render(df):
         except (RuntimeError, ValueError):
             st.error("The fit did not converge for these data.")
             return
+        if not np.isfinite(cov).all() or np.linalg.cond(cov) > 1e12:
+            st.warning("The kinetic parameters are weakly identified or highly correlated. Review the design, residuals and parameter uncertainty before interpreting half-lives or formation scaling.")
         se = np.sqrt(np.diag(cov))
         a0, k1, k2, f = p
         out = pd.DataFrame({"Estimate": p, "Std. error": se},
-                           index=["Parent C0", "k1 (parent loss)", "k2 (TP loss)", "Formation fraction"])
+                           index=["Parent C0", "k1 (parent loss)", "k2 (TP loss)", "Formation scale f"])
         st.dataframe(out.style.format(precision=4))
         download_df(out, "parent_tp_fit")
         fit = both(np.r_[t, t], *p)
         m = st.columns(4)
         m[0].metric("Parent DT50", f"{np.log(2) / k1:.3g}" if k1 > 0 else "∞")
         m[1].metric("TP DT50", f"{np.log(2) / k2:.3g}" if k2 > 0 else "∞")
-        tmax = np.log(k2 / k1) / (k2 - k1) if k1 > 0 and k2 > 0 and k1 != k2 else (1 / k1 if k1 > 0 and k1 == k2 else np.nan)
+        tmax = parent_tp_peak_time(k1, k2)
         m[2].metric("Time of TP maximum", f"{tmax:.3g}")
         m[3].metric("R² (both)", f"{r2(np.r_[a, b], fit):.4f}")
-        st.caption("Formation fraction = share of the parent that converts to this TP (molar units give the "
-                   "most meaningful value). A joint fit alone does not establish a transformation pathway.")
+        st.caption("Formation scale f relates parent loss to TP formation (molar units give the "
+                   "most meaningful interpretation). Values above one are not a physical branching fraction. A joint fit alone does not establish a transformation pathway.")
         ts = np.linspace(0, t.max(), 300)
         ff = both(np.r_[ts, ts], *p)
         fig = go.Figure()

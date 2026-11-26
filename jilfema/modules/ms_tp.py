@@ -214,7 +214,7 @@ def _add_compounds_box():
 def page():
     st.caption("Predicts transformation products (TPs) and metabolites of a parent compound from its structure, with "
                "JILFEMA's reaction rules (phase I and II metabolism, microbial biodegradation, hydrolysis and "
-               "dehalogenation; after SyGMa, enviPath/EAWAG-BBD and BioTransformer). The pathway is drawn with arrows "
+               "dehalogenation). SyGMa, enviPath/EAWAG-BBD and BioTransformer are external method references, not engines running here. The pathway is drawn with arrows "
                "from the parent to each generation of products; the TPs can then be searched in your LC-MS files.")
     if not tp.available():
         st.warning(RDKIT_MISSING + " Formula mode works without it.")
@@ -300,14 +300,14 @@ def page():
         svg, fname = _sized_pathway(sub, name)
         st.download_button("Download the pathway at this size (SVG, for Word/PowerPoint/Inkscape/printing)", svg,
                            fname, "image/svg+xml", key="tp_svg")
-        st.caption("Arrows: grey = phase I / degradation, green = phase II conjugation. L = likelihood (product of "
-                   "the rule priors along the path). Known TPs are named from the compound list.")
+        st.caption("Arrows: grey = phase I / degradation, green = phase II conjugation. Score = heuristic rule weight (product of "
+                   "rule weights along the path), not an occurrence probability. Known names are library matches, not confirmed sample detections.")
     with tabs[1]:
         cols = ["ID", "Known as", "Generation", "Likelihood", "Formula", "Monoisotopic mass",
-                *[f"{a} m/z" for a in adducts], "Δ mass vs parent", "Positional isomers", "Formed by", "SMILES"]
+                *[f"{a} m/z" for a in adducts], "Δ mass vs parent", "Positional isomers", "Formed by", "SMILES", "Evidence type", "Score interpretation"]
         st.dataframe(nd[cols].style.format({"Likelihood": "{:.3f}", "Monoisotopic mass": "{:.5f}",
                                             "Δ mass vs parent": "{:+.4f}",
-                                            **{f"{a} m/z": "{:.5f}" for a in adducts}}), hide_index=True)
+                                            **{f"{a} m/z": "{:.5f}" for a in adducts}}), hide_index=True, column_config={"Likelihood": st.column_config.NumberColumn("Rule score", help="Heuristic ranking weight; not a calibrated probability")})
         download_df(nd[cols], f"{name}_TPs", key="tp_dl")
         st.download_button("Download the reactions (CSV)", pw.edges.to_csv(index=False), f"{name}_TP_reactions.csv",
                            "text/csv", key="tp_dl_e")
@@ -355,8 +355,12 @@ def _screen_ui(table, adducts):
     signature = (table.to_json(orient="split"), tuple(adducts), tol, tol_u, sn, tuple(files),
                  tuple(id(ui.runs()[f]) for f in files), survey, pol)
     if st.button("🔍 Search the files for the parent and its TPs", type="primary", key="tp_screen"):
-        with st.spinner("Extracting ion chromatograms…"):
-            res = tp.screen({k: ui.runs()[k] for k in files}, table, adducts, tol, tol_u, sn, function=survey, polarity=pol)
+        try:
+            with st.spinner("Extracting ion chromatograms…"):
+                res = tp.screen({k: ui.runs()[k] for k in files}, table, adducts, tol, tol_u, sn, function=survey, polarity=pol)
+        except ValueError as exc:
+            st.error(str(exc))
+            return
         st.session_state["tp_screen_res"] = res
         st.session_state["tp_screen_signature"] = signature
     res = st.session_state.get("tp_screen_res")

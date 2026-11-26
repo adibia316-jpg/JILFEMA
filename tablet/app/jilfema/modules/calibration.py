@@ -579,6 +579,8 @@ def budget_section(U):
     st.caption(
         "Write the measurement model with input names, give each input's value and uncertainty, and get "
         "the combined uncertainty, each input's share and the expanded uncertainty (GUM; Eurachem-CITAC CG4). "
+        "This first-order budget assumes independent inputs; covariances are not included. "
+        "Review nonlinear models with Monte Carlo using justified input distributions. "
         "The example is Eurachem CG4 A1: a cadmium standard, c = 1000·m·P/V (mg/L)."
     )
     formula = st.text_input(
@@ -657,11 +659,15 @@ def budget_section(U):
     )
     show_fig(fig, key="mu_budget_fig")
     if st.checkbox("Check with Monte Carlo (GUM Supplement 1)", key="mu_mc"):
-        mc, y = U.monte_carlo(formula, inputs.dropna(subset=["Name", "Value", "Uncertainty"]))
+        try:
+            mc, y = U.monte_carlo(formula, inputs.dropna(subset=["Name", "Value", "Uncertainty"]))
+        except ValueError as exc:
+            st.warning("Monte Carlo check unavailable: " + str(exc))
+            return
         st.write(
             f"Monte Carlo ({mc['draws']:,} draws): mean {mc['mean']:.6g}, u = {mc['u']:.3g}, 95 % interval "
             f"[{mc['low 2.5 %']:.6g}, {mc['high 97.5 %']:.6g}]. If this differs much from the GUM result, the "
-            "model is strongly non-linear: report the Monte Carlo interval."
+            "difference may reflect nonlinearity, input distributions or limited degrees of freedom; review the assumptions before choosing an interval."
         )
         fig = go.Figure(go.Histogram(x=y[:50000], nbinsx=80, marker_color="#2a9d8f"))
         fig.add_vline(x=mc["low 2.5 %"], line_dash="dot")

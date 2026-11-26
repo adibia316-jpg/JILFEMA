@@ -83,7 +83,7 @@ def review(properties, use_logd=True):
                     "Compound": name,
                     "Endpoint / duration": endpoint,
                     "Baseline prediction (mg/L)": predicted,
-                    "Displayed endpoint basis": "Measured override"
+                    "Displayed endpoint basis": "Experimental value used"
                     if np.isfinite(measured) and measured > 0
                     else "Baseline prediction",
                     "Assumption review": "Review flagged assumptions"

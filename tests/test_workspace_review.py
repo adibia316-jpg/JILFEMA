@@ -139,7 +139,23 @@ def test_external_pls_and_component_curves_are_training_only():
         raise AssertionError("Related-group leakage accepted")
     curve = C.component_validation(X, y, 3, repeats=2)
     assert len(curve) == 6 and set(r["Repeat"] for r in curve) == {1, 2}
-    assert C.component_validation(X, y, 3, repeats=2) == curve
+    repeated = C.component_validation(X, y, 3, repeats=2)
+    assert [(r["Components"], r["Repeat"]) for r in repeated] == [(r["Components"], r["Repeat"]) for r in curve]
+    actual = np.array([[r["Q²"], r["RMSECV"]] for r in repeated])
+    expected = np.array([[r["Q²"], r["RMSECV"]] for r in curve])
+    print("Maximum repeated PLS metric difference:", np.max(np.abs(actual - expected)), flush=True)
+    np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-12)
+    from sklearn.model_selection import KFold
+    for row in curve:
+        estimate = np.zeros(len(y))
+        for train, test in KFold(10, shuffle=True, random_state=41 + row["Repeat"]).split(X):
+            reference = Pipeline([("preprocess", C.Preprocess()),
+                                  ("pls", PLSRegression(n_components=row["Components"], scale=False))])
+            reference.fit(X[train], y[train])
+            estimate[test] = reference.predict(X[test]).ravel()
+        np.testing.assert_allclose([row["Q²"], row["RMSECV"]],
+                                   [1 - np.sum((y-estimate)**2)/np.sum((y-y.mean())**2),
+                                    np.sqrt(np.mean((y-estimate)**2))], rtol=1e-12, atol=1e-12)
 
 
 def test_review_queue_shared_context_is_hashed_once():

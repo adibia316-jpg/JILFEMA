@@ -122,19 +122,29 @@ def mixed(df, response, fixed, group, categorical=(), interactions=False, random
     cols = [response] + list(fixed) + [group] + ([random_slope] if random_slope and random_slope not in fixed else [])
     d = df[cols].dropna().copy()
     d["_grp"] = d[group].astype(str)
+    if d["_grp"].nunique() < 2:
+        raise ValueError("A mixed model needs at least two independent random groups.")
     re_formula = f"~{q(random_slope)}" if random_slope else "1"
     model = smf.mixedlm(f"{q(response)} ~ {rhs(fixed, categorical, interactions)}", d, groups=d["_grp"],
                         re_formula=re_formula)
-    res = None
+    res, fallback = None, None
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore")  # convergence messages are reported in the summary instead
+        warnings.simplefilter("ignore")  # convergence status is reported below
         for method in ("lbfgs", "bfgs", "powell", "nm"):
             try:
-                res = model.fit(reml=reml, method=method)
-                if res.converged:
+                fitted = model.fit(reml=reml, method=method)
+                if not (np.isfinite(fitted.llf) and np.isfinite(fitted.fe_params).all()
+                        and np.isfinite(np.asarray(fitted.cov_re)).all() and np.isfinite(fitted.scale)):
+                    continue
+                if fallback is None or fitted.llf > fallback.llf:
+                    fallback = fitted
+                if fitted.converged:
+                    res = fitted
                     break
             except (np.linalg.LinAlgError, ValueError):
                 continue
+    if res is None:
+        res = fallback
     if res is None:
         raise ValueError("The mixed model could not be fitted (too few groups or observations per group?).")
     k_fe = len(res.fe_params)
@@ -176,8 +186,10 @@ def lr_test_random(df, response, fixed, group, categorical=(), interactions=Fals
     _, info_m, _, _ = mixed(df, response, fixed, group, categorical, interactions, reml=False)
     d = df[[response] + list(fixed) + [group]].dropna()
     ols = smf.ols(f"{q(response)} ~ {rhs(fixed, categorical, interactions)}", d).fit()
+    if not np.isfinite(info_m["Log-likelihood"]) or not np.isfinite(ols.llf):
+        raise ValueError("The likelihood-ratio test requires finite fitted log-likelihoods.")
     lr = max(2 * (info_m["Log-likelihood"] - ols.llf), 0.0)
-    return lr, 0.5 * stats.chi2.sf(lr, 1)
+    return lr, 1.0 if lr == 0 else 0.5 * stats.chi2.sf(lr, 1)
 
 
 def example_repeated(seed=6):

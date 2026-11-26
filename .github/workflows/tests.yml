@@ -17,7 +17,7 @@ on:
         description: "Tests to run (pull requests always run the full suite)"
         type: choice
         default: "Full suite"
-        options: ["Full suite", "Quantification and endpoint regressions", "Validation extensions only", "Workbook and file IO"]
+        options: ["Full suite", "Quantification and endpoint regressions", "Validation extensions only", "Workbook and file IO", "Analysis and TP audit"]
 
 permissions:
   contents: read
@@ -72,6 +72,9 @@ jobs:
           fi
           if [[ "$JILFEMA_TEST_SUITE" == "Workbook and file IO" ]]; then
             tests=(tests/test_projects_and_exclusions.py tests/test_review_result_persistence.py tests/test_ecotox_workbook.py tests/test_ecotox_validation.py tests/test_ecotox_many_control.py tests/test_growth.py tests/test_sequence_import.py tests/test_project.py tests/test_workflow_ui.py tests/test_workflow_reliability.py tests/test_app_audit.py tests/test_help.py tests/test_tablet.py)
+          fi
+          if [[ "$JILFEMA_TEST_SUITE" == "Analysis and TP audit" ]]; then
+            tests=(tests/test_general_tp_audit.py tests/test_prediction_review.py tests/test_workspace_review.py tests/test_power.py tests/test_uncertainty.py tests/test_doe.py tests/test_models.py tests/test_statistical_review.py tests/test_science.py tests/test_ms_audit.py tests/test_vendor_screening.py tests/test_help.py tests/test_tablet.py)
           fi
           for t in "${tests[@]}"; do
             echo "::group::$t"

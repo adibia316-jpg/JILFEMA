@@ -5,6 +5,10 @@ Calculations run on your own computer. Optional online searches send only the in
 
 ![Calibration](docs/calibration.png)
 
+## Numerical and TP review
+
+See [the cross-section review](docs/analysis-and-tp-review-1.0.29.md) for corrected numerical edge cases, TP input scope, verification and remaining limits. [Published open-tool references](docs/published-tools-review-1.0.29.md) distinguish external software from installed engines.
+
 ## Workflow navigation and validation update
 
 Choose a **Workflow** in the sidebar, then an **Analysis** within it. The home screen provides shortcuts for target, suspect/non-target, and cyanobacteria ecotoxicity work. Related statistics, method-development,

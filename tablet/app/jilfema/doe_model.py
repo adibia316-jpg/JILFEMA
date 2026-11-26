@@ -139,8 +139,10 @@ def anova(model):
 
 def predicted_r2(model):
     h = model.get_influence().hat_matrix_diag
-    press = np.sum((model.resid / (1 - h)) ** 2)
     y = model.model.endog
+    if not np.isfinite(h).all() or np.any(1 - h <= 1e-10) or np.ptp(y) == 0:
+        return np.nan  # leave-one-out prediction cannot be estimated for saturated/high-leverage designs
+    press = np.sum((model.resid / (1 - h)) ** 2)
     return 1 - press / np.sum((y - y.mean()) ** 2)
 
 
@@ -157,6 +159,10 @@ def lack_of_fit(model, design_cols):
     if df_pe <= 0 or df_lof <= 0 or ss_pe <= 0:
         return None
     ss_lof = model.ssr - ss_pe
+    tolerance = 20 * np.finfo(float).eps * n * max(abs(model.ssr), ss_pe, np.finfo(float).tiny)
+    if ss_lof < -tolerance:
+        return None  # replication grouping is not nested in this fitted model
+    ss_lof = max(0., ss_lof)
     f = (ss_lof / df_lof) / (ss_pe / df_pe)
     return {"F": f, "p": stats.f.sf(f, df_lof, df_pe), "df_lof": df_lof, "df_pe": df_pe}
 

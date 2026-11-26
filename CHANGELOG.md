@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.29 · Cross-section numerical and TP review
+
+- Correct two-sided correlation power, negative-slope calibration limits, saturated-design PRESS and mixed-model boundary/finite-fit handling.
+- Validate uncertainty distributions and nonfinite outputs, including constant/zero-uncertainty models.
+- Guard unsupported charged, disconnected, radical and isotope-labelled TP parents; retain evidence meaning and unique formula-hypothesis IDs. Improve consecutive parent–TP kinetics interpretation and near-equal-rate peak times.
+- Add paper-linked external tool references and licensing distinctions; no model weights, paid services or new runtime dependencies.
+- Strengthen PLS reproducibility tests with independent fold refits and numerical tolerance. Retain the 1.0.28 prediction review and simplified developer credit.
+- Update Help, guides, tablet copy and regression tests. Platform verification is recorded in the review document.
+
 ## 1.0.28 · Prediction reliability and Mac startup verification
 
 - Simplify About to the developer credit while preserving source notices and report bibliography.
