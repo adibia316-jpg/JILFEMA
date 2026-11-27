@@ -116,7 +116,7 @@ def _suspect_list_builder(known):
     k[1].metric("Suspects", int((sl["Type"] != "parent").sum()))
     k[2].metric("Phase I", int((sl["Type"] == "phase I").sum()))
     k[3].metric("Phase II (incl. I + II)", int(sl["Type"].isin(["phase II", "phase I + II"]).sum()))
-    st.dataframe(sl, hide_index=True, height=420)
+    st.dataframe(sl, hide_index=True, height=420, column_config={"Likelihood": st.column_config.NumberColumn("Rule score")})
     download_df(sl, "metabolite_suspect_list", key="tp_many_dl")
     if st.button("Use this TP list in suspect / non-target annotation", key="tp_many_to_annotation"):
         S["tp_annotation_suspects"] = tp.annotation_suspects(sl)
@@ -372,11 +372,11 @@ def _screen_ui(table, adducts):
     if not len(res):
         st.info("No candidate peaks were found with these extraction settings.")
         return
-    st.write(f"**{res['ID'].nunique()}** of {len(table)} candidate ions with peaks ({len(res)} results; identities unconfirmed). Click a row, then open it "
+    st.write(f"**{res['ID'].nunique()}** of {len(table)} candidates have mass-window peaks ({len(res)} file/ion results; identities unconfirmed). Click a row, then open it "
              "in the Peak explorer to check its fragments and formula.")
     ev = st.dataframe(res.style.format({"m/z": "{:.5f}", "Apex RT": "{:.2f}", "Height": "{:.3g}",
                                         "Area (×min)": "{:.3g}", "S/N": "{:.0f}", "Likelihood": "{:.3f}"}),
-                      hide_index=True, on_select="rerun", selection_mode="single-row", key="tp_screen_tab")
+                      hide_index=True, column_config={"Likelihood": st.column_config.NumberColumn("Rule score", help="Heuristic rule weight, not occurrence probability")}, on_select="rerun", selection_mode="single-row", key="tp_screen_tab")
     download_df(res, "tp_screening", key="tp_dl_s")
     rows = ev.selection.rows if ev and ev.selection else []
     if rows:

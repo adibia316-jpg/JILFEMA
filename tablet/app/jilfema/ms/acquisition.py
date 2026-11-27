@@ -143,8 +143,10 @@ def integrate(t, y, lo=None, hi=None, baseline="linear"):
     if lo is not None and hi is not None and hi<lo:raise ValueError('Integration end must follow the start.')
     o = np.argsort(t,kind='stable')
     t, y = t[o], y[o]
-    if lo is None or hi is None:
-        lo, hi = t[0], t[-1]
+    lo = t[0] if lo is None else float(lo)
+    hi = t[-1] if hi is None else float(hi)
+    if not np.isfinite(lo) or not np.isfinite(hi):
+        raise ValueError("Integration boundaries must be finite.")
     m = (t >= lo) & (t <= hi)
     if m.sum() < 2:
         return {"Area (×min)": 0.0, "Area (×s)": 0.0, "Height": 0.0, "Apex RT": np.nan, "FWHM (s)": np.nan,

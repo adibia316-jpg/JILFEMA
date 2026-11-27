@@ -506,7 +506,9 @@ def screen(runs, table, adducts, tol=5.0, unit="ppm", min_sn=10.0, rt_range=None
                              "Likelihood": tp.get("Likelihood", np.nan), "Function": func, "Polarity": ion_pol,
                              "Evidence": "Mass-window peak only; TP identity unconfirmed",
                              "Review": "S/N unavailable" if not np.isfinite(r["S/N"]) else "Confirm with MS/MS",
-                             "Candidate origin": "Predicted TP / parent"})
+                             "Candidate origin": "Predicted TP / parent",
+                             "Score interpretation": "Heuristic rule weight; not a calibrated occurrence probability",
+                             "Evidence type": tp.get("Evidence type", "Predicted candidate; identity unconfirmed")})
     return pd.DataFrame(rows)
 
 

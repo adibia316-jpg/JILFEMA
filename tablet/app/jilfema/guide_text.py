@@ -1895,4 +1895,27 @@ SECTIONS = [('',
   'Prediction review now calls a supplied measured endpoint Experimental value used. The independent comparison '
   'always recalculates the model prediction without that value. Enter actual experimental measurements in measured '
   'columns; other model outputs belong in source-labelled evidence records. This release improves checks and '
-  'transparency, not demonstrated predictive accuracy.')]
+  'transparency, not demonstrated predictive accuracy.'),
+ ('Existing-workflow reliability · 1.0.30',
+  'Existing-workflow reliability · 1.0.30',
+  'Experimental dose-response fitting now checks matching one-dimensional inputs, at least two distinct positive '
+  'test concentrations, enough observations for residual degrees of freedom and at least as many distinct '
+  'concentrations as fitted parameters. For binomial/quantal fits, complete observations require positive '
+  'whole-number exposed counts and whole-number affected counts between zero and exposed. Missing/nonfinite '
+  'observations retain the existing omission behaviour. Constant continuous responses and quantal data with all '
+  'organisms unaffected or all affected are rejected as non-identifiable finite ECx cases; the raw observations '
+  'remain available. Review a concentration bound and the experimental design rather than treating an arbitrary '
+  'fitted number as an endpoint. Do not enter percentages or averaged fractional counts as affected/exposed counts; '
+  'use the continuous-response workflow when appropriate.\n'
+  'The ECx editor accepts comma- or semicolon-separated percentages and removes duplicates. An '
+  'unfinished/non-numeric entry displays guidance instead of crashing. If a group has no fitted model, its reason is '
+  'shown and valid groups still produce their curves. ECx rows retain extrapolation notes and now identify failed '
+  'convergence and unavailable/unbounded intervals with a visible review warning. Negative calculated variance no '
+  'longer becomes a falsely zero-width ECx interval, parameter SE or curve band: the corresponding uncertainty is '
+  'unavailable. This does not diagnose every weakly identified fit or provide new validated confidence intervals. '
+  'Lowest AIC remains relative model comparison, not a biological validity guarantee.\n'
+  'TP screening and multi-parent suspect tables display Rule score consistently. The existing Likelihood data field '
+  'is retained for compatibility; exports carry an explicit heuristic-score interpretation. TP screening also '
+  'retains candidate evidence type. The summary distinguishes candidates from file/adduct result rows; a mass-window '
+  'peak does not confirm TP identity. No reaction rules, pretrained models, paid service or runtime dependency were '
+  'added.')]

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.30 · Improve existing integration and dose-response workflows
+
+- Respect one-sided MS integration bounds and reject nonfinite boundaries.
+- Validate binomial counts and dose-response input shapes/design support before fitting.
+- Handle unfinished ECx text and partially unfittable groups without stopping valid results; flag extrapolation/convergence/interval limits.
+- Stop displaying negative calculated variance as zero uncertainty.
+- Make TP rule-score labels and screening evidence clearer without changing compatibility fields or reaction rules.
+- Update Help, guides, tablet copy and targeted reference/UI checks. No new runtime dependency or prediction engine.
+
 ## 1.0.29 · Cross-section numerical and TP review
 
 - Correct two-sided correlation power, negative-slope calibration limits, saturated-design PRESS and mixed-model boundary/finite-fit handling.

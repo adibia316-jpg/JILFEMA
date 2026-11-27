@@ -5,6 +5,10 @@ Calculations run on your own computer. Optional online searches send only the in
 
 ![Calibration](docs/calibration.png)
 
+## Existing-workflow quality update
+
+See [the 1.0.30 review](docs/existing-workflow-quality-1.0.30.md) for integration-boundary fixes, dose-response input checks and recoverable interface errors.
+
 ## Numerical and TP review
 
 See [the cross-section review](docs/analysis-and-tp-review-1.0.29.md) for corrected numerical edge cases, TP input scope, verification and remaining limits. [Published open-tool references](docs/published-tools-review-1.0.29.md) distinguish external software from installed engines.

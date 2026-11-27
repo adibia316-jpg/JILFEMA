@@ -111,7 +111,8 @@ class DoseResponseFit:
         """ECx with a delta-method confidence interval: on the log scale (asymmetric, always positive) or on the
         linear scale as R drc reports it by default. Returns (estimate, low, high, SE of the estimate)."""
         lx, g = ecx_log(self.theta, self.model, x)
-        se = float(np.sqrt(max(g @ self.cov @ g, 0)))
+        variance = float(g @ self.cov @ g)
+        se = float(np.sqrt(variance)) if np.isfinite(variance) and variance >= 0 else np.nan
         t = self.crit(level)
         est = np.exp(lx)
         if scale == "linear":
@@ -122,13 +123,15 @@ class DoseResponseFit:
     def band(self, xs, level=0.95):
         """Pointwise confidence band of the fitted curve (delta method)."""
         J = _num_jac(lambda p: self.predict(xs, p), self.theta)
-        se = np.sqrt(np.clip(np.einsum("ij,jk,ik->i", J, self.cov, J), 0, None))
+        variance = np.einsum("ij,jk,ik->i", J, self.cov, J)
+        se = np.sqrt(np.where(variance >= 0, variance, np.nan))
         mid = self.predict(xs)
         t = self.crit(level)
         return mid - t * se, mid + t * se
 
     def param_table(self):
-        se = np.sqrt(np.clip(np.diag(self.cov), 0, None))
+        variance = np.diag(self.cov)
+        se = np.sqrt(np.where(variance >= 0, variance, np.nan))
         rows = []
         for i, name in enumerate(PARAMS):
             est, s = self.theta[i], se[i]
@@ -164,13 +167,31 @@ def _lof_p(x, y, rss, k):
     return float(stats.f.sf(((rss - sspe) / df_lof) / (sspe / df_pe), df_lof, df_pe))
 
 
+def _dose_inputs(model, *arrays):
+    if model not in MODELS:
+        raise ValueError("Choose a supported dose-response model.")
+    if any(a.ndim != 1 for a in arrays) or any(a.shape != arrays[0].shape for a in arrays):
+        raise ValueError("Dose-response inputs must be matching one-dimensional arrays.")
+
+
+def _dose_design(x, k):
+    if len(x) <= k or len(np.unique(x)) < k:
+        raise ValueError(f"This model needs more than {k} observations and at least {k} distinct concentrations.")
+    if len(np.unique(x[x > 0])) < 2:
+        raise ValueError("Include at least two distinct positive test concentrations to estimate slope and ECx.")
+
+
 def fit_continuous(x, y, model="Log-logistic", fix_c=None, fix_d=None, start=None):
     """Least-squares fit for continuous responses (one row per replicate). fix_c / fix_d fix the levels."""
     x, y = np.asarray(x, float), np.asarray(y, float)
+    _dose_inputs(model, x, y)
     ok = np.isfinite(x) & np.isfinite(y) & (x >= 0)
     x, y = x[ok], y[ok]
-    d0, c0, le0 = _start_values(x, y)
     free = np.array([True, True, fix_c is None, fix_d is None])
+    _dose_design(x, int(free.sum()))
+    if np.ptp(y) <= 64 * np.finfo(float).eps * max(np.max(np.abs(y)), np.finfo(float).tiny):
+        raise ValueError("The response is constant; an effect concentration cannot be identified from these data.")
+    d0, c0, le0 = _start_values(x, y)
     base = np.array([1.0, le0, c0 if fix_c is None else fix_c, d0 if fix_d is None else fix_d])
     pos = x[x > 0]
     lo_le, hi_le = np.log(pos.min()) - 6, np.log(pos.max()) + 6
@@ -217,8 +238,15 @@ def fit_quantal(x, affected, total, model="Log-logistic", background=False, star
     Upper level c is 1; with background=True the control response d is estimated (Abbott correction).
     Extra-binomial variation (Pearson χ² p < 0.05) inflates the covariance by the heterogeneity factor."""
     x, r, n = (np.asarray(v, float) for v in (x, affected, total))
+    _dose_inputs(model, x, r, n)
+    complete = np.isfinite(x) & np.isfinite(r) & np.isfinite(n) & (x >= 0)
+    if np.any(complete & ((n <= 0) | (r < 0) | (r > n) | (r != np.floor(r)) | (n != np.floor(n)))):
+        raise ValueError("Affected and exposed counts must be whole numbers with 0 ≤ affected ≤ exposed and exposed > 0.")
     ok = np.isfinite(x) & np.isfinite(r) & np.isfinite(n) & (n > 0) & (x >= 0)
     x, r, n = x[ok], r[ok], n[ok]
+    _dose_design(x, 3 if background else 2)
+    if np.all(r == 0) or np.all(r == n):
+        raise ValueError("All organisms show the same outcome (0% or 100% affected); a finite ECx is not identifiable. Review a concentration bound instead.")
     p_obs = r / n
     _, _, le0 = _start_values(x, p_obs, n)
     free = np.array([True, True, False, background])

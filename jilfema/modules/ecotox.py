@@ -141,8 +141,12 @@ def dose_response_page(df):
         return
     c1, c2, c3, c4 = st.columns(4)
     models = c1.multiselect("Models", list(e.MODELS), default=list(e.MODELS), key="dr_models")
-    xs = [float(v) for v in c2.text_input("ECx to estimate (%)", "10, 20, 50", key="dr_ecx").replace(";", ",")
-          .split(",") if v.strip()]
+    ecx_text = c2.text_input("ECx to estimate (%)", "10, 20, 50", key="dr_ecx")
+    try:
+        xs = list(dict.fromkeys(float(v) for v in ecx_text.replace(";", ",").split(",") if v.strip()))
+    except ValueError:
+        st.warning("Enter ECx percentages as numbers separated by commas, for example 10, 20, 50.")
+        return
     if d["quantal"]:
         limits = c3.radio("Control response", ["0 (no background)", "Estimate (Abbott correction)"], key="dr_bg")
     else:
@@ -192,6 +196,12 @@ def dose_response_page(df):
                 if boot:
                     row["Bootstrap CI low"], row["Bootstrap CI high"] = bt[x][:2]
                 row["Note"] = ("extrapolated beyond tested range" if est < pos.min() or est > pos.max() else "")
+                notes = [row["Note"]] if row["Note"] else []
+                if not f.success:
+                    notes.append("fit did not converge")
+                if not all(np.isfinite(v) for v in (se, lo, hi)):
+                    notes.append("interval/uncertainty unavailable or unbounded")
+                row["Note"] = "; ".join(notes)
                 rows.append(row)
     res = pd.DataFrame(rows)
     res["Observations retained"] = [len(fits[(r["Group"], r["Model"])].x) for r in rows]
@@ -207,6 +217,8 @@ def dose_response_page(df):
     st.subheader("Effect concentrations")
     st.dataframe(view.style.format(precision=4), hide_index=True)
     download_df(view, "effect_concentrations")
+    if view["Note"].str.len().gt(0).any():
+        st.warning("Some effect concentrations need review. See Note for extrapolation, convergence or interval limitations; a numeric estimate alone does not establish a reliable endpoint.")
     st.caption("ECx = concentration giving x % of the full effect predicted by the model (relative to the control "
                "level). Confidence intervals: delta method on the " + ci_scale.split(" (")[0] + " scale"
                + (", t-based with the heterogeneity factor when the χ² test shows extra-binomial variation."
@@ -300,7 +312,10 @@ def chart_style(d, groups):
 
 def curve_charts(d, fits, best, models, xs):
     """Concentration-response charts, one per group or combined, with optional ECx, NOEC and LOEC markers."""
-    groups = sorted(d["group"].unique())
+    groups = [g for g in sorted(d["group"].unique()) if g in best]
+    missing = [g for g in sorted(d["group"].unique()) if g not in best]
+    if missing:
+        st.info("No fitted curve is available for: " + ", ".join(map(str, missing)))
     c1, c2, c3 = st.columns([1.2, 1, 1])
     layout = c1.radio("Layout", ["One chart per group", "All groups in one chart"] if len(groups) > 1
                       else ["One chart"], index=1 if len(groups) > 1 else 0, horizontal=True, key="dr_layout")

@@ -42,6 +42,8 @@ def test_function_and_polarity_isolation_in_features_and_tp_screen():
     hit=T.screen({'s':run},table,['[M+H]+'],min_sn=0,function=2,polarity='positive')
     assert len(hit)==1 and hit.Function.iloc[0]==2
     assert 'unconfirmed' in hit.Evidence.iloc[0]
+    assert 'not a calibrated' in hit['Score interpretation'].iloc[0]
+    assert 'unconfirmed' in hit['Evidence type'].iloc[0]
     flat=Run('flat',[Spectrum(mz=np.array([300.]),intensity=np.array([100.]),rt=float(rt),
                              function=2,polarity='positive',ms_level=1) for rt in t],'synthetic')
     assert T.screen({'s':flat},table,['[M+H]+'],min_sn=0,function=2).empty
