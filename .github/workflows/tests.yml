@@ -61,6 +61,9 @@ jobs:
         run: |
           import os
           import importlib.metadata as metadata
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd()))
           from jilfema import report
           browser = report.find_browser()
           if not browser:
@@ -104,7 +107,7 @@ jobs:
         run: python tablet/build.py --no-download && git diff --exit-code -- tablet/app tablet/app.json
 
   windows_launcher:
-    if: github.event_name != 'workflow_dispatch' || (inputs.suite != 'Validation extensions only' && !startsWith(inputs.systems, 'Mac only'))
+    if: github.event_name != 'workflow_dispatch' || (inputs.suite != 'Validation extensions only' && inputs.suite != '600 DPI and quantification' && !startsWith(inputs.systems, 'Mac only'))
     name: Windows launcher
     runs-on: windows-latest
     timeout-minutes: 8
@@ -133,7 +136,7 @@ jobs:
               subprocess.run([str(python), "-c", "import streamlit; print(streamlit.__version__)"], check=True)
 
   legacy_streamlit:
-    if: github.event_name != 'workflow_dispatch' || (inputs.suite != 'Validation extensions only' && !startsWith(inputs.systems, 'Mac only'))
+    if: github.event_name != 'workflow_dispatch' || (inputs.suite != 'Validation extensions only' && inputs.suite != '600 DPI and quantification' && !startsWith(inputs.systems, 'Mac only'))
     name: Older tablet API compatibility
     runs-on: ubuntu-latest
     timeout-minutes: 12
