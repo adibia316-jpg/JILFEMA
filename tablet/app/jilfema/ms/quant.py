@@ -1005,13 +1005,35 @@ def resolve_is(d, method, samples=None, overrides=None):
     return out
 
 
+def _blank_values(rows, is_ref, is_min):
+    """Eligible blank amounts; an unread/missing trace is not a measured non-detection."""
+    values = pd.to_numeric(rows["Calculated"], errors="coerce").clip(lower=0)
+    found = rows["Found"].fillna(False).astype(bool)
+    # Retain the documented zero assumption only for an acquired, usable trace.
+    trace = pd.to_numeric(rows.get("Trace points", pd.Series(np.nan, index=rows.index)), errors="coerce").ge(3)
+    if "Points in RT window" in rows:
+        trace &= pd.to_numeric(rows["Points in RT window"], errors="coerce").ge(2)
+    reference = pd.to_numeric(rows["IS used"].map(is_ref), errors="coerce").astype(float)
+    normalised = rows["IS used"].eq("") | (
+        np.isfinite(rows["IS response"]) & rows["IS response"].gt(0)
+        & np.isfinite(reference) & reference.gt(0) & rows["IS response"].ge(is_min / 100 * reference))
+    if "RT outside expected" in rows:
+        normalised &= ~rows["RT outside expected"].fillna(False).astype(bool)
+    supported = pd.Series(True, index=rows.index)
+    if "Signal scans" in rows:
+        supported = pd.to_numeric(rows["Signal scans"], errors="coerce").ge(3)
+    values = values.where(found & normalised & supported)
+    values.loc[~found & trace & normalised] = 0.0
+    return values
+
+
 def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", origin="Include intercept",
              response="Area", excluded=None, per_compound=None, rt_tol=0.1, ion_ratio_tol=30.0, is_min=50.0,
              is_overrides=None, blank=None):
     """Calibration of every compound and the concentration of every injection.
     blank: blank subtraction — {"on": bool, "compounds": set or None (= all), "skip_files": set of injections not
-    corrected, "types": ("Sample",) or ("Sample", "QC")}; the mean calculated amount of the blank injections (not
-    found = 0) is subtracted before the dilution factor (the value before is kept in 'Before blank').
+    corrected, "types": ("Sample",) or ("Sample", "QC")}; the mean calculated amount of the blank injections (usable acquired non-detections = 0) is subtracted before the dilution factor.
+    Unusable/missing blanks withhold corrected concentrations; 'Before blank' retains the original result.
     excluded: set of (file, compound) standards left out; per_compound: {compound: (model, weight, origin)};
     is_overrides: {(file, compound): internal standard or NO_IS}. When injections of a compound use different
     internal standards, a calibration is made for each (the standards ratioed to that internal standard).
@@ -1049,13 +1071,13 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
     for c, g in d.groupby("Compound", sort=False):
         mdl, wt, org = per_compound.get(c, (model, weight, origin))
         if c in is_names:
-            references = g[(g["Type"] == "Standard") & g["Found"]
+            references = g[(g["Type"] == "Standard") & g["Found"] & g["Raw response"].gt(0)
                            & ~g["File"].map(lambda f: (f, c) in excluded)]
             for col in ['Ion ratio'] + [f'Ion ratio {k}' for k in range(2, MAX_QUALIFIERS + 1)]:
                 if col in references and references[col].notna().any():
                     d.loc[g.index, col + ' ref'] = references[col].median()
             cal_rows.append({"Compound": c, "Role": "Internal standard",
-                             "n": int(((g["Type"] == "Standard") & g["Found"]).sum())})
+                             "n": len(references)})
             continue
         std_all = g[(g["Type"] == "Standard") & g["Nominal"].notna() & g["Found"]
                     & ~g["File"].map(lambda f: (f, c) in excluded)]
@@ -1101,18 +1123,33 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
                 d.loc[g.index, col + " ref"] = float(found_std[col].median())
     if "Calculated" not in d:
         d["Calculated"] = np.nan
+    retained_mask = pd.Series([(f, c) not in excluded for f, c in zip(d["File"], d["Compound"])], index=d.index, dtype=bool)
+    retained = d[d["Type"].eq("Standard") & d["Found"] & d["Raw response"].gt(0) & retained_mask]
+    is_ref = retained.groupby("Compound")["Raw response"].mean().to_dict()
     d["Blank subtracted"] = np.nan
+    d["Blank correction status"] = "Not requested"
     if blank and blank.get("on"):
         comps = blank.get("compounds")
         skip = set(blank.get("skip_files") or ())
         d["Before blank"] = d["Calculated"]
+        expected_blanks = set(samples.loc[samples["Type"].eq("Blank"), "File"]) | set(blank.get("expected_blank_files") or ())
         for c in d["Compound"].unique():
             if c in is_names or (comps is not None and c not in comps):
                 continue
             g = d["Compound"] == c
-            b = d.loc[g & (d["Type"] == "Blank"), "Calculated"]
-            bmean = float(b.fillna(0).clip(lower=0).mean()) if len(b) else 0.0
-            m = g & d["Type"].isin(blank.get("types", ("Sample",))) & ~d["File"].isin(skip) & d["Calculated"].notna()
+            blanks = d.loc[g & (d["Type"] == "Blank")]
+            amounts = _blank_values(blanks, is_ref, is_min)
+            missing_blanks = expected_blanks - set(blanks["File"])
+            m = g & d["Type"].isin(blank.get("types", ("Sample",))) & ~d["File"].isin(skip)
+            if missing_blanks or blanks.empty or not np.isfinite(amounts).all():
+                reason = (f"{len(missing_blanks)} planned blank injection(s) missing" if missing_blanks else
+                          "no blank injections" if blanks.empty else
+                          f"{int((~np.isfinite(amounts)).sum())} of {len(blanks)} blanks unusable")
+                d.loc[m, "Blank correction status"] = "Unavailable: " + reason
+                d.loc[m, "Calculated"] = np.nan
+                continue
+            bmean = float(amounts.mean())
+            d.loc[m, "Blank correction status"] = f"Applied: {len(blanks)} blank(s); acquired non-detections assumed zero"
             d.loc[m, "Blank subtracted"] = bmean
             d.loc[m, "Calculated"] = (d.loc[m, "Calculated"] - bmean).clip(lower=0)
     dil = pd.to_numeric(d["Dilution factor"], errors="coerce").fillna(1.0)
@@ -1123,7 +1160,6 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
     for col in ("LOD", "LOQ", "Min std", "Max std"):
         if col not in d:
             d[col] = np.nan
-    is_ref = d[d["Type"] == "Standard"].groupby("Compound")["Raw response"].mean().to_dict()
     flags = []
     tol_ppm = method.set_index("Compound")["Tolerance (ppm)"].to_dict()
     for _, r in d.iterrows():
@@ -1140,7 +1176,16 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
             if not np.isfinite(r.get("S/N", np.nan)):
                 f.append("S/N unavailable: review peak")
             if r['IS used'] and (not np.isfinite(r['IS response']) or r['IS response']<=0):f.append('internal standard missing or not detected')
-            if not np.isfinite(r['Calculated']):f.append('no usable calibration / response')
+            if r['IS used'] and np.isfinite(r['IS response']) and r['IS response'] > 0:
+                reference = is_ref.get(r['IS used'], np.nan)
+                if not np.isfinite(reference) or reference <= 0:
+                    f.append("IS reference unavailable: review internal-standard QC")
+                elif r['IS response'] < is_min / 100 * reference:
+                    f.append(f"IS < {is_min:g} % of standards ({r['IS used']})")
+            if not np.isfinite(r['Calculated']) and (
+                    not str(r['Blank correction status']).startswith('Unavailable:')
+                    or not np.isfinite(r.get('Before blank', np.nan))):
+                f.append('no usable calibration / response')
             if np.isfinite(r['Calculated']) and r['Calculated']<0:f.append('negative concentration: review calibration')
             if np.isfinite(r.get('Min std',np.nan)) and np.isfinite(r['Calculated']) and r['Calculated']<r['Min std']:f.append('below calibration range')
             if np.isfinite(r["Calculated"]):
@@ -1166,6 +1211,8 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
                     f.append(f"ion ratio {k}")
             if r["Type"] in ("Standard", "QC") and np.isfinite(r["Accuracy %"]) and abs(r["Accuracy %"] - 100) > 20:
                 f.append("accuracy > ±20 %")
+        if str(r.get("Blank correction status", "")).startswith("Unavailable:"):
+            f.append("blank correction unavailable: " + r["Blank correction status"].split(": ", 1)[1])
         if r['Found'] and r.get('Signal scans',3)<3:f.append('sparse peak: fewer than 3 signal-bearing scan times')
         if c not in is_names and r['Type'] in ('Standard','QC') and not np.isfinite(r['Nominal']):f.append('nominal concentration missing or level not mapped')
         if r.get('RT outside expected',False):
@@ -1197,7 +1244,7 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
     if 'RT outside expected' in d:
         d.loc[d['RT outside expected'].fillna(False),'Confirm']='RT review'
     keep = ["File", "Sample name", "Type", "Level", "Compound", "Found", "RT", "Area", "Height", "S/N",
-            "Raw response", "IS used", "IS response", "Response", "Nominal", "Before blank", "Blank subtracted",
+            "Raw response", "IS used", "IS response", "Response", "Nominal", "Before blank", "Blank subtracted", "Blank correction status",
             "Calculated", "Dilution factor", "Concentration",
             "Accuracy %", "Ion ratio"] + [f"Ion ratio {k}" for k in range(2, MAX_QUALIFIERS + 1)] + [
             "Confirm", "Start", "End", "Points", "Peaks in window", "Fit R²", "Measured m/z", "Mass error (ppm)",
@@ -1314,9 +1361,18 @@ def batch_from_bytes(data):
 
 
 def matrix(results, value="Concentration", types=("Sample", "QC")):
-    """Samples × compounds table of one value (e.g. concentrations), flagged cells marked with their flag."""
+    """Injection × compound matrix; retain unavailable values and distinguish repeated labels by file."""
     r = results[results["Type"].isin(types)]
-    return r.pivot_table(index="Sample name", columns="Compound", values=value, aggfunc="first", sort=False)
+    if r.empty:
+        return pd.DataFrame()
+    keys = ["Sample name"]
+    if "File" in r and r[["Sample name", "File"]].drop_duplicates()["Sample name"].duplicated().any():
+        keys.append("File")  # replicate injections may deliberately share a sample label
+    if r.duplicated(keys + ["Compound"]).any():
+        raise ValueError("Duplicate sample/compound results cannot be collapsed automatically; retain unique injection File identifiers.")
+    order = r.drop_duplicates(keys).set_index(keys).index
+    compounds = pd.Index(r["Compound"].drop_duplicates(), name="Compound")
+    return r.pivot(index=keys, columns="Compound", values=value).reindex(index=order, columns=compounds)
 
 
 # ------------------------------------------------------------------------------------------------ example

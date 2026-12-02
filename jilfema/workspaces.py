@@ -21,6 +21,7 @@ _PREFERENCES = {
     "export_w_cm",
     "export_h_cm",
     "export_dpi",
+    "export_screen_dpi",
     "proj_autosave",
 }
 

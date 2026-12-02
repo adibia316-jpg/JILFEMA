@@ -1,5 +1,5 @@
 {
- "version": "50bf74dc5944",
+ "version": "2323c701a690",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -38,6 +38,7 @@
   "jilfema/help.py",
   "jilfema/help_demos.py",
   "jilfema/i18n.py",
+  "jilfema/image_export.py",
   "jilfema/inference.py",
   "jilfema/instruments.py",
   "jilfema/limits.py",

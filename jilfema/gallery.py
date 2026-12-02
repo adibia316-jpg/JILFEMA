@@ -15,7 +15,7 @@ import plotly.io as pio
 import streamlit as st
 
 MAX_CHARTS = 120
-FORMATS = ["PNG", "SVG", "PDF", "JPEG", "Interactive HTML"]
+FORMATS = ["PNG", "SVG", "PDF", "JPEG", "WEBP", "Interactive HTML"]
 PX_PER_CM = 96 / 2.54
 DEFAULT_SIZE = {"w_cm": 17.0, "h_cm": 11.0, "dpi": 300, "fmt": "PNG"}
 
@@ -74,24 +74,27 @@ def _export(fig, fmt="PNG", w_cm=17.0, h_cm=11.0, dpi=300):
     (opens offline in any browser); images need the chart engine (Kaleido + Chrome/Edge), PNG falls back to a
     simplified drawing without it."""
     g = go.Figure(fig)
-    w, h = round(w_cm * PX_PER_CM), round(h_cm * PX_PER_CM)
+    from jilfema.image_export import geometry, raster_bytes
+    raster = fmt in ("PNG", "JPEG", "WEBP")
+    w, h, out_w, out_h = geometry(w_cm, h_cm, dpi if raster else 96)
     g.update_layout(width=w, height=h)
     if fmt == "Interactive HTML":
         return g.to_html(include_plotlyjs=True, full_html=True, config={"displaylogo": False, "displayModeBar": False}).encode(), "html"
     from jilfema import report
     ext = fmt.lower().replace("jpeg", "jpg")
     if report.chart_engine_status()[0]:
-        return g.to_image(format=fmt.lower(), width=w, height=h, scale=dpi / 96 if ext in ("png", "jpg") else 1), \
-            ext
+        data = g.to_image(format="png" if raster else fmt.lower(), width=w, height=h,
+                          scale=dpi / 96 if raster else 1)
+        return (raster_bytes(data, dpi, fmt, (out_w, out_h)) if raster else data), ext
     if fmt == "PNG":
         img = report.mpl_image(g, w, h, dpi=dpi)
         if img:
-            return img, "png"
+            return raster_bytes(img, dpi, "PNG", (out_w, out_h)), "png"
     raise RuntimeError(report.chart_engine_status()[1] + " Download it as interactive HTML instead, or set up the "
                        "chart engine in 📄 Report.")
 
 
-def zip_all(items, fmt=None):
+def zip_all(items, fmt=None, dpi=None):
     """ZIP with every chart in its own size and format (fmt overrides the format for all). Returns (bytes, errors)."""
     buf, errors = io.BytesIO(), []
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -99,7 +102,7 @@ def zip_all(items, fmt=None):
         for k, it in enumerate(items, 1):
             s = size_of(it["id"])
             try:
-                data, ext = export(it["fig"], fmt or s["fmt"], s["w_cm"], s["h_cm"], s["dpi"])
+                data, ext = export(it["fig"], fmt or s["fmt"], s["w_cm"], s["h_cm"], s["dpi"] if dpi is None else dpi)
             except Exception as e:  # noqa: BLE001 - report, keep the others
                 errors.append(f"{it['title']}: {e}")
                 continue
@@ -135,7 +138,7 @@ function openChart(k){{
   const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + TITLES[k].replace(/</g,'&lt;') +
     '</title><style>html,body{{margin:0;height:100%}}#c{{width:100vw;height:100vh}}</style></head><body>' +
     '<div id="c"></div><script>' + pjs + '<\\/script><script>const f=' + JSON.stringify(FIGS[k]) +
-    ';Plotly.newPlot("c",f.data,f.layout,{{responsive:true,displaylogo:false}});<\\/script></body></html>';
+    ';Plotly.newPlot("c",f.data,f.layout,{{responsive:true,displaylogo:false,displayModeBar:false}});<\\/script></body></html>';
   const url = URL.createObjectURL(new Blob([html], {{type: 'text/html'}}));
   const w = window.open(url, '_blank');
   if (!w) alert('The browser blocked the new tab: allow pop-ups for this page.');

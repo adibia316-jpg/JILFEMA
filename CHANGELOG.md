@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.31 · 600 DPI exports and quantification processing quality
+
+- Add visible 600 DPI/custom-resolution controls to normal/compact charts, gallery/merged/batch exports, EIC PNGs, TP pathway PNGs, report chart images and property/fate PNGs.
+- Correct physical pixel sizing, PNG/JPEG metadata and fallback CSS-inch conversion; keep WebP EXIF resolution and vector SVG/PDF options.
+- Invalidate image/report/ZIP caches when resolution, dimensions or content change. Pass explicit batch report dimensions to avoid older Plotly write_images behaviour.
+- Guard excessive raster allocations and stop blank SVG fallbacks; close EIC figures on failed export.
+- Propagate low-IS flags to analytes using retained positive references; expose the method-specific threshold. Withhold requested blank-corrected concentrations when planned blanks are missing/unusable, preserving raw before-blank values and audit status.
+- Keep repeated injection labels and unavailable rows/columns in result matrices rather than silently taking the first value.
+- Review current upstream releases, test current/latest/legacy export paths, update Help/guides/tablet and retain existing dependencies.
+
 ## 1.0.30 · Improve existing integration and dose-response workflows
 
 - Respect one-sided MS integration bounds and reject nonfinite boundaries.

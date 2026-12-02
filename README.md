@@ -5,6 +5,14 @@ Calculations run on your own computer. Optional online searches send only the in
 
 ![Calibration](docs/calibration.png)
 
+## Quantification processing review
+
+The 1.0.31 update also adds analyte-level low-IS flags, explicit unusable-blank handling and injection-preserving result matrices. See the [workflow notes](docs/chart-export-600dpi-1.0.31.md) before reporting corrected concentrations. Raw before-blank values remain available.
+
+## Print-resolution chart export
+
+Choose **Export chart → 600 DPI**, set the physical size and prepare the image. Compact MS charts, gallery ZIPs, EICs, TP pathways and report chart images have matching controls. See [the export review](docs/chart-export-600dpi-1.0.31.md) for sizing, renderer requirements, limits and verification.
+
 ## Existing-workflow quality update
 
 See [the 1.0.30 review](docs/existing-workflow-quality-1.0.30.md) for integration-boundary fixes, dose-response input checks and recoverable interface errors.

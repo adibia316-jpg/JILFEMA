@@ -465,12 +465,14 @@ def sidebar():
             "e.g. 8.5 cm (one journal column) or 17 cm (two columns) at 300–600 dpi.",
         )
         if size == "As on screen":
-            st.slider("Export resolution (scale)", 1, 6, 3, key="export_scale")
+            from jilfema.image_export import dpi_control
+            dpi_control("export_screen_dpi", st.session_state.get("export_scale", 3) * 96)
         else:
             c1, c2, c3 = st.columns(3)
             c1.number_input("Width (cm)", 3.0, 60.0, 17.0, 0.5, key="export_w_cm")
             c2.number_input("Height (cm)", 3.0, 60.0, 12.0, 0.5, key="export_h_cm")
-            c3.number_input("dpi", 72, 1200, 300, 50, key="export_dpi")
+            from jilfema.image_export import dpi_control
+            dpi_control("export_dpi", 300, container=c3)
     with sb.expander("🗒️ Activity log"):
         st.toggle(
             "Record what is done (activity log)",

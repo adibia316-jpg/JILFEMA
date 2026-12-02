@@ -300,6 +300,25 @@ def page():
         svg, fname = _sized_pathway(sub, name)
         st.download_button("Download the pathway at this size (SVG, for Word/PowerPoint/Inkscape/printing)", svg,
                            fname, "image/svg+xml", key="tp_svg")
+        with st.expander("Export pathway as PNG"):
+            from jilfema.image_export import dpi_control, svg_png
+            import hashlib
+            dpi = dpi_control("tp_pathway_dpi", 300)
+            svg_w, svg_h = tp.svg_size(svg)
+            st.caption(f"{svg_w/96*2.54:.2f} × {svg_h/96*2.54:.2f} cm. Choose a paper/custom size above to resize. SVG retains vector quality at any DPI.")
+            signature = hashlib.sha256((svg + str(dpi)).encode()).hexdigest()
+            cached = S.get("tp_pathway_png")
+            if cached and cached[0] != signature:
+                S.pop("tp_pathway_png", None)
+                cached = None
+            if st.button("Prepare pathway PNG", key="tp_pathway_png_prepare"):
+                try:
+                    cached = (signature, svg_png(svg, svg_w/96*2.54, svg_h/96*2.54, dpi))
+                    S["tp_pathway_png"] = cached
+                except (RuntimeError, ValueError) as exc:
+                    st.warning(str(exc))
+            if cached:
+                st.download_button("Download pathway PNG", cached[1], fname.removesuffix(".svg")+".png", "image/png", key="tp_pathway_png_download")
         st.caption("Arrows: grey = phase I / degradation, green = phase II conjugation. Score = heuristic rule weight (product of "
                    "rule weights along the path), not an occurrence probability. Known names are library matches, not confirmed sample detections.")
     with tabs[1]:

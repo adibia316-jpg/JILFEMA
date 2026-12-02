@@ -289,6 +289,8 @@ def render():
         responsive(st.image, X.to_png(exp.head(n_prev), ecols, title, dpi=110), stretch=True)
         if len(exp) > n_prev:
             st.caption(f"First {n_prev} of {len(exp)} compounds shown; the downloads have all of them.")
+    from jilfema.image_export import dpi_control
+    png_dpi = dpi_control("pp_png_dpi", 300)
     c = st.columns(5)
     responsive(c[0].download_button, "⬇️ CSV", view.to_csv(index=False).encode("utf-8"), "compound_properties.csv", "text/csv",
                          key="pp_csv", stretch=True)
@@ -300,7 +302,7 @@ def render():
             if ext == "pdf":
                 data = X.to_pdf(exp, ecols, title, note_txt, page)
             elif ext == "png":
-                data = X.to_png(exp, ecols, title)
+                data = X.to_png(exp, ecols, title, dpi=png_dpi)
             else:
                 data = fn(exp, ecols, title, note_txt)
             responsive(col.download_button, lab, data, f"compound_properties.{ext}", mime, key=f"pp_dl_{ext}",

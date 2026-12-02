@@ -419,6 +419,8 @@ def print_box(runs, func, level, tol):
                                disabled=layout != EP.LAYOUTS[2])
         per = c[2].selectbox("Per page (grid)", [4, 6, 8, 12, 15], index=1, key="ws_pr_per")
         fmt = c[3].selectbox("Format", ["PDF (A4)", "PNG images (zip)"], key="ws_pr_fmt")
+        from jilfema.image_export import dpi_control
+        dpi = dpi_control("ws_pr_dpi", 300, disabled=fmt.startswith("PDF"))
         targets = []
         for line in txt.splitlines():
             parts = line.replace(",", " ").split(None, 1)
@@ -443,12 +445,16 @@ def print_box(runs, func, level, tol):
                 traces.append(tr)
                 key = nm if group == "One chart per m/z" else f
                 groups.setdefault(key, []).append({**tr, "label": f if group == "One chart per m/z" else nm})
-        if layout == EP.LAYOUTS[2]:
-            from jilfema.modules.quant_page import _overlay_files
-            data = _overlay_files(EP, groups, fmt)
-        else:
-            kw = dict(layout=layout, per_page=per, ncol=2 if per <= 8 else 3, title="EICs")
-            data = EP.to_pdf(traces, **kw) if fmt.startswith("PDF") else EP.to_png_zip(traces, **kw)
+        try:
+            if layout == EP.LAYOUTS[2]:
+                from jilfema.modules.quant_page import _overlay_files
+                data = _overlay_files(EP, groups, fmt, dpi=dpi)
+            else:
+                kw = dict(layout=layout, per_page=per, ncol=2 if per <= 8 else 3, title="EICs")
+                data = EP.to_pdf(traces, **kw) if fmt.startswith("PDF") else EP.to_png_zip(traces, dpi=dpi, **kw)
+        except (ValueError, RuntimeError) as exc:
+            st.warning(str(exc))
+            return
         ext = "pdf" if fmt.startswith("PDF") else "zip"
         st.download_button(f"⬇️ Download ({ext.upper()})", data, f"EICs.{ext}",
                            "application/pdf" if ext == "pdf" else "application/zip", key="ws_pr_dl")

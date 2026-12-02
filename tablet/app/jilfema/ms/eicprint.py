@@ -102,8 +102,12 @@ def to_png_zip(traces, dpi=200, **kw):
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for k, fig in enumerate(figs):
             b = io.BytesIO()
-            fig.savefig(b, format="png", dpi=dpi)
-            plt.close(fig)
+            try:
+                from jilfema.image_export import check_pixels
+                check_pixels(*(round(v*dpi) for v in fig.get_size_inches()))
+                fig.savefig(b, format="png", dpi=dpi)
+            finally:
+                plt.close(fig)
             label = traces[k]["label"] if kw.get("layout", LAYOUTS[0]) == LAYOUTS[0] and k < len(traces) else \
                 f"page_{k + 1}"
             safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in str(label))[:80]

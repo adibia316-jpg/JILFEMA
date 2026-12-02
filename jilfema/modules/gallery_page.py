@@ -10,6 +10,7 @@ import streamlit as st
 from jilfema.streamlit_compat import html_frame
 
 from jilfema import gallery as G
+from jilfema.image_export import dpi_control
 
 S = st.session_state
 
@@ -21,9 +22,11 @@ def preview(fig, fmt, w_cm, h_cm, dpi, key, data=None):
     from jilfema.common import show_svg
     w_px, h_px = round(w_cm * G.PX_PER_CM), round(h_cm * G.PX_PER_CM)
     st.caption(f"Preview: {w_cm:g} × {h_cm:g} cm ({w_px} × {h_px} px on screen)"
-               + (f", {dpi} dpi" if fmt in ("PNG", "JPEG") else ""))
+               + (f", {dpi} dpi" if fmt in ("PNG", "JPEG", "WEBP") else ""))
+    if fmt in ("PNG", "JPEG", "WEBP"):
+        st.caption(f"Downloaded image: {round(w_cm/2.54*dpi)} × {round(h_cm/2.54*dpi)} pixels.")
     try:
-        if fmt in ("PNG", "JPEG") and data is not None:
+        if fmt in ("PNG", "JPEG", "WEBP") and data is not None:
             st.image(data, width=min(w_px, 1100))
             return
         if fmt == "SVG" and data is not None:
@@ -47,8 +50,8 @@ def _download_box(it, k):
         c = st.columns(3)
         s["w_cm"] = c[0].number_input("Width (cm)", 3.0, 100.0, float(s["w_cm"]), 0.5, key=f"gal_w_{k}")
         s["h_cm"] = c[1].number_input("Height (cm)", 3.0, 100.0, float(s["h_cm"]), 0.5, key=f"gal_h_{k}")
-        s["dpi"] = c[2].number_input("dpi", 72, 1200, int(s["dpi"]), 50, key=f"gal_dpi_{k}",
-                                     disabled=s["fmt"] not in ("PNG", "JPEG"))
+        s["dpi"] = dpi_control(f"gal_dpi_{k}", int(s["dpi"]), container=c[2],
+                               disabled=s["fmt"] not in ("PNG", "JPEG", "WEBP"))
         st.caption("Journal widths: one column ≈ 8.5 cm, two columns ≈ 17.5 cm; A4 page 21 × 29.7 cm.")
         data = None
         try:
@@ -93,7 +96,7 @@ def _merge(items):
     w = c[1].number_input("Width (cm)", 3.0, 120.0, 17.5, 0.5, key="gal_m_w")
     h = c[2].number_input("Height (cm)", 3.0, 120.0, round(min(28.0, 7.5 * -(-len(pick) // int(ncol))), 1), 0.5,
                           key="gal_m_hcm")
-    dpi = c[3].number_input("dpi", 72, 1200, 300, 50, key="gal_m_dpi", disabled=fmt not in ("PNG", "JPEG"))
+    dpi = dpi_control("gal_m_dpi", 300, container=c[3], disabled=fmt not in ("PNG", "JPEG", "WEBP"))
     c = st.columns(3)
     data = None
     try:
@@ -154,7 +157,7 @@ def render(df=None):
                     _download_box(it, k)
     with t2:
         st.markdown("**Open charts in their own browser tabs** — each opens full-window and stays interactive "
-                    "(zoom, hover, camera button), offline.")
+                    "(zoom and hover), offline. Use the download controls for print-resolution images.")
         html, h = G.tabs_component(sel), 60 + 42 * ((len(sel) + 3) // 4)
         if hasattr(st, "iframe"):  # Streamlit ≥ 1.5x
             st.iframe(html, height=h)
@@ -166,9 +169,16 @@ def render(df=None):
                     "button, or all in one format.")
         c = st.columns(2)
         fmt = c[0].selectbox("Format", ["Each chart's own setting"] + G.FORMATS, key="gal_zip_fmt")
+        same_dpi = st.checkbox("Use one resolution for all raster images in this ZIP", False, key="gal_zip_same_dpi")
+        zip_dpi = dpi_control("gal_zip_dpi", 300) if same_dpi else None
+        import hashlib
+        signature = hashlib.sha256(repr((fmt, zip_dpi, [(it["id"], it["fig"].to_json(), dict(G.size_of(it["id"]))) for it in sel])).encode()).hexdigest()
+        if S.get("gal_zip_signature") != signature:
+            S.pop("gal_zip", None)
         if responsive(c[1].button, "Prepare the ZIP", key="gal_zip_go", stretch=True):
             with st.spinner(f"Exporting {len(sel)} chart(s)…"):
-                S["gal_zip"] = G.zip_all(sel, None if fmt.startswith("Each") else fmt)
+                S["gal_zip"] = G.zip_all(sel, None if fmt.startswith("Each") else fmt, dpi=zip_dpi)
+                S["gal_zip_signature"] = signature
         if S.get("gal_zip"):
             data, errors = S["gal_zip"]
             st.download_button("⬇️ Download all charts (ZIP)", data, "jilfema_charts.zip", "application/zip",

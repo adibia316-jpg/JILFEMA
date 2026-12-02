@@ -182,6 +182,8 @@ def page(df=None):
     notes = E.__doc__.split("Methods", 1)[1].strip() if st.checkbox("Add the methods", True, key="ep_notes") else ""
     with st.expander("👁️ Preview (as it will be printed)", expanded=False):
         responsive(st.image, X.to_png(exp.head(30), ecols, title, dpi=110), stretch=True)
+    from jilfema.image_export import dpi_control
+    png_dpi = dpi_control("ep_png_dpi", 300)
     c = st.columns(6)
     responsive(c[0].download_button, "⬇️ CSV", view.to_csv(index=False).encode("utf-8"), "fate_toxicity_predictions.csv",
                          "text/csv", key="ep_csv", stretch=True)
@@ -193,7 +195,7 @@ def page(df=None):
             data = {"xlsx": lambda: X.to_excel(exp, ecols, title, notes),
                     "docx": lambda: X.to_docx(exp, ecols, title, notes),
                     "pdf": lambda: X.to_pdf(exp, ecols, title, notes, "A3" if len(ecols) > 14 else "A4"),
-                    "png": lambda: X.to_png(exp, ecols, title)}[ext]()
+                    "png": lambda: X.to_png(exp, ecols, title, dpi=png_dpi)}[ext]()
             responsive(col.download_button, lab, data, f"fate_toxicity_predictions.{ext}", mime, key=f"ep_dl_{ext}",
                                 stretch=True)
         except Exception as e:  # noqa: BLE001

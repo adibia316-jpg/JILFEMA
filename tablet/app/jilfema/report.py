@@ -158,10 +158,14 @@ def chart_engine_status():
     return status
 
 
-def render_images(figs, scale=2, width=900, height=520):
+def render_images(figs, scale=2, width=900, height=520, dpi=None):
     """PNG bytes for each figure (None where it failed), cached by figure content."""
+    from jilfema.image_export import check_pixels, raster_bytes
+    dpi = float(dpi if dpi is not None else scale * 96)
+    scale = dpi / 96
+    check_pixels(round(width * scale), round(height * scale))
     cache = st.session_state.setdefault("_img_cache", {})
-    keys = [hashlib.sha1(f.to_json().encode()).hexdigest() for f in figs]
+    keys = [hashlib.sha1((f.to_json() + repr((width, height, dpi))).encode()).hexdigest() for f in figs]
     todo = [(k, f) for k, f in zip(keys, figs) if k not in cache]
     if todo and chart_engine_status()[0]:
         with tempfile.TemporaryDirectory() as tmp:
@@ -172,19 +176,19 @@ def render_images(figs, scale=2, width=900, height=520):
                 g.update_layout(width=width, height=height, template=g.layout.template or "simple_white")
                 prepared.append(g)
             try:
-                pio.write_images(prepared, paths, format="png", scale=scale)
+                pio.write_images(prepared, paths, format="png", scale=scale, width=width, height=height)
                 for (k, _), p in zip(todo, paths):
                     with open(p, "rb") as fh:
-                        cache[k] = fh.read()
+                        cache[k] = raster_bytes(fh.read(), dpi, expected=(round(width*scale), round(height*scale)))
             except Exception:  # noqa: BLE001 - fall back to one at a time so one bad chart doesn't sink all
                 for (k, _), g in zip(todo, prepared):
                     try:
-                        cache[k] = g.to_image(format="png", scale=scale)
+                        cache[k] = raster_bytes(g.to_image(format="png", scale=scale), dpi, expected=(round(width*scale), round(height*scale)))
                     except Exception:  # noqa: BLE001
                         cache[k] = None
     for k, f in zip(keys, figs):
         if cache.get(k) is None:
-            cache[k] = mpl_image(f, width, height)  # simplified drawing when Chrome/Kaleido is not available
+            cache[k] = mpl_image(f, width, height, dpi=dpi)  # simplified drawing when Chrome/Kaleido is not available
     return [cache.get(k) for k in keys]
 
 
@@ -219,10 +223,12 @@ def mpl_image(fig, width=900, height=520, dpi=150):
     except ImportError:
         return None
     lay = fig.layout
-    if any(t.type not in ("scatter", "scattergl", "bar", None) for t in fig.data) or "xaxis2" in lay.to_plotly_json():
+    if lay.images or any(t.type not in ("scatter", "scattergl", "bar", None) for t in fig.data) or "xaxis2" in lay.to_plotly_json():
         return None
     colors = list(pio.templates["plotly"].layout.colorway)
-    fig_m, ax = plt.subplots(figsize=(width / 100, height / 100), dpi=dpi)
+    from jilfema.image_export import check_pixels
+    check_pixels(round(width / 96 * dpi), round(height / 96 * dpi))
+    fig_m, ax = plt.subplots(figsize=(width / 96, height / 96), dpi=dpi)
     try:
         for i, t in enumerate(fig.data):
             if t.x is None or t.y is None:

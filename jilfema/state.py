@@ -15,7 +15,7 @@ import streamlit as st
 
 STORE = "_jilfema_kept_widgets"
 PAGE_OF = "_jilfema_key_page"
-SIDEBAR_KEYS = {"nav_workflow", "nav_page", "template", "export_format", "export_scale", "proj_name", "proj_autosave"}
+SIDEBAR_KEYS = {"nav_workflow", "nav_page", "template", "export_format", "export_scale", "export_screen_dpi", "proj_name", "proj_autosave"}
 KEEP_TYPES = {"bool_value", "int_value", "double_value", "string_value", "string_array_value",
               "double_array_value", "int_array_value"}
 SKIP_TYPES = {"trigger_value", "file_uploader_state_value", "json_value", "arrow_value", "bytes_value"}

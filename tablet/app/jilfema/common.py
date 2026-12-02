@@ -252,9 +252,8 @@ def show_fig(fig, key=None, on_select=None, compact=False, selection_mode=("poin
     if not compact:
         fig = chart_editor(fig, key or report.next_key("chart"))
     fix_log_annotations(fig)
-    if not compact:
-        from jilfema import gallery
-        gallery.register(fig, key)
+    from jilfema import gallery
+    gallery.register(fig, key)
     extra = {"on_select": on_select, "selection_mode": selection_mode} if on_select else {}
     st.plotly_chart(
         fig,
@@ -268,43 +267,64 @@ def show_fig(fig, key=None, on_select=None, compact=False, selection_mode=("poin
             "toImageButtonOptions": _export_options(fmt, scale),
         },
     )
-    if compact:
-        return
     with st.popover("Export chart"):
         from jilfema import gallery
         options = _export_options(fmt, scale)
         width = options.get("width", fig.layout.width or 900)
         height = options.get("height", fig.layout.height or 520)
         export_key = "chart_export_" + str(key or report.next_key("export_chart"))
+        from jilfema.image_export import dpi_control
+        basis = (fmt, width, height, round(options.get("scale", 1) * 96))
+        previous_basis = st.session_state.get(export_key+"_basis")
+        if previous_basis is not None and previous_basis != basis:
+            # A deliberate global Plot settings change replaces local defaults.
+            st.session_state[export_key+"_format"] = fmt.upper()
+            st.session_state[export_key+"_width"] = min(120.0, max(0.5, round(width/96*2.54, 2)))
+            st.session_state[export_key+"_height"] = min(120.0, max(0.5, round(height/96*2.54, 2)))
+            st.session_state[export_key+"_dpi"] = basis[3]
+        st.session_state[export_key+"_basis"] = basis
+        formats = ["PNG", "JPEG", "WEBP", "SVG", "PDF"]
+        chosen = st.selectbox("Image format", formats, index=formats.index(fmt.upper()), key=export_key+"_format")
+        c = st.columns(2)
+        w_cm = c[0].number_input("Width (cm)", 0.5, 120.0, min(120.0, max(0.5, round(width / 96 * 2.54, 2))), 0.5, key=export_key+"_width")
+        h_cm = c[1].number_input("Height (cm)", 0.5, 120.0, min(120.0, max(0.5, round(height / 96 * 2.54, 2))), 0.5, key=export_key+"_height")
+        raster = chosen in ("PNG", "JPEG", "WEBP")
+        dpi = dpi_control(export_key+"_dpi", round(options.get("scale", 1) * 96), disabled=not raster)
+        if raster:
+            st.caption(f"Output: {round(w_cm/2.54*dpi)} × {round(h_cm/2.54*dpi)} pixels at {dpi} DPI.")
+        else:
+            st.caption("SVG and PDF are vector formats; DPI does not limit their lines and text.")
         import hashlib
-        signature = hashlib.sha256((fig.to_json() + repr(options)).encode()).hexdigest()
+        signature = hashlib.sha256((fig.to_json() + repr((chosen, w_cm, h_cm, dpi))).encode()).hexdigest()
         cached = st.session_state.get(export_key)
         if cached and cached[0] != signature:
             st.session_state.pop(export_key, None)
             cached = None
         if st.button("Prepare chart image", key=export_key + "_prepare"):
             try:
-                data, extension = gallery.export(fig, fmt.upper(), width / 96 * 2.54,
-                                                     height / 96 * 2.54, options.get("scale", 1) * 96)
-                mime = {"svg": "image/svg+xml", "jpg": "image/jpeg"}.get(extension, "image/" + extension)
+                data, extension = gallery.export(fig, chosen, w_cm, h_cm, dpi)
+                mime = {"svg": "image/svg+xml", "jpg": "image/jpeg", "pdf": "application/pdf"}.get(extension, "image/" + extension)
                 cached = (signature, data, "jilfema-chart." + extension, mime)
                 st.session_state[export_key] = cached
             except Exception as exc:
                 st.error(f"Image export unavailable: {exc}. Use the interactive HTML download below.")
         if cached:
             st.download_button("Download chart image", cached[1], cached[2], cached[3], key=export_key + "_download")
+        html_signature = hashlib.sha256(fig.to_json().encode()).hexdigest()
         html_key = export_key + "_interactive"
         interactive = st.session_state.get(html_key)
-        if interactive and interactive[0] != signature:
+        if interactive and interactive[0] != html_signature:
             st.session_state.pop(html_key, None)
             interactive = None
         if st.button("Prepare interactive chart (HTML)", key=html_key + "_prepare"):
-            interactive = (signature, fig.to_html(include_plotlyjs=True,
+            interactive = (html_signature, fig.to_html(include_plotlyjs=True,
                                                 config={"displayModeBar": False, "scrollZoom": True}))
             st.session_state[html_key] = interactive
         if interactive:
             st.download_button("Download interactive chart (HTML)", interactive[1],
                                "jilfema-chart.html", "text/html", key=export_key + "_html")
+    if compact:
+        return
     c1, c2 = st.columns([1, 3])
     if c1.button("➕ Add chart to report", key=report.next_key("add_fig"), type="tertiary"):
         title = fig.layout.title.text or "Chart"
@@ -317,11 +337,11 @@ def show_fig(fig, key=None, on_select=None, compact=False, selection_mode=("poin
 
 def _export_options(fmt, scale):
     """Camera-icon export: as on screen × scale, or a fixed size in cm at a resolution in dpi (like ggsave)."""
-    opts = {"format": fmt, "scale": scale, "filename": "jilfema_plot"}
+    opts = {"format": fmt, "scale": st.session_state.get("export_screen_dpi", scale * 96) / 96, "filename": "jilfema_plot"}
     S = st.session_state
     if S.get("export_size") == "Fixed size (cm, dpi)":
-        opts.update(width=round(S.get("export_w_cm", 17.0) / 2.54 * 96),
-                    height=round(S.get("export_h_cm", 12.0) / 2.54 * 96), scale=S.get("export_dpi", 300) / 96)
+        opts.update(width=S.get("export_w_cm", 17.0) / 2.54 * 96,
+                    height=S.get("export_h_cm", 12.0) / 2.54 * 96, scale=S.get("export_dpi", 300) / 96)
     return opts
 
 

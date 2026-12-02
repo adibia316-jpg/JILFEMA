@@ -216,6 +216,8 @@ def to_png(df, columns, title="Compound properties", dpi=200):
     row_h = (sh if STRUCT in cols else int(18 * k)) + 2 * pad
     head_h = int(26 * k)
     W, H = sum(widths) + 2 * pad, int(34 * k) + head_h + row_h * len(df) + 2 * pad
+    from jilfema.image_export import check_pixels
+    check_pixels(W, H)
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
     d.text((pad, pad), title, fill="black", font=big)

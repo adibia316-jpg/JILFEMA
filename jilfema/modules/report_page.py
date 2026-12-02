@@ -201,6 +201,9 @@ def render(df):
     landscape = c1.checkbox("Landscape pages (wide tables)", key="rep_land")
     include_data = c2.checkbox("Include the current dataset (Excel)", value=df is not None, key="rep_data",
                                disabled=df is None)
+    from jilfema.image_export import dpi_control
+    chart_dpi = dpi_control("rep_chart_dpi", 300)
+    st.caption("Resolution applies to chart images embedded in Word, PDF and Excel. Placement in a document changes their effective printed size; HTML remains interactive.")
     meta = {"Title": title or "JILFEMA report", "Author": author, "Project / lab": project,
             "Date": date.strftime("%d %B %Y"), "Summary": summary,
             "Data": (f"{st.session_state.get('data_name', '')} ({df.shape[0]} rows × {df.shape[1]} columns)"
@@ -212,7 +215,7 @@ def render(df):
         return hashlib.sha1(d.encode()).hexdigest()
 
     sig = hashlib.sha1(json.dumps([[i["id"], i["title"], i["note"], content(i)] for i in its]
-                                  + [{k: str(v) for k, v in meta.items() if k != "data"}, landscape, include_data,
+                                  + [{k: str(v) for k, v in meta.items() if k != "data"}, landscape, include_data, chart_dpi,
                                      hashlib.sha256(df.to_csv().encode()).hexdigest() if include_data and df is not None else ""])
                        .encode()).hexdigest()
     with st.expander("Review draft before building files", expanded=False):
@@ -223,7 +226,7 @@ def render(df):
     if st.button("📄 Build report files", type="primary"):
         figs = [report.figure(i) for i in its if i["kind"] == "figure"]
         with st.spinner(f"Building report{f' and converting {len(figs)} chart(s) to images' if figs else ''}…"):
-            imgs = iter(report.render_images(figs)) if figs else iter([])
+            imgs = iter(report.render_images(figs, dpi=chart_dpi)) if figs else iter([])
             images = [next(imgs) if i["kind"] == "figure" else None for i in its]
             built = {"sig": sig, "missing": sum(1 for i, im in zip(its, images) if i["kind"] == "figure" and not im)}
             for name, fn in [("docx", lambda: report.build_docx(its, meta, images, landscape)),

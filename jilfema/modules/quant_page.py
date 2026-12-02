@@ -336,7 +336,7 @@ MAP_FIELDS = {"Compound": ["compound", "compound name", "analyte", "name", "peak
               "Q3 (MRM)": ["q3", "product", "daughter"], "Qualifier Q3 (MRM)": ["qualifier q3", "q3 qual"],
               "Group": ["group", "class", "category"], "Limit": ["limit", "eqs", "mrl", "threshold"]}
 SETTING_KEYS = ["qb_resp", "qb_model", "qb_weight", "qb_origin", "qb_sn", "qb_smooth", "qb_base", "qb_pmodel",
-                "qb_pick", "qb_rttol", "qb_irtol", "qb_rt_fallback"]
+                "qb_pick", "qb_rttol", "qb_irtol", "qb_ismin", "qb_rt_fallback"]
 
 
 def _guess_col(cols, words, used):
@@ -435,7 +435,7 @@ def _blank_settings(meth, use):
     with st.expander("➖ Blank subtraction"):
         c = st.columns([2, 1])
         c[0].toggle("Subtract the blanks from the samples", False, key="qb_blank_on",
-                    help="The mean calculated amount of the blank injections (not found = 0) is subtracted from each "
+                    help="The mean calculated amount of usable blank injections (acquired non-detections = 0) is subtracted from each "
                          "sample before the dilution factor; results at or below the blank are flagged '≤ blank'.")
         c[1].checkbox("QCs too", False, key="qb_blank_qc")
         cur = [x for x in S["qb_blank_cmps"] if x in analytes]
@@ -449,8 +449,11 @@ def _blank_settings(meth, use):
         return None
     st.caption(f"➖ Blank subtraction is on for {len(S.get('qb_blank_cmps') or [])} of {len(analytes)} compounds"
                + (" (samples and QCs)." if S.get("qb_blank_qc") else " (samples)."))
-    skip = set(use.loc[~use["Subtract blank"].fillna(True).astype(bool), "File"]) if "Subtract blank" in use else set()
+    if S.get("qb_blank_cmps") and not use["Type"].eq("Blank").any():
+        st.warning("Blank subtraction is requested but no blank injections are selected. Corrected concentrations will be unavailable; add usable blanks or turn subtraction off.")
+    skip = set(use.loc[~Q.checkbox_values(use["Subtract blank"], "Subtract blank", default=True), "File"]) if "Subtract blank" in use else set()
     return {"on": True, "compounds": set(S.get("qb_blank_cmps") or []), "skip_files": skip,
+            "expected_blank_files": set(use.loc[use["Type"].eq("Blank"), "File"]),
             "types": ("Sample", "QC") if S.get("qb_blank_qc") else ("Sample",)}
 
 
@@ -571,6 +574,8 @@ def render():
         rt_tol = c[1].number_input("RT shift flag (min)", 0.01, 2.0, 0.1, key="qb_rttol")
         ir_tol = c[2].number_input("Ion ratio tolerance (%)", 5.0, 100.0, 30.0, key="qb_irtol",
                                    help="SANTE/11312/2021: ±30 % relative to the standards.")
+        is_min = st.number_input("Minimum internal-standard response (% of retained standards)", 0.0, 100.0, 50.0,
+                                 key="qb_ismin", help="Method-specific QC threshold. Low IS signals flag affected analytes. A blank with a missing or below-threshold IS cannot be used for correction; raw before-blank values remain available.")
         workers = 1
         if not isinstance(srcs, dict) and Q.can_use_processes():
             workers = c[3].number_input("Files read in parallel", 1, 32, Q.default_workers(), key="qb_workers",
@@ -616,10 +621,10 @@ def render():
     use = use[use["File"].isin(S["qb_xics"])]
     pk = _peak_table(meth, use, int(smooth), float(min_sn), baseline, pmodel, pick)
     is_ov = _is_override_box(use, meth)
-    blank = _blank_settings(meth, use)
+    blank = _blank_settings(meth, planned_use)
     kw = dict(levels=S.get("qb_levels"), model=model, weight=weight, origin=origin, response=response,
               excluded=S.setdefault("qb_excl", set()), per_compound=S.setdefault("qb_percmp", {}), rt_tol=rt_tol,
-              ion_ratio_tol=ir_tol, blank=blank)
+              ion_ratio_tol=ir_tol, is_min=float(is_min), blank=blank)
     try:
         cal, res, fits = Q.quantify(pk, use, meth, is_overrides=is_ov, **kw)
     except ValueError as e:
@@ -1126,15 +1131,15 @@ def matrix_view(res, cal):
         st.info("Nothing to show.")
         return
     flags = Q.matrix(r, "Flags", tuple(types)).reindex_like(m) if mark else None
-    sty = m.style.format(precision=3, na_rep="–")
+    sty = m.style.format("{:.4g}", na_rep="–")
     if mark:
         sty = sty.apply(lambda col: [("background-color: #fde2e1" if any(k in str(f) for k in ("above", "ion",
                                                                                                 "RT", "IS <"))
                                       else "background-color: #fff3cd" if str(f).strip() and "not found" not in
                                       str(f) else "") for f in flags[col.name]], axis=0)
     st.dataframe(sty, height=520)
-    st.caption("Yellow: below LOD/LOQ; red: above the calibration range, RT shift, ion ratio or internal standard; "
-               "– not found. Concentration = calculated × dilution factor.")
+    st.caption("Colour marks review flags; inspect Flags for the reason. – means unavailable or not detected, not zero. "
+               "Repeated sample names are kept as separate injection files. Display uses four significant digits; exports retain numeric precision. Concentration = calculated × dilution factor.")
     download_df(m.reset_index(), f"quant_matrix_{value}".replace(" ", "_").replace("%", "pct"), key="qb_mat_dl")
 
 
@@ -1227,6 +1232,8 @@ def _print_box(meth, res):
         per = c[2].selectbox("Per page (grid)", [4, 6, 8, 12, 15], index=1, key="qb_pr_per",
                              disabled=layout != EP.LAYOUTS[1])
         fmt = c[3].selectbox("Format", ["PDF (A4)", "PNG images (zip)"], key="qb_pr_fmt")
+        from jilfema.image_export import dpi_control
+        dpi = dpi_control("qb_pr_dpi", 300, disabled=fmt.startswith("PDF"))
         extra = c[4].multiselect("Also draw", ["Qualifier", "Internal standard"], ["Qualifier"], key="qb_pr_extra")
         d = res[res["Compound"].isin(sel_c)]
         d = d[d["Sample name"].isin(pick)] if pick else d[d["Type"].isin(types)]
@@ -1253,22 +1260,26 @@ def _print_box(meth, res):
                                    (f" · {r['Flags']}" if r["Flags"] else ""),
                            "start": r["Start"] if r["Found"] else None, "end": r["End"] if r["Found"] else None,
                            "rt_expected": float(mt.at[r["Compound"], "RT (min)"]), "extra": ex})
-        if layout == EP.LAYOUTS[2]:
-            key = "Compound" if group.startswith("One chart per compound") else "Sample name"
-            figs_traces = {}
-            for tr, (_, r) in zip(traces, d.iterrows()):
-                lab = r["Sample name"] if key == "Compound" else r["Compound"]
-                figs_traces.setdefault(r[key], []).append({**tr, "label": lab})
-            data = _overlay_files(EP, figs_traces, fmt)
-        else:
-            kw = dict(layout=layout, per_page=per, ncol=2 if per <= 8 else 3, title="EICs")
-            data = EP.to_pdf(traces, **kw) if fmt.startswith("PDF") else EP.to_png_zip(traces, **kw)
+        try:
+            if layout == EP.LAYOUTS[2]:
+                key = "Compound" if group.startswith("One chart per compound") else "Sample name"
+                figs_traces = {}
+                for tr, (_, r) in zip(traces, d.iterrows()):
+                    lab = r["Sample name"] if key == "Compound" else r["Compound"]
+                    figs_traces.setdefault(r[key], []).append({**tr, "label": lab})
+                data = _overlay_files(EP, figs_traces, fmt, dpi=dpi)
+            else:
+                kw = dict(layout=layout, per_page=per, ncol=2 if per <= 8 else 3, title="EICs")
+                data = EP.to_pdf(traces, **kw) if fmt.startswith("PDF") else EP.to_png_zip(traces, dpi=dpi, **kw)
+        except (ValueError, RuntimeError) as exc:
+            st.warning(str(exc))
+            return
         ext = "pdf" if fmt.startswith("PDF") else "zip"
         st.download_button(f"⬇️ Download ({ext.upper()})", data, f"EICs.{ext}",
                            "application/pdf" if ext == "pdf" else "application/zip", key="qb_pr_dl")
 
 
-def _overlay_files(EP, groups, fmt):
+def _overlay_files(EP, groups, fmt, dpi=200):
     """One overlay chart per group, all in one PDF or one zip."""
     import matplotlib
     matplotlib.use("Agg")
@@ -1287,8 +1298,12 @@ def _overlay_files(EP, groups, fmt):
         for k, (name, trs) in enumerate(groups.items()):
             for fig in EP.figures(trs, EP.LAYOUTS[2], title=str(name)):
                 b = io.BytesIO()
-                fig.savefig(b, format="png", dpi=200)
-                plt.close(fig)
+                try:
+                    from jilfema.image_export import check_pixels
+                    check_pixels(*(round(v*dpi) for v in fig.get_size_inches()))
+                    fig.savefig(b, format="png", dpi=dpi)
+                finally:
+                    plt.close(fig)
                 safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in str(name))[:80]
                 z.writestr(f"{k + 1:03d}_{safe}.png", b.getvalue())
     return buf.getvalue()
