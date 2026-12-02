@@ -17,7 +17,7 @@ on:
         description: "Tests to run (pull requests always run the full suite)"
         type: choice
         default: "Full suite"
-        options: ["Full suite", "Quantification and endpoint regressions", "Validation extensions only", "Workbook and file IO", "Analysis and TP audit", "600 DPI and quantification"]
+        options: ["Full suite", "Quantification and endpoint regressions", "Validation extensions only", "Workbook and file IO", "Analysis and TP audit", "600 DPI and quantification", "Quantification regression only"]
 
 permissions:
   contents: read
@@ -97,6 +97,9 @@ jobs:
           if [[ "$JILFEMA_TEST_SUITE" == "600 DPI and quantification" ]]; then
             tests=(tests/test_quant_processing_quality.py tests/test_image_export.py tests/test_review_result_persistence.py tests/test_release_compat.py tests/test_eicprint.py tests/test_quant.py tests/test_quant_channels.py tests/test_quant_detection.py tests/test_quant_minimal_inputs.py tests/test_ms_audit.py tests/test_ms_cache_sources.py tests/test_sequence_workflow.py tests/test_vendor_screening.py tests/test_peak_review.py tests/test_project.py tests/test_help.py tests/test_tablet.py)
           fi
+          if [[ "$JILFEMA_TEST_SUITE" == "Quantification regression only" ]]; then
+            tests=(tests/test_quant.py tests/test_quant_processing_quality.py)
+          fi
           for t in "${tests[@]}"; do
             echo "::group::$t"
             if python -u "$t"; then echo "::endgroup::"; else echo "::endgroup::"; echo "::error title=Test failed::$t"; failed=1; fi
@@ -107,7 +110,7 @@ jobs:
         run: python tablet/build.py --no-download && git diff --exit-code -- tablet/app tablet/app.json
 
   windows_launcher:
-    if: github.event_name != 'workflow_dispatch' || (inputs.suite != 'Validation extensions only' && inputs.suite != '600 DPI and quantification' && !startsWith(inputs.systems, 'Mac only'))
+    if: github.event_name != 'workflow_dispatch' || (inputs.suite != 'Validation extensions only' && inputs.suite != '600 DPI and quantification' && inputs.suite != 'Quantification regression only' && !startsWith(inputs.systems, 'Mac only'))
     name: Windows launcher
     runs-on: windows-latest
     timeout-minutes: 8
@@ -136,7 +139,7 @@ jobs:
               subprocess.run([str(python), "-c", "import streamlit; print(streamlit.__version__)"], check=True)
 
   legacy_streamlit:
-    if: github.event_name != 'workflow_dispatch' || (inputs.suite != 'Validation extensions only' && inputs.suite != '600 DPI and quantification' && !startsWith(inputs.systems, 'Mac only'))
+    if: github.event_name != 'workflow_dispatch' || (inputs.suite != 'Validation extensions only' && inputs.suite != '600 DPI and quantification' && inputs.suite != 'Quantification regression only' && !startsWith(inputs.systems, 'Mac only'))
     name: Older tablet API compatibility
     runs-on: ubuntu-latest
     timeout-minutes: 12

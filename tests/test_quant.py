@@ -245,15 +245,21 @@ def test_blank_subtraction_per_compound_and_sample():
     runs, samples, method, truth = Q.simulate_batch(n_samples=4, n_compounds=6)
     meth = Q.prepare_method(method)
     x, _ = Q.extract_many(runs, meth)
-    pk = Q.peaks(x, meth, samples)
     blanks = set(samples.loc[samples["Type"] == "Blank", "File"])
     assert blanks
     smp1 = samples.loc[samples["Type"] == "Sample", "File"].iloc[0]
-    a0 = pk.loc[pk["File"] == smp1].set_index("Compound")["Area"]
-    for c in ("Atrazine", "Terbutylazine"):  # a contaminated blank: 30 % of the first sample's area
-        m = pk["File"].isin(blanks) & (pk["Compound"] == c)
-        pk.loc[m, "Area"] = 0.3 * a0[c]
-        pk.loc[m, "Found"] = True
+    # Add contamination to the synthetic traces, then detect/integrate it normally.
+    # Editing Area/Found alone would leave zero signal scans: an unusable blank.
+    for file in blanks:
+        for (compound, kind), (times, values) in x[smp1].items():
+            if compound not in ("Atrazine", "Terbutylazine"):
+                continue
+            rt, background = x[file].get((compound, kind), (times, np.zeros_like(values)))
+            sampled = np.interp(rt, times, values)
+            x[file][(compound, kind)] = (rt, sampled if kind == "mz" else background + 0.3 * sampled)
+    pk = Q.peaks(x, meth, samples)
+    contaminated = pk[pk["File"].isin(blanks) & pk["Compound"].isin(["Atrazine", "Terbutylazine"])]
+    assert contaminated["Found"].all() and contaminated["Signal scans"].ge(3).all()
     base = Q.quantify(pk, samples, meth)[1].set_index(["File", "Compound"])
     skip = samples.loc[samples["Type"] == "Sample", "File"].iloc[1]
     res = Q.quantify(pk, samples, meth, blank={"on": True, "compounds": {"Atrazine"}, "skip_files": {skip},
