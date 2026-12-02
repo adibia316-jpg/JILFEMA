@@ -2,6 +2,8 @@
 
 ## 1.0.31 · 600 DPI exports and quantification processing quality
 
+- CI follow-up: record completed Linux/Windows focused coverage and launcher/older-Streamlit checks; generate coherent synthetic contaminated-blank traces for the arithmetic fixture. Application runtime and safeguards are unchanged by this follow-up.
+
 - Add visible 600 DPI/custom-resolution controls to normal/compact charts, gallery/merged/batch exports, EIC PNGs, TP pathway PNGs, report chart images and property/fate PNGs.
 - Correct physical pixel sizing, PNG/JPEG metadata and fallback CSS-inch conversion; keep WebP EXIF resolution and vector SVG/PDF options.
 - Invalidate image/report/ZIP caches when resolution, dimensions or content change. Pass explicit batch report dimensions to avoid older Plotly write_images behaviour.

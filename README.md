@@ -5,6 +5,10 @@ Calculations run on your own computer. Optional online searches send only the in
 
 ![Calibration](docs/calibration.png)
 
+## Focused GitHub checks
+
+In **Actions → Tests → Run workflow**, choose **Linux and Windows** and **600 DPI and quantification** for focused export/processing checks, or **Quantification regression only** for a narrow arithmetic/safeguard follow-up. These profiles skip auxiliary launcher/legacy jobs to conserve minutes; the full/other profiles retain those checks. See [the recorded 1.0.31 CI results](docs/chart-export-600dpi-1.0.31.md#github-actions-follow-up--2-december-2026). No scheduled run is added.
+
 ## Quantification processing review
 
 The 1.0.31 update also adds analyte-level low-IS flags, explicit unusable-blank handling and injection-preserving result matrices. See the [workflow notes](docs/chart-export-600dpi-1.0.31.md) before reporting corrected concentrations. Raw before-blank values remain available.
