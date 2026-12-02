@@ -17,7 +17,7 @@ on:
         description: "Tests to run (pull requests always run the full suite)"
         type: choice
         default: "Full suite"
-        options: ["Full suite", "Quantification and endpoint regressions", "Validation extensions only", "Workbook and file IO", "Analysis and TP audit"]
+        options: ["Full suite", "Quantification and endpoint regressions", "Validation extensions only", "Workbook and file IO", "Analysis and TP audit", "600 DPI and quantification"]
 
 permissions:
   contents: read
@@ -55,6 +55,21 @@ jobs:
           python3 --version
           bash start_mac.command --selftest
           echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+      - name: Require a working browser for the 600 DPI checks
+        if: github.event_name == 'workflow_dispatch' && inputs.suite == '600 DPI and quantification'
+        shell: python
+        run: |
+          import os
+          import importlib.metadata as metadata
+          from jilfema import report
+          browser = report.find_browser()
+          if not browser:
+              raise SystemExit("Chrome/Edge is required for the primary 600 DPI export checks.")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as output:
+              output.write("BROWSER_PATH=" + browser + "\n")
+          print("Image browser:", browser)
+          for package in ("streamlit", "plotly", "kaleido", "Pillow"):
+              print(package, metadata.version(package))
       - name: Run the tests
         shell: bash
         env:
@@ -76,9 +91,12 @@ jobs:
           if [[ "$JILFEMA_TEST_SUITE" == "Analysis and TP audit" ]]; then
             tests=(tests/test_quant_processing_quality.py tests/test_image_export.py tests/test_workflow_quality.py tests/test_general_tp_audit.py tests/test_prediction_review.py tests/test_workspace_review.py tests/test_power.py tests/test_uncertainty.py tests/test_doe.py tests/test_models.py tests/test_statistical_review.py tests/test_science.py tests/test_ms_audit.py tests/test_vendor_screening.py tests/test_help.py tests/test_tablet.py)
           fi
+          if [[ "$JILFEMA_TEST_SUITE" == "600 DPI and quantification" ]]; then
+            tests=(tests/test_quant_processing_quality.py tests/test_image_export.py tests/test_review_result_persistence.py tests/test_release_compat.py tests/test_eicprint.py tests/test_quant.py tests/test_quant_channels.py tests/test_quant_detection.py tests/test_quant_minimal_inputs.py tests/test_ms_audit.py tests/test_ms_cache_sources.py tests/test_sequence_workflow.py tests/test_vendor_screening.py tests/test_peak_review.py tests/test_project.py tests/test_help.py tests/test_tablet.py)
+          fi
           for t in "${tests[@]}"; do
             echo "::group::$t"
-            if python "$t"; then echo "::endgroup::"; else echo "::endgroup::"; echo "::error title=Test failed::$t"; failed=1; fi
+            if python -u "$t"; then echo "::endgroup::"; else echo "::endgroup::"; echo "::error title=Test failed::$t"; failed=1; fi
           done
           exit $failed
       - name: The tablet copy is up to date
@@ -138,3 +156,5 @@ jobs:
           python tests/test_validation_extensions.py
           python tests/test_projects_and_exclusions.py
           python tests/test_review_result_persistence.py
+          python tests/test_quant_processing_quality.py
+          python tests/test_image_export.py
