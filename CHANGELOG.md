@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.32 · Focused MS and ecotox review tables
+
+- Add MS review column presets, custom visibility and compact/expanded heights while retaining full editor data and linked injection selection.
+- Replace colour-only status icons with text. Keep duplicate sample filenames visible in presets.
+- Expose uncorrected before-blank values and correction status even when every subtraction is unavailable.
+- Group ecotox column/source controls and allow compound-focused source review without pooling records or changing other saved choices.
+- Update Help/guides/tablet and add real browser demonstration screenshots and focused interface regression checks.
+
 ## 1.0.31 · 600 DPI exports and quantification processing quality
 
 - CI follow-up: record completed Linux/Windows focused coverage and launcher/older-Streamlit checks; generate coherent synthetic contaminated-blank traces for the arithmetic fixture. Application runtime and safeguards are unchanged by this follow-up.

@@ -1,6 +1,11 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### Review tables and readable layouts · 1.0.32
+MS review: choose Essential, Calibration, Peak and IS, Blank correction, All columns or Custom. Custom lets you hide/restore columns; table height is Compact or Expanded. The first checkbox selects the injection shown in the linked panels. Duplicate sample labels retain Filename in preset views. These views do not recalculate or discard underlying editor fields. No flags means no configured warnings, not analytical approval. Use Calibration view to edit sample types/levels or exclude standards; Peak and IS exposes per-injection ISTD settings. Blank correction exposes before-blank values and correction status even if no valid subtraction was possible. Review the reason before reporting a concentration.
+
+Ecotox: expand Table options to hide/restore columns and optionally show source names beside values. Choose results and sources can focus on one compound; other compounds' saved choices remain. Each endpoint cell still contains one selected record. Evidence is not averaged and missing cyanobacteria data is not filled from green algae. Compact downloads follow displayed columns; the Excel evidence sheets retain the underlying evidence.
+
 ### Quantification and data-processing reliability · 1.0.31
 Review the acquisition method before processing: choose the appropriate survey function, MS level and polarity, especially for MSᴱ. Function numbers alone do not identify collision energy. Verify target m/z, adjustable Da/ppm tolerance, RT units and the extraction window. An out-of-RT/full-run fallback is a candidate requiring identity review, not automatic confirmation. Reprocess when extraction settings change; retained old-method results are not measurements from a new extraction. Review the batch overview for missing files/traces before using numeric results. File signatures are not a full-content hash: explicitly clear/reprocess if raw contents were replaced while size/timestamps were preserved.
 

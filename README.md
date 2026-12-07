@@ -1,5 +1,7 @@
 # ⚗️ JILFEMA
 
+Version 1.0.32 improves existing MS and ecotox review tables. See [layout changes and screenshots](docs/review-layouts-1.0.32.md).
+
 Offline statistics for **chemical analysis**, with general statistics and a flexible chart builder.
 Calculations run on your own computer. Optional online searches send only the inputs you explicitly submit; source references remain available.
 

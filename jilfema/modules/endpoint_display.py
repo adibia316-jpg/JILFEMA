@@ -15,8 +15,16 @@ def render(filtered, base, compounds, groups, levels):
         st.caption(
             "Each cell shows one source result. Choose between alternatives here; exposure time, species, endpoint and evidence type remain visible. Records are not averaged."
         )
-        for cell, part in table.groupby("_cell", sort=False):
-            if len(part) < 2:
+        alternatives = [(cell, part) for cell, part in table.groupby("_cell", sort=False) if len(part) > 1]
+        if alternatives:
+            names = list(dict.fromkeys(str(part.iloc[0]["Compound"]) for _, part in alternatives))
+            focus = st.selectbox("Review sources for compound", ["All compounds", *names], key="ep_source_focus")
+            st.caption(f"Cells with alternative results: {len(alternatives)}. Choices for other compounds remain saved.")
+        else:
+            focus = "All compounds"
+            st.caption("No alternative results under the current filters.")
+        for cell, part in alternatives:
+            if focus != "All compounds" and str(part.iloc[0]["Compound"]) != focus:
                 continue
             row = part.iloc[0]
             options = [""] + part["_choice"].tolist()
@@ -59,29 +67,30 @@ def render(filtered, base, compounds, groups, levels):
                 choices.pop(cell, None)
         S["ep_endpoint_choices"] = choices
     selected = D.select(table, choices)
-    include_source = st.checkbox(
-        "Show source beside each value",
-        False,
-        key="ep_compact_inline_source",
-        help="Optional source names inside endpoint cells. You can also hide or restore the separate Data Source column below; references remain saved.",
-    )
-    compact = D.matrix(table, selected, base, compounds, groups, levels, include_source=include_source)
-    columns = list(compact)
-    # Keep a stable widget even when effect-level/source filters change its options.
-    saved = S.get("ep_compact_columns")
-    old = S.get("_ep_compact_available", [])
-    if saved is not None:
-        S["ep_compact_columns"] = [c for c in saved if c in columns] + [c for c in columns if c not in old]
-    S["_ep_compact_available"] = columns
-    if saved is None:
-        S["ep_compact_columns"] = columns
-    visible = st.multiselect(
-        "Columns to display",
-        columns,
-        key="ep_compact_columns",
-        help="Remove a column with ×; choose it again to restore it. This changes the display and compact export, not your saved evidence.",
-    )
-    responsive(st.dataframe, compact[visible], hide_index=True, stretch=True)
+    with st.expander("Table options · columns and source labels"):
+        include_source = st.checkbox(
+            "Show source beside each value",
+            False,
+            key="ep_compact_inline_source",
+            help="Optional source names inside endpoint cells. You can also hide or restore the separate Data Source column below; references remain saved.",
+        )
+        compact = D.matrix(table, selected, base, compounds, groups, levels, include_source=include_source)
+        columns = list(compact)
+        # Keep a stable widget even when effect-level/source filters change its options.
+        saved = S.get("ep_compact_columns")
+        old = S.get("_ep_compact_available", [])
+        if saved is not None:
+            S["ep_compact_columns"] = [c for c in saved if c in columns] + [c for c in columns if c not in old]
+        S["_ep_compact_available"] = columns
+        if saved is None:
+            S["ep_compact_columns"] = columns
+        visible = st.multiselect(
+            "Columns to display",
+            columns,
+            key="ep_compact_columns",
+            help="Remove a column with ×; choose it again to restore it. This changes the display and compact export, not your saved evidence.",
+        )
+    responsive(st.dataframe, compact[visible], hide_index=True, height=min(560, max(180, 38 + 35 * len(compact))), stretch=True)
     st.caption(
         "No data = no evidence under these filters. Choose result = several alternatives. Each displayed number is one record, not a median or a study count. Predictions stay labelled; table choices do not change PNEC/GHS calculations."
     )

@@ -55,7 +55,9 @@ def test_app_columns_choices_and_excel():
         app.write_text("from jilfema.modules.endpoint_display import render\nfrom tests_placeholder import fixture\nbase,rows=fixture()\nrender(rows,base,base.Compound.tolist(),['Fish','Cyanobacteria'],[50])\n".replace('from tests_placeholder import fixture',"import runpy\nfixture=runpy.run_path("+repr(str(Path(__file__).resolve()))+")[\"fixture\"]"))
         at=AppTest.from_file(str(app),default_timeout=30).run();assert not at.exception,at.exception
         assert 'Choose result' in at.session_state['ep_compact_table'].iloc[0].tolist()
-        at.selectbox[0].select_index(1).run();assert not at.exception,at.exception
+        base,rows=fixture()
+        choice=D.candidates(rows,base).iloc[0]["_choice"]
+        next(widget for widget in at.selectbox if widget.key.startswith("ep_compact_pick_")).set_value(choice).run();assert not at.exception,at.exception
         assert at.session_state['ep_compact_selected'].Concentration.tolist()==[2.]
         at.multiselect(key='ep_compact_columns').set_value(['Compound Name','Fish LC50 (mg/L)']).run()
         assert list(at.session_state['ep_compact_table'])==['Compound Name','Fish LC50 (mg/L)']

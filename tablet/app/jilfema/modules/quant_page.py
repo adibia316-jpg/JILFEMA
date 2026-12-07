@@ -1826,11 +1826,11 @@ def _txt(v):
 
 def _status(flags, excluded, kind=""):
     if excluded:
-        return "⚪"
+        return "Excluded"
     f = str(flags or "")
     if not f or (kind == "Blank" and f == "not found"):  # nothing in a blank is the expected result
-        return "🟢"
-    return "🔴" if any(k in f for k in SEVERE) else "🟡"
+        return "No flags"
+    return "Problem" if any(k in f for k in SEVERE) else "Review"
 
 
 def _dr_table(d, c):
@@ -1857,11 +1857,35 @@ def _dr_table(d, c):
         if col in d:
             t[col] = d[col].to_numpy()
     t.insert(9, "%CV", np.where(d["Type"].isin(["Standard", "QC"]), cv.values, np.nan))
-    if "Blank subtracted" in d and d["Blank subtracted"].notna().any():
+    if "Before blank" in d:
         k = list(t.columns).index("Calculated")
         t.insert(k, "Before blank", d["Before blank"].values)
-        t.insert(k + 2, "Blank subtracted", d["Blank subtracted"].values)
+        if "Blank subtracted" in d:
+            t.insert(k + 2, "Blank subtracted", d["Blank subtracted"].values)
+    for col in ("Blank correction status", "IS used", "IS response"):
+        if col in d:
+            t[col] = d[col].to_numpy()
     return t
+
+
+
+REVIEW_COLUMNS = {
+    "Essential": ["Sample name", "Status", "Concentration", "Area", "Response", "Actual RT", "Flags"],
+    "Calibration": ["Sample name", "Sample type", "Level", "Excluded", "Nominal", "Calculated", "%Diff", "%CV", "Flags"],
+    "Peak and IS": ["Sample name", "Status", "Area", "Response", "Actual RT", "S/N", "ISTD", "IS used", "IS response", "Confirm", "Ion ratio", "Flags"],
+    "Blank correction": ["Sample name", "Status", "Before blank", "Blank subtracted", "Calculated", "Concentration", "Blank correction status", "Flags"],
+}
+
+
+def _review_columns(table, view):
+    """Hide columns without discarding editor data or injection identity."""
+    columns = list(table.columns)
+    if view == "All columns":
+        return columns
+    wanted = REVIEW_COLUMNS.get(view, REVIEW_COLUMNS["Essential"])
+    if table["Sample name"].duplicated().any():
+        wanted = ["Filename", *wanted]
+    return [c for c in ["▶", *wanted] if c in columns]
 
 
 def _dr_peak_fig(c, f, row, mz, kind="quant", title_extra="", h=300, view="Full run", expected_rt=np.nan, window=.3):
@@ -2076,8 +2100,19 @@ def data_review(meth, cal, res, fits, analytes):
                   [["File", "Compound", "Internal standard"]].itertuples(index=False)}
         t.insert(4, "ISTD", [ov_now.get((f_, c), "(compound list)") for f_ in t["Filename"]] if not is_is
                  else [""] * len(t))
+        controls = st.columns([2, 1])
+        view = controls[0].selectbox("Table view", [*REVIEW_COLUMNS, "All columns", "Custom"], key="qb_dr_table_view")
+        visible = _review_columns(t, view)
+        if view == "Custom":
+            with st.popover("Choose columns"):
+                optional = [name for name in t if name != "▶"]
+                saved = S.get("qb_dr_custom_columns", REVIEW_COLUMNS["Essential"])
+                S["qb_dr_custom_columns"] = [name for name in saved if name in optional]
+                visible = ["▶", *st.multiselect("Visible columns", optional, key="qb_dr_custom_columns")]
+        height = controls[1].selectbox("Table height", ["Compact", "Expanded"], key="qb_dr_table_height")
+        st.caption(f"Selected injection: {sel} · {len(t)} results. Table views change the display only.")
         ed = st.data_editor(
-            t, hide_index=True, height=330, key=f"qb_dr_tab_{c}_{ver}",
+            t, column_order=visible, hide_index=True, height=260 if height == "Compact" else 450, key=f"qb_dr_tab_{c}_{ver}",
             disabled=[x for x in t.columns if x not in ("▶", "Excluded", "Sample type", "Level")
                       + (() if is_is else ("ISTD",))],
             column_config={"▶": st.column_config.CheckboxColumn("▶", help="Show this injection below", width="small"),
@@ -2150,8 +2185,8 @@ def data_review(meth, cal, res, fits, analytes):
         if responsive(nav[1].button, "▶", key="qb_dr_next", stretch=True, disabled=i == len(files) - 1):
             S["qb_dr_file"], S["qb_dr_ver"] = files[i + 1], ver + 1
             st.rerun()
-        nav[2].caption("🟢 no configured flags · 🟡 check (< LOQ, several peaks …) · 🔴 problem (not found, out of range, ion ratio, "
-                       "RT shift, accuracy) · ⚪ excluded. Tick ▶ to show an injection, *Excluded* to drop a "
+        nav[2].caption("No flags = no configured warnings; this is not analytical approval. Review / Problem: inspect Flags. "
+                       "Tick the first column to show an injection; in Calibration view, use Excluded to drop a "
                        "standard from the curve.")
     row = _injection_row(res, c, sel)
     mz = float(mi.at[c, "m/z"]) if pd.notna(mi.at[c, "m/z"]) else float("nan")
@@ -2296,9 +2331,8 @@ def _win_toolbar(w):
         h = st.radio("Height", list(HEIGHTS), index=list(HEIGHTS).index(w["height"]), key=f"qb_dr_h_{n}")
         w["height"] = h
         w["width"] = st.slider("Width (of 4)", 1, 4, w["width"], key=f"qb_dr_wd_{n}")
-        c = st.columns(2)
-        c[0].button("Move left", key=f"qb_dr_l_{n}", on_click=_win_action(n, "left"))
-        c[1].button("Move right", key=f"qb_dr_r_{n}", on_click=_win_action(n, "right"))
+        st.button("Move left", key=f"qb_dr_l_{n}", on_click=_win_action(n, "left"))
+        st.button("Move right", key=f"qb_dr_r_{n}", on_click=_win_action(n, "right"))
         st.button("Resize width", key=f"qb_dr_w_{n}", on_click=_win_action(n, "wider" if w["width"] < 4 else "narrower"))
         st.button("Minimise", key=f"qb_dr_m_{n}", on_click=_win_action(n, "min"))
         st.button("Close panel", key=f"qb_dr_x_{n}", on_click=_win_action(n, "close"))

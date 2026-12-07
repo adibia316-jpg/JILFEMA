@@ -873,9 +873,9 @@ def test_data_review_view_and_integration():
     assert not at.exception, at.exception
     assert any("expected" in x.value and "m/z 194.0964" in x.value for x in at.caption)
     from jilfema.modules import quant_page as QP
-    assert QP._status("", False) == "🟢" and QP._status("not found", False, "Blank") == "🟢"
-    assert QP._status("not found", False, "Sample") == "🔴" and QP._status("< LOQ", False) == "🟡"
-    assert QP._status("", True) == "⚪"
+    assert QP._status("", False) == "No flags" and QP._status("not found", False, "Blank") == "No flags"
+    assert QP._status("not found", False, "Sample") == "Problem" and QP._status("< LOQ", False) == "Review"
+    assert QP._status("", True) == "Excluded"
 
 
 def test_method_comparison():

@@ -1980,4 +1980,17 @@ SECTIONS = [('',
   'than R² alone → review low/missing IS and blank validity → inspect all flags and unavailable results → review the '
   'report, then export/save the project. Compare a matched real batch with MassLynx/TargetLynx or the relevant '
   'vendor software, using Peak diagnostics · small ZIP and consistent RT/function/polarity, baseline and area units. '
-  'The software checks here do not establish vendor-equivalent integration or validated analytical accuracy.')]
+  'The software checks here do not establish vendor-equivalent integration or validated analytical accuracy.'),
+ ('1.0.32 · Review table layouts',
+  '1.0.32 · Review table layouts',
+  'MS review: choose Essential, Calibration, Peak and IS, Blank correction, All columns or Custom. Custom lets you '
+  'hide/restore columns; table height is Compact or Expanded. The first checkbox selects the injection shown in the '
+  'linked panels. Duplicate sample labels retain Filename in preset views. These views do not recalculate or discard '
+  'underlying editor fields. No flags means no configured warnings, not analytical approval. Use Calibration view to '
+  'edit sample types/levels or exclude standards; Peak and IS exposes per-injection ISTD settings. Blank correction '
+  'exposes before-blank values and correction status even if no valid subtraction was possible. Review the reason '
+  'before reporting a concentration.\n'
+  'Ecotox: expand Table options to hide/restore columns and optionally show source names beside values. Choose '
+  "results and sources can focus on one compound; other compounds' saved choices remain. Each endpoint cell still "
+  'contains one selected record. Evidence is not averaged and missing cyanobacteria data is not filled from green '
+  'algae. Compact downloads follow displayed columns; the Excel evidence sheets retain the underlying evidence.')]
