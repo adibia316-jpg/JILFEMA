@@ -41,3 +41,14 @@ Screenshots use synthetic data, not a real vendor batch.
 Local and Actions results are recorded after completion below. Runtime fixes must not be interpreted as a complete analytical validation.
 
 New projects use archive format 3 and require JILFEMA 1.0.33 or newer to open. This version still reads older projects. New saved method/sample tables also preserve floating-point values; old archives retain their original precision.
+
+## Completed verification
+
+- Runtime commit `bfd1fc0a4058b01e8d36a6b8ad1d61fbf599ac66`: [focused Linux and Windows Actions run 50473741575](https://github.com/adibia316-jpg/JILFEMA/actions/runs/50473741575) passed both test jobs. The Processing fidelity profile runs ten scripts: integration/persistence/source fidelity, EIC printing, dependency selection, launcher regression, quantification quality, review layouts, projects, source caches, release compatibility and tablet parity. It installs the constrained Python 3.12 profile on both systems.
+- The earlier [run 50473414679](https://github.com/adibia316-jpg/JILFEMA/actions/runs/50473414679) passed both systems for the initial implementation. The final run adds the print/PDF/thumbnail correction and its regression; no earlier run is presented as proof of that follow-up.
+- Auxiliary launcher and older-Streamlit jobs were intentionally skipped in these focused runs to conserve minutes; launcher regression is included in the matrix scripts. Local Streamlit 1.45 overlay checks passed the review-layout script and all seven processing-fidelity cases, including PDF opening.
+- Local checks also passed the full quantification regression script, full-app integration/window controls and internal-standard/calibration-level edits, Help/Word-guide checks, dependency consistency and changed-code undefined-name/compilation checks. Actual Chromium captures had no Streamlit exceptions at the checked desktop/narrow widths; the separate integration-detail image uses a synthetic trace through the app's actual plotting function.
+- No native Mac or browser-Pyodide runtime was rerun for 1.0.33. Tablet source parity is checked, which is not the same as runtime validation on an iPad. No real vendor batch or biological model benchmark was supplied.
+- Actions reports an upstream warning that v4 checkout/setup actions target deprecated Node 20 and are being forced onto Node 24. Jobs passed; review upgrading those action versions separately rather than treating the warning as a scientific failure.
+
+Only verification documentation follows the tested runtime commit. The final source ZIP is checked against every tracked Git blob and its ZIP CRC. No public release, tag, deployment or installer publication is created.

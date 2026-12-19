@@ -2,8 +2,6 @@
 
 Version 1.0.33 improves integration display fidelity, saved-batch precision, review context and source verification. See [scope, checks and remaining weaknesses](docs/processing-fidelity-1.0.33.md). Python 3.12 launchers use the included tested package constraints; other Python versions retain compatible installation.
 
-Version 1.0.32 improves existing MS and ecotox review tables. See [layout changes and screenshots](docs/review-layouts-1.0.32.md).
-
 Offline statistics for **chemical analysis**, with general statistics and a flexible chart builder.
 Calculations run on your own computer. Optional online searches send only the inputs you explicitly submit; source references remain available.
 
@@ -115,7 +113,8 @@ If a package is merely damaged (an interrupted first install), the launcher now 
 - JILFEMA runs only on your computer. The server listens on 127.0.0.1 (never on the network), on a free port,
   with a new random access key at every start; a page opened without the key shows "Access denied".
 - No usage statistics are sent.
-- It goes online only when you start one of these: installing or updating the packages (PyPI, HTTPS), downloading
+- Optional compound/property/evidence searches send the identities or structures you explicitly submit to the selected provider. OECD QSAR Toolbox requests can use your configured local service. References and evidence types remain recorded.
+- Other online operations you can start include installing or updating the packages (PyPI, HTTPS), downloading
   a free spectral library (HTTPS, approved sites only, size-limited, recorded with its SHA-256 checksum in
   `~/.jilfema/online_log.txt`), the optional chart-image engine, or the tablet version's first start. Downloaded
   files are never run as programs.
