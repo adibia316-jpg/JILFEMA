@@ -29,7 +29,7 @@ MS_EXT = (".mzml", ".mzxml")
 
 METHOD_COLUMNS = ["Compound", "Formula", "Adduct", "m/z", "RT (min)", "RT window (min)", "Tolerance (ppm)", "Tolerance (Da)",
                   "Qualifier m/z", "Internal standard", "Is internal standard", "MS level", "Polarity", "Function",
-                  "Precursor m/z", "Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)", "More qualifier m/z", "Group", "Limit", "Full-run RT fallback"]
+                  "Precursor m/z", "Q1 (MRM/SIR)", "Q3 (MRM)", "Qualifier Q3 (MRM)", "More qualifier m/z", "Group", "Limit", "Full-run RT fallback", "Concentration units"]
 MRM_TOL = 0.5  # Da: unit-resolution matching of stored MRM / SIR chromatograms
 SAMPLE_COLUMNS = ["File", "Sample name", "Type", "Level", "Dilution factor", "Internal standard", "Subtract blank"]
 NO_IS = "(none)"  # in the sample list or the override table: no internal-standard correction
@@ -81,7 +81,7 @@ def checkbox_values(series, field, default=False):
 def method_editor_table(method):
     """Supply optional fields and editor-compatible dtypes without requiring a full method."""
     m=method.copy()
-    text={'Compound','Formula','Adduct','Internal standard','Group','More qualifier m/z','Polarity'}
+    text={'Compound','Formula','Adduct','Internal standard','Group','More qualifier m/z','Polarity','Concentration units'}
     for col in METHOD_COLUMNS:
         if col not in m:m[col]='' if col in text else np.nan
     for col in text:m[col]=m[col].fillna('').astype(str)
@@ -607,6 +607,32 @@ def _local_maxima(ys, cand, frac=0.1):
     return out or [int(cand[np.argmax(ys[cand])])]
 
 
+
+def integration_profile(times, intensities, baseline=BASELINES[0], model=PEAK_MODELS[0]):
+    """The actual baseline, clipped signal and accepted area model for one bounded segment."""
+    t, y = np.asarray(times, float), np.asarray(intensities, float)
+    if baseline == BASELINES[1]:
+        base = np.full(len(t), min(y[0], y[-1]))
+    elif baseline == BASELINES[2]:
+        base = np.zeros(len(t))
+    else:
+        base = np.interp(t, [t[0], t[-1]], [y[0], y[-1]])
+    net = np.clip(y - base, 0, None)
+    area = float(np.sum((net[1:] + net[:-1]) / 2 * np.diff(t)) * 60.0)
+    used, status, r2, fitted = PEAK_MODELS[0], "Numerical integration", np.nan, None
+    if model != PEAK_MODELS[0]:
+        fit = _fit_model(t, net, model)
+        if fit is not None:
+            r2 = fit[2]
+        if fit is not None and np.isfinite(r2) and r2 > 0.8:
+            area, fitted, r2 = fit
+            used, status = model, "Accepted fit; area includes full model tails"
+        else:
+            status = "Numerical fallback: fit failed or R² ≤ 0.8"
+    return {"baseline": base, "net": net, "fitted": fitted, "area": area,
+            "used": used, "status": status, "r2": r2}
+
+
 def integrate(rt, y, rt_expected=np.nan, window=0.3, start=None, end=None, smooth=5,
               baseline=BASELINES[0], model=PEAK_MODELS[0], pick=PEAK_PICKS[0]):
     """Peak in a trace: apex inside rt_expected ± window (the largest, or the one closest to the expected RT),
@@ -649,21 +675,9 @@ def integrate(rt, y, rt_expected=np.nan, window=0.3, start=None, end=None, smoot
             return nan
         i0, i1 = _bounds(ys, apex, h)
     seg_t, seg_y = rt[i0:i1 + 1], y[i0:i1 + 1].astype(float)
-    if baseline == BASELINES[1]:
-        base = np.full(len(seg_t), min(seg_y[0], seg_y[-1]))
-    elif baseline == BASELINES[2]:
-        base = np.zeros(len(seg_t))
-    else:
-        base = np.interp(seg_t, [seg_t[0], seg_t[-1]], [seg_y[0], seg_y[-1]])
-    net = np.clip(seg_y - base, 0, None)
-    area = float(np.sum((net[1:] + net[:-1]) / 2 * np.diff(seg_t)) * 60.0)
-    r2 = np.nan
-    if model != PEAK_MODELS[0]:
-        f = _fit_model(seg_t, net, model)
-        if f is not None and np.isfinite(f[2]) and f[2] > 0.8:  # poor fits keep the summed area
-            area, _, r2 = f
-        elif f is not None:
-            r2 = f[2]
+    profile = integration_profile(seg_t, seg_y, baseline, model)
+    base, net = profile["baseline"], profile["net"]
+    area, r2 = profile["area"], profile["r2"]
     height = float(net.max()) if len(net) else 0.0
     from jilfema.ms import chromqc
     sbase = np.interp(seg_t, [seg_t[0], seg_t[-1]], [ys[i0], ys[i1]]) if baseline == BASELINES[0] else base
@@ -680,7 +694,8 @@ def integrate(rt, y, rt_expected=np.nan, window=0.3, start=None, end=None, smoot
         noise = np.nan
     return {"Found": area > 0 and height > 0, "RT": float(rt[apex]), "Area": area, "Height": height,
             "S/N": float(height / noise) if noise > 0 else np.nan, "Start": float(rt[i0]), "End": float(rt[i1]),
-            "Points": int(i1 - i0 + 1), "Peaks in window": n_peaks, "Fit R²": r2, **shp}
+            "Points": int(i1 - i0 + 1), "Peaks in window": n_peaks, "Fit R²": r2, "Integration baseline": baseline, "Integration requested": model,
+            "Integration used": profile["used"], "Integration status": profile["status"], **shp}
 
 
 def peaks(xics, method, samples=None, overrides=None, smooth=5, min_sn=3.0, baseline=BASELINES[0],
@@ -1223,6 +1238,7 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
             f.append("≤ blank")
         flags.append(", ".join(f))
     d["Flags"] = flags
+    d["Concentration units"] = d["Compound"].map({r["Compound"]: str(r.get("Concentration units", "") or "").strip() or "Unspecified" for _, r in method.iterrows()})
     # A ratio without a retained reference is not a confirming-ion pass.
     confirmations=[]
     configured=method.set_index('Compound')
@@ -1250,7 +1266,8 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
             "Confirm", "Start", "End", "Points", "Peaks in window", "Fit R²", "Measured m/z", "Mass error (ppm)",
             "m/z spread (ppm)", "m/z trend (ppm)", "FWHM (min)", "Width 5% (min)", "Tailing (USP)", "Asymmetry (10%)",
             "Plates", "Resolution", "Purity (qualifier r)", "Manual", "Flags",
-            "Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity", "Signal scans", "RT fallback used", "RT outside expected"]
+            "Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity", "Signal scans", "RT fallback used", "RT outside expected",
+            "Integration baseline", "Integration requested", "Integration used", "Integration status", "Concentration units"]
     return cal, d[[k for k in keep if k in d]].reset_index(drop=True), fits
 
 
@@ -1316,11 +1333,14 @@ def batch_to_bytes(S):
             n = len(t)
             index.append([f, c, kind, pos, n])
             ts.append(np.asarray(t, np.float64))
-            ys.append(np.asarray(y, np.float32))
+            ys.append(np.asarray(y, np.float64))
             pos += n
-    tables = {k: S[k].to_json(orient="split", date_format="iso") for k in BATCH_TABLES
+    from jilfema.project import df_to_json
+    tables = {k: df_to_json(S[k]) for k in BATCH_TABLES
               if isinstance(S.get(k), pd.DataFrame)}
-    meta = {"index": index, "tables": tables,
+    meta = {"format": 2, "intensity_dtype": "float64", "tables_format": "project-table-v1", "source_content": S.get("qb_source_content", {}),
+            "source_signatures": S.get("qb_source_signatures", {}),
+            "content_check": S.get("qb_content_check", ""), "content_check_utc": S.get("qb_content_check_time"), "index": index, "tables": tables,
             "override": [[f, c, a, b] for (f, c), (a, b) in (S.get("qb_override") or {}).items()],
             "excluded": [list(x) for x in (S.get("qb_excl") or set())],
             "per_compound": {c: list(v) for c, v in (S.get("qb_percmp") or {}).items()},
@@ -1329,7 +1349,7 @@ def batch_to_bytes(S):
                       "compounds": list(S["qb_blank_cmps"]) if S.get("qb_blank_cmps") is not None else None}}
     buf = io.BytesIO()
     np.savez_compressed(buf, t=np.concatenate(ts) if ts else np.zeros(0), y=np.concatenate(ys) if ys else
-                        np.zeros(0, np.float32), meta=np.frombuffer(json.dumps(meta).encode(), np.uint8))
+                        np.zeros(0, np.float64), meta=np.frombuffer(json.dumps(meta).encode(), np.uint8))
     return buf.getvalue()
 
 
@@ -1337,13 +1357,33 @@ def batch_from_bytes(data):
     """The session-state entries of a saved batch (see batch_to_bytes)."""
     import io
     import json
+    import zipfile
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        members = archive.infolist()
+        if {m.filename for m in members} != {'t.npy', 'y.npy', 'meta.npy'} or len(members) != 3:
+            raise ValueError("Invalid saved batch array inventory.")
+        if sum(m.file_size for m in members) > 1_000_000_000:
+            raise ValueError("Saved batch arrays exceed the 1 GB unpacked limit.")
     z = np.load(io.BytesIO(data), allow_pickle=False)
     meta = json.loads(bytes(z["meta"]).decode())
     t, y = z["t"], z["y"].astype(float)
-    xics = {}
+    if t.ndim != 1 or y.ndim != 1 or t.shape != y.shape or t.dtype.kind not in 'fiu' or y.dtype.kind not in 'fiu':
+        raise ValueError("Invalid saved batch trace arrays.")
+    xics, position = {}, 0
     for f, c, kind, a, n in meta["index"]:
-        xics.setdefault(f, {})[(c, kind)] = (t[a:a + n], y[a:a + n])
+        if not all(isinstance(value, str) for value in (f, c, kind)) or not isinstance(a, int) or not isinstance(n, int) or a != position or n < 0 or a + n > len(t):
+            raise ValueError("Invalid saved batch trace index.")
+        target = xics.setdefault(f, {})
+        if (c, kind) in target:
+            raise ValueError("Duplicate saved batch trace.")
+        target[(c, kind)] = (t[a:a + n], y[a:a + n])
+        position += n
+    if position != len(t):
+        raise ValueError("Saved batch contains unindexed trace points.")
+    z.close()
     out = {"qb_xics": xics, "qb_errors": meta.get("errors", {}),
+           "qb_source_content": meta.get("source_content", {}), "qb_source_signatures": meta.get("source_signatures", {}),
+           "qb_content_check": meta.get("content_check", ""), "qb_content_check_time": meta.get("content_check_utc"),
            "qb_override": {(f, c): (a, b) for f, c, a, b in meta.get("override", [])},
            "qb_excl": {tuple(x) for x in meta.get("excluded", [])},
            "qb_percmp": {c: tuple(v) for c, v in meta.get("per_compound", {}).items()},
@@ -1354,7 +1394,11 @@ def batch_from_bytes(data):
         if bl.get("compounds") is not None:
             out["qb_blank_cmps"] = bl["compounds"]
     for k, js in meta.get("tables", {}).items():
-        out[k] = pd.read_json(io.StringIO(js), orient="split")
+        if meta.get("tables_format") == "project-table-v1":
+            from jilfema.project import df_from_json
+            out[k] = df_from_json(js)
+        else:
+            out[k] = pd.read_json(io.StringIO(js), orient="split")
     if "qb_meth_used" in out:
         out["qb_meth_used"] = prepare_method(out["qb_meth_used"])
     return out

@@ -1,5 +1,7 @@
 # ⚗️ JILFEMA
 
+Version 1.0.33 improves integration display fidelity, saved-batch precision, review context and source verification. See [scope, checks and remaining weaknesses](docs/processing-fidelity-1.0.33.md). Python 3.12 launchers use the included tested package constraints; other Python versions retain compatible installation.
+
 Version 1.0.32 improves existing MS and ecotox review tables. See [layout changes and screenshots](docs/review-layouts-1.0.32.md).
 
 Offline statistics for **chemical analysis**, with general statistics and a flexible chart builder.

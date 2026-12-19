@@ -7,11 +7,13 @@ if [ ! -d .venv ]; then
     echo "Setting up JILFEMA for the first time..."
     python3 -m venv .venv || { echo "Python 3.10+ is required: https://www.python.org/downloads/"; exit 1; }
 fi
-if ! cmp -s requirements.txt .venv/requirements.installed; then
+requirements_file="$(.venv/bin/python dependency_setup.py --file)" || exit 1
+requirements_signature="$(.venv/bin/python dependency_setup.py --signature)" || exit 1
+if [ "$requirements_signature" != "$(cat .venv/requirements.installed 2>/dev/null)" ]; then
     echo "Installing or updating the required packages from the Python Package Index (HTTPS)..."
     .venv/bin/python -m pip install --disable-pip-version-check --upgrade pip
-    .venv/bin/python -m pip install --disable-pip-version-check -r requirements.txt || { echo "Package installation failed."; exit 1; }
-    cp requirements.txt .venv/requirements.installed
+    .venv/bin/python -m pip install --disable-pip-version-check -r "$requirements_file" || { echo "Package installation failed."; exit 1; }
+    printf '%s' "$requirements_signature" > .venv/requirements.installed
 fi
 if [ "$#" -gt 0 ]; then
     .venv/bin/python launch.py "$@"

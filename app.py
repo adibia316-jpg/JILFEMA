@@ -248,7 +248,7 @@ def _open_project(data, label):
     except (OSError, ValueError) as e:
         st.session_state["_proj_msg"] = ("error", str(e))
         return
-    st.session_state["_proj_msg"] = ("success", f"Opened {label}.")
+    st.session_state["_proj_msg"] = ("success", f"Opened {label}. {proj.get('integrity', 'Legacy project')}.")
 
 
 def _open_uploaded():

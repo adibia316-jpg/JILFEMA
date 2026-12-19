@@ -48,7 +48,9 @@ def batch_overview(samples, method, results, traces, errors=None, stale=False):
             valid=state in ('Detected','Needs review','Not found') and r is not None
             row={'File':name,'Compound':compound,'Type':sample.get('Type',''), 'Review status':state,
                  'Detail':errors.get(name,'') if state=='File error' else r.get('Detection status','') if valid else ''}
-            for field in ('Area','Raw response','Calculated','RT','Points','Flags'):
+            for field in ('Area','Raw response','Response','Calculated','Concentration','Concentration units','Dilution factor',
+                          'Nominal','RT','Start','End','Points','Flags','Confirm','IS used','IS response',
+                          'Integration baseline','Integration requested','Integration used','Integration status'):
                 row[field]=r.get(field,np.nan) if valid else np.nan
             rows.append(row)
     return pd.DataFrame(rows)

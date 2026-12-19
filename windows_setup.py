@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import venv
+from dependency_setup import installation_plan
 
 
 def runtime_dir(requirements: bytes, environ=None) -> Path:
@@ -30,7 +31,7 @@ def env_python(folder: Path) -> Path:
 
 
 def ensure_runtime(app: Path, environ=None) -> Path:
-    requirements = (app / "requirements.txt").read_bytes()
+    requirement_file, requirements = installation_plan(app)
     folder = runtime_dir(requirements, environ)
     python = env_python(folder)
     marker = folder / "requirements.installed"
@@ -48,7 +49,7 @@ def ensure_runtime(app: Path, environ=None) -> Path:
         subprocess.run([str(python), "-m", "pip", "install", "--disable-pip-version-check",
                         "--require-virtualenv", "--upgrade", "pip"], check=True)
         subprocess.run([str(python), "-m", "pip", "install", "--disable-pip-version-check",
-                        "--require-virtualenv", "-r", str(app / "requirements.txt")], check=True)
+                        "--require-virtualenv", "-r", str(requirement_file)], check=True)
         marker.write_bytes(requirements)
     return python
 
@@ -60,7 +61,7 @@ def main(app=None) -> int:
     app = Path(app).resolve() if app is not None else Path(__file__).resolve().parent
     try:
         if "--python-path" in sys.argv[1:]:
-            print(env_python(runtime_dir((app / "requirements.txt").read_bytes())))
+            print(env_python(runtime_dir(installation_plan(app)[1])))
             return 0
         python = ensure_runtime(app)
         if "--workbench" in sys.argv[1:]:

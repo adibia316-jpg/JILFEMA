@@ -1,5 +1,5 @@
 {
- "version": "039da2766dc7",
+ "version": "dbc42b03b08b",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -149,6 +149,7 @@
   "jilfema/ms/massacc.py",
   "jilfema/ms/massql.py",
   "jilfema/ms/network.py",
+  "jilfema/ms/peak_display.py",
   "jilfema/ms/predict.py",
   "jilfema/ms/props.py",
   "jilfema/ms/props_export.py",
@@ -161,6 +162,7 @@
   "jilfema/ms/sample_report.py",
   "jilfema/ms/seqimport.py",
   "jilfema/ms/sequence.py",
+  "jilfema/ms/source_identity.py",
   "jilfema/ms/sources.py",
   "jilfema/ms/structsim.py",
   "jilfema/ms/tools.py",

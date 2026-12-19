@@ -6,6 +6,7 @@ the unpacked size. Results that take seconds to recompute (fitted models, trees)
 stored: the settings are, so the results come back when the page is opened; MS files are listed by name to reload.
 """
 
+import hashlib
 import datetime as dt
 import io
 import json
@@ -15,7 +16,7 @@ import zipfile
 
 import pandas as pd
 
-FORMAT = 2
+FORMAT = 3
 SUFFIX = ".jilfema"
 MEMBERS = {"manifest.json", "data.json", "settings.json", "report.json", "log.json", "sequences.json", "quant.npz"}
 BINARY = {"quant.npz"}
@@ -103,6 +104,26 @@ def df_from_json(text):
     return d
 
 
+def _member_digest(archive, name):
+    digest = hashlib.sha256()
+    with archive.open(name) as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def runtime_versions():
+    from importlib.metadata import PackageNotFoundError, version
+    import platform
+    versions = {"Python": platform.python_version(), "Platform": platform.platform()}
+    for name in ("streamlit", "pandas", "numpy", "scipy", "statsmodels", "scikit-learn", "plotly", "rdkit", "pyteomics", "kaleido"):
+        try:
+            versions[name] = version(name)
+        except PackageNotFoundError:
+            versions[name] = "Not installed"
+    return versions
+
+
 # ------------------------------------------------------------------------------------------------ build
 def build(S, name="project"):
     """Bytes of a .jilfema file from a session-state mapping S."""
@@ -116,7 +137,6 @@ def build(S, name="project"):
                                                      "columns": int(df.shape[1]),
                                                      "sha256": activity.fingerprint(df)},
                     "ms_files": sorted(map(str, S.get("ms_runs", {}) or {}))}
-        z.writestr("manifest.json", json.dumps(manifest, indent=1))
         if df is not None:
             z.writestr("data.json", df_to_json(df))
         from jilfema.review import dossier
@@ -148,6 +168,9 @@ def build(S, name="project"):
         if S.get("qb_xics"):  # a processed quantitation batch: reopens without the raw files
             from jilfema.ms import quant
             z.writestr("quant.npz", quant.batch_to_bytes(S))
+        manifest["runtime_versions"] = runtime_versions()
+        manifest["payload_sha256"] = {name: _member_digest(z, name) for name in z.namelist()}
+        z.writestr("manifest.json", json.dumps(manifest, indent=1))
         if sum(item.file_size for item in z.infolist()) > MAX_UNPACKED:
             raise ValueError("The project exceeds the 1 GB unpacked archive limit. Export large tables to local CSV and keep raw acquisitions in linked local folders.")
     return buf.getvalue()
@@ -161,16 +184,28 @@ def read(data):
     except zipfile.BadZipFile:
         raise ValueError("This is not a JILFEMA project file.") from None
     names = set(z.namelist())
+    if len(names) != len(z.namelist()):
+        raise ValueError("Project contains duplicate archive entries.")
     if "manifest.json" not in names or not names <= MEMBERS:
         raise ValueError("This is not a JILFEMA project file (unexpected contents).")
     if sum(i.file_size for i in z.infolist()) > MAX_UNPACKED:
         raise ValueError("The project file is too large to open (more than 1 GB unpacked).")
+    man = json.loads(z.read("manifest.json").decode("utf-8"))
+    integrity = man.get("payload_sha256")
+    if int(man.get("format", 0)) >= 3 and integrity is None:
+        raise ValueError("Project format 3 requires a payload checksum inventory.")
+    if integrity is not None:
+        if not isinstance(integrity, dict) or set(integrity) != names - {"manifest.json"}:
+            raise ValueError("Project integrity inventory does not match the saved payload.")
+        if any(_member_digest(z, name) != expected for name, expected in integrity.items()):
+            raise ValueError("Project payload checksum failed; restore an intact saved copy.")
     out = {n.split(".")[0]: z.read(n).decode("utf-8") for n in names if n not in BINARY}
     binary = {n: z.read(n) for n in names & BINARY}
-    man = json.loads(out["manifest"])
+    z.close()
     if int(man.get("format", 0)) > FORMAT:
         raise ValueError("This project was saved by a newer JILFEMA; update JILFEMA to open it.")
     res = {"manifest": man,
+           "integrity": "Payload checksums verified" if integrity is not None else "Legacy project: no payload checksums",
            "df": df_from_json(out["data"]) if "data" in out else None,
            "settings": _dec(json.loads(out.get("settings", "{}"))),
            "report": json.loads(out.get("report", "[]")),

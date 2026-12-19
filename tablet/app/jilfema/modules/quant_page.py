@@ -262,6 +262,7 @@ def _method_box():
                                                    "[M+Cl]-", "[M+HCOO]-", "[M]-"])})
     m["Is internal standard"]=Q.checkbox_values(m["Is internal standard"],"Is internal standard")
     S["qb_method"] = m
+    st.caption("Concentration units is an optional compound column. Standards, QCs, limits and reported concentrations must use the same units per compound. This label does not convert values.")
     try:
         meth = Q.prepare_method(m)
     except (ValueError, KeyError) as e:
@@ -481,7 +482,21 @@ def _process(srcs, meth, workers):
 
     def prog(f, name):
         bar.progress(f, text=f"Read {int(round(f * n))} of {n} files ({name})")
+    from jilfema.ms.source_identity import content_signatures
+    verify = bool(S.get('qb_verify_content', False)) and (not isinstance(srcs, dict) or all(isinstance(v, (str, os.PathLike)) for v in srcs.values()))
+    if verify:
+        bar.progress(0.0, text='Verifying raw contents before extraction…')
+    before = content_signatures(srcs) if verify else {}
     x, err = Q.extract_many(srcs, meth, workers=workers, progress=prog)
+    if verify:
+        bar.progress(1.0, text='Verifying raw contents after extraction…')
+    after = content_signatures(srcs) if verify else {}
+    if verify and before != after:
+        S.pop('qb_xics', None)
+        raise ValueError("Raw contents changed during extraction. Process the stable source again.")
+    S['qb_source_content'] = after
+    S.pop('qb_content_check', None)
+    S.pop('qb_content_check_time', None)
     bar.empty()
     from jilfema.ms.quant_review import source_signatures
     S["qb_source_signatures"]=source_signatures(srcs)
@@ -576,6 +591,9 @@ def render():
                                    help="SANTE/11312/2021: ±30 % relative to the standards.")
         is_min = st.number_input("Minimum internal-standard response (% of retained standards)", 0.0, 100.0, 50.0,
                                  key="qb_ismin", help="Method-specific QC threshold. Low IS signals flag affected analytes. A blank with a missing or below-threshold IS cannot be used for correction; raw before-blank values remain available.")
+        local_sources = srcs is not None and (not isinstance(srcs, dict) or all(isinstance(v, (str, os.PathLike)) for v in srcs.values()))
+        st.checkbox("Verify raw file contents when processing", False, key="qb_verify_content", disabled=restored or not local_sources,
+                    help="Reads every raw byte before and after extraction. Slower for large batches; stores a content reference for later verification. Metadata checks remain automatic.")
         workers = 1
         if not isinstance(srcs, dict) and Q.can_use_processes():
             workers = c[3].number_input("Files read in parallel", 1, 32, Q.default_workers(), key="qb_workers",
@@ -589,7 +607,13 @@ def render():
         if go_btn:
             sel = {k: v for k, v in srcs.items() if k in set(use["File"])} if isinstance(srcs, dict) else \
                 [p for p in srcs if os.path.basename(p) in set(use["File"])]
-            _process(sel, meth, int(workers))
+            try:
+                _process(sel, meth, int(workers))
+            except (OSError, ValueError) as exc:
+                S.pop('qb_xics', None)
+                S.pop('qb_last', None)
+                st.error(f"Processing stopped: {exc}")
+                return
             st.rerun()
     if not S.get("qb_xics"):
         if S.get("qb_errors"):
@@ -610,6 +634,33 @@ def render():
             S.pop('qb_last',None)
             st.warning('The raw data source changed or its cached identity cannot be verified: '+', '.join(changes[:12])+'. Open Batch setup and process again. Previous peak areas are hidden.')
             return
+    with st.expander("Source verification · metadata and content"):
+        reference = S.get('qb_source_content', {})
+        st.caption("Automatic check: file path, size and timestamp. " +
+                   ("A content reference was recorded during processing." if reference else "No raw-content reference is stored for this batch."))
+        if st.button("Verify raw contents now", key="qb_check_content", disabled=restored or not local_sources or not reference):
+            from jilfema.ms.source_identity import content_signatures
+            try:
+                with st.spinner("Reading raw bytes for content verification…"):
+                    current_content = content_signatures(chosen)
+                matches = all(reference.get(name) == value for name, value in current_content.items())
+                from datetime import datetime, timezone
+                S['qb_content_check_time'] = datetime.now(timezone.utc).isoformat()
+                S['qb_content_check'] = "Matches processing reference" if matches else "Mismatch: reprocess required"
+            except (OSError, ValueError) as exc:
+                S['qb_content_check'] = "Verification failed: " + str(exc)
+        checked = S.get('qb_content_check', '')
+        if checked:
+            st.write("Last explicit check: " + checked)
+            st.caption(S.get("qb_content_check_time", ""))
+        if restored:
+            st.caption("Restored traces are available. Choose the raw files and process again for a new content reference.")
+        elif not reference:
+            st.caption("To establish a processing reference, enable Verify raw file contents when processing and process again.")
+    if S.get('qb_content_check', '').startswith(('Mismatch', 'Verification failed')):
+        S.pop('qb_last', None)
+        st.warning("Raw-content identity is not verified. Process the stable source again before using these results.")
+        return
     planned_use, requested_method = use.copy(), meth.copy()
     used = S.get("qb_meth_used")
     stale = used is not None and _needs_reprocess(used, meth)
@@ -633,6 +684,20 @@ def render():
     S["qb_last"] = (cal, res)
     st.divider()
     st.markdown("**5. Results**")
+    with st.expander("Processing record · versions, units and source identity"):
+        import json
+        from jilfema import project, __version__
+        record = {"JILFEMA": __version__, "runtime": project.runtime_versions(),
+                  "method": meth.to_dict('records'), "samples": use.to_dict('records'),
+                  "integration_settings": {k: S.get(k) for k in SETTING_KEYS},
+                  "source_metadata": S.get('qb_source_signatures', {}),
+                  "source_content_reference": S.get('qb_source_content', {}),
+                  "content_check": S.get('qb_content_check', 'Not rechecked'),
+                  "content_check_utc": S.get('qb_content_check_time'),
+                  "method_requires_reextraction": bool(stale)}
+        st.caption("Save this record with exported results. Units are labels, not conversions. A content reference is separate from the automatic metadata check.")
+        st.download_button("Download processing record · JSON", json.dumps(record, indent=2, default=str),
+                           "processing_record.json", "application/json", key="qb_processing_record")
     with st.expander("Batch overview · every planned injection and compound"):
         from jilfema.ms.quant_review import batch_overview
         overview = batch_overview(planned_use, requested_method, res, S["qb_xics"], S.get("qb_errors"), stale)
@@ -646,6 +711,11 @@ def render():
                            "batch_completeness.csv", "text/csv", key="qb_completeness_csv")
     from jilfema.modules.review_queue import panel as review_queue
     review_queue(overview, meth, S, VIEWS[1], stale=stale)
+    from jilfema.review import annotate_reviews
+    reviewed, _ = annotate_reviews(overview, meth, S.get('qb_source_signatures'), S.get('batch_review_records', []))
+    decisions = {(r['File'], r['Compound']): r['Review decision'] for _, r in reviewed.iterrows()}
+    res['Review decision'] = [decisions.get((r['File'], r['Compound']), 'Unreviewed') for _, r in res.iterrows()]
+    S['qb_last'] = (cal, res)
     c1, c2 = st.columns([3, 2])
     view = c1.radio("View", VIEWS, horizontal=True, key="qb_view")
     with c2.popover("👁️ Show on the charts"):
@@ -917,7 +987,7 @@ def calibration_fig(c, fit, res, small=False, is_used=None, highlight=None):
     fig.update_layout(title=c if small else f"Calibration — {c}" + (
         f" (IS: {is_used})" if is_used else " (no internal standard)" if is_used == "" else ""), height=230 if small else 420,
                       showlegend=not small, margin=dict(l=40, r=10, t=35, b=35) if small else None,
-                      xaxis_title=None if small else "Concentration",
+                      xaxis_title=None if small else "Concentration (" + (str(d["Concentration units"].iloc[0]) if len(d) and "Concentration units" in d else "Unspecified") + ")",
                       yaxis_title=None if small else "Response" + (" (ratio to IS)" if d["IS response"].notna().any()
                                                                    else ""),
                       xaxis_type="log" if log else None, yaxis_type="log" if log else None,
@@ -931,16 +1001,11 @@ def peak_fig(c, f, row, meth, small=False):
     fig = go.Figure()
     fig.add_scatter(x=rt, y=y, mode="lines", line=dict(color="#333", width=1), name="Quantifier",
                     hovertemplate="RT %{x:.3f}<br>%{y:.4g}<extra></extra>")
-    if row is not None and row.get("Found") and np.isfinite(row.get("Start", np.nan)):
-        m = (rt >= row["Start"]) & (rt <= row["End"])
-        if m.any():
-            baseline=S.get('qb_base',Q.BASELINES[0])
-            base=(np.zeros(int(m.sum())) if baseline==Q.BASELINES[2] else
-                  np.full(int(m.sum()),min(y[m][0],y[m][-1])) if baseline==Q.BASELINES[1] else
-                  np.interp(rt[m], [rt[m][0], rt[m][-1]], [y[m][0], y[m][-1]]))
-            fig.add_scatter(x=np.r_[rt[m], rt[m][::-1]], y=np.r_[y[m], base[::-1]], fill="toself",
-                            fillcolor="rgba(31,111,139,0.3)", line=dict(width=0), name="Integrated",
-                            hoverinfo="skip")
+    from jilfema.ms.peak_display import add_integration
+    profile = add_integration(fig, rt, y, row)
+    if profile:
+        fig.add_annotation(text=profile['label'], xref='paper', yref='paper', x=0, y=1.1,
+                           showarrow=False, xanchor='left', font=dict(size=10))
     if (c, "qual") in x:
         qr, qy = x[(c, "qual")]
         fig.add_scatter(x=qr, y=qy, mode="lines", line=dict(color="#d1495b", width=1, dash="dot"), name="Qualifier")
@@ -1862,7 +1927,7 @@ def _dr_table(d, c):
         t.insert(k, "Before blank", d["Before blank"].values)
         if "Blank subtracted" in d:
             t.insert(k + 2, "Blank subtracted", d["Blank subtracted"].values)
-    for col in ("Blank correction status", "IS used", "IS response"):
+    for col in ("Blank correction status", "IS used", "IS response", "Concentration units", "Review decision", "Integration baseline", "Integration used", "Integration status"):
         if col in d:
             t[col] = d[col].to_numpy()
     return t
@@ -1870,10 +1935,10 @@ def _dr_table(d, c):
 
 
 REVIEW_COLUMNS = {
-    "Essential": ["Sample name", "Status", "Concentration", "Area", "Response", "Actual RT", "Flags"],
+    "Essential": ["Sample name", "Status", "Review decision", "Concentration", "Concentration units", "Area", "Response", "Actual RT", "Flags"],
     "Calibration": ["Sample name", "Sample type", "Level", "Excluded", "Nominal", "Calculated", "%Diff", "%CV", "Flags"],
-    "Peak and IS": ["Sample name", "Status", "Area", "Response", "Actual RT", "S/N", "ISTD", "IS used", "IS response", "Confirm", "Ion ratio", "Flags"],
-    "Blank correction": ["Sample name", "Status", "Before blank", "Blank subtracted", "Calculated", "Concentration", "Blank correction status", "Flags"],
+    "Peak and IS": ["Sample name", "Status", "Integration baseline", "Integration used", "Integration status", "Area", "Response", "Actual RT", "S/N", "ISTD", "IS used", "IS response", "Confirm", "Ion ratio", "Flags"],
+    "Blank correction": ["Sample name", "Status", "Concentration units", "Before blank", "Blank subtracted", "Calculated", "Concentration", "Blank correction status", "Flags"],
 }
 
 
@@ -1903,20 +1968,21 @@ def _dr_peak_fig(c, f, row, mz, kind="quant", title_extra="", h=300, view="Full 
     if row is not None and row.get("Found") and np.isfinite(row.get("Start", np.nan)) and len(rt):
         m = (rt >= row["Start"]) & (rt <= row["End"])
         if m.any():
-            base = np.interp(rt[m], [rt[m][0], rt[m][-1]], [y[m][0], y[m][-1]])
-            fig.add_scatter(x=np.r_[rt[m], rt[m][::-1]], y=np.r_[y[m], base[::-1]], fill="toself",
-                            fillcolor="rgba(128,128,128,0.45)", line=dict(width=0), hoverinfo="skip")
+            from jilfema.ms.peak_display import add_integration
+            profile = add_integration(fig, rt, y, row, model=Q.PEAK_MODELS[0] if kind != "quant" else None)
             k = int(np.argmax(y[m]))
             apex, height = float(rt[m][k]), float(y[m][k])
-            area = float(np.sum((y[m][1:] + y[m][:-1] - base[1:] - base[:-1]) / 2 * np.diff(rt[m])) * 60) \
-                if kind != "quant" else float(row["Area"])
+            area = profile['area'] if kind != "quant" and profile else float(row["Area"])
+            if profile:
+                fig.add_annotation(text=profile['label'], xref='paper', yref='paper', x=0, y=1.13,
+                                   showarrow=False, xanchor='left', font=dict(size=10))
             fig.add_vline(x=apex, line_color="#d1495b", line_width=1)
             lab = f"RT: {apex:.2f}<br>AA: {area:.4g}<br>AH: {height:.4g}"
             fig.add_annotation(x=apex, y=height, text=lab, showarrow=False, xanchor="left", yanchor="top",
                                xshift=6, font=dict(size=11), align="left")
     fig.update_layout(title=dict(text=f"<span style='color:#1f6f8b'>{f}  {c}  m/z: {mz:.6f}</span>{title_extra}",
                                  font=dict(size=12)),
-                      height=h, margin=dict(l=45, r=10, t=35, b=35), showlegend=False,
+                      height=h, margin=dict(l=45, r=10, t=65, b=35), showlegend=False,
                       xaxis_title="RT (min)", yaxis_title="Intensity", dragmode="select",
                       yaxis=dict(exponentformat="E"))
     if limits:fig.update_xaxes(range=list(limits))
@@ -2110,7 +2176,9 @@ def data_review(meth, cal, res, fits, analytes):
                 S["qb_dr_custom_columns"] = [name for name in saved if name in optional]
                 visible = ["▶", *st.multiselect("Visible columns", optional, key="qb_dr_custom_columns")]
         height = controls[1].selectbox("Table height", ["Compact", "Expanded"], key="qb_dr_table_height")
-        st.caption(f"Selected injection: {sel} · {len(t)} results. Table views change the display only.")
+        units = str(mi.at[c, "Concentration units"]) if "Concentration units" in mi else ""
+        st.caption(f"Selected injection: {sel} · {len(t)} results · concentration units: {units or 'Unspecified'}. Table views change the display only.")
+        st.caption("Status describes processing flags. Review decision records a person’s review; it is not batch approval.")
         ed = st.data_editor(
             t, column_order=visible, hide_index=True, height=260 if height == "Compact" else 450, key=f"qb_dr_tab_{c}_{ver}",
             disabled=[x for x in t.columns if x not in ("▶", "Excluded", "Sample type", "Level")
@@ -2193,6 +2261,9 @@ def data_review(meth, cal, res, fits, analytes):
     iu = row.get("IS used", "") if row else ""
     ctx = {"c": c, "sel": sel, "row": row, "mz": mz, "iu": iu, "mi": mi, "res": res, "fits": fits, "d": d,
            "is_is": is_is}
+    target = mi.loc[c]
+    half = Q.mass_half_width(mz, target.get('Tolerance (ppm)', 5), target.get('Tolerance (Da)', np.nan))
+    st.caption(f"Acquisition: MS{target['MS level']:g} · function {target['Function'] if pd.notna(target['Function']) else 'any selected'} · {target['Polarity']} · m/z {mz:.6f} ± {half:.6g} Da ({half / mz * 1e6:.3g} ppm)")
     _windows_area(ctx)
 
 

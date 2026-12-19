@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.33 · Processing fidelity and reproducible review
+
+- Share baseline/fit calculations with primary peak displays; label accepted fits and numerical fallback.
+- Preserve float64 intensities in new saved batches, validate nested trace inventory and index, and checksum project payloads with runtime-version records.
+- Add optional streamed raw-content verification and a processing-record export.
+- Carry explicit concentration-unit labels through results and calibration; show human review decisions separately and invalidate decisions on changed result context.
+- Supply a constrained Python 3.12 install profile, launcher invalidation and focused Linux/Windows Actions checks.
+- Update Help/guides/tablet and record real-data validation limits and the follow-up critique.
+
 ## 1.0.32 · Focused MS and ecotox review tables
 
 - Add MS review column presets, custom visibility and compact/expanded heights while retaining full editor data and linked injection selection.

@@ -144,6 +144,11 @@ def check_packages(repair=True):
     req = os.path.join(root_dir(), "requirements.txt")
     cmd = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--force-reinstall", "--no-cache-dir",
            *pkgs] + (["-c", req] if os.path.exists(req) else [])
+    from dependency_setup import installation_plan
+    selected, _ = installation_plan(root_dir())
+    constraints = os.path.join(root_dir(), "constraints-py312.txt")
+    if os.path.basename(selected) == "requirements-tested-py312.txt":
+        cmd += ["-c", constraints]
     subprocess.run(cmd)
     still = {pkg: err for mod, pkg in CORE for err in [_import_error(mod)] if err}
     if not still:

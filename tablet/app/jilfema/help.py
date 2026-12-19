@@ -1,6 +1,20 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### Processing and review fidelity · 1.0.33
+Quan-peak and compound-review plots now use the same baseline and area-model routine as quantification. The plotted region respects clipped nonnegative signal; horizontal and zero baselines are no longer drawn as endpoint-linear baselines in the main review pane. An accepted Gaussian/EMG fit is drawn and labelled. Its reported area includes the full fitted tails, so it can exceed the portion visible inside integration boundaries. A rejected/failed fit is explicitly labelled Numerical fallback. This does not demonstrate agreement with vendor integration.
+
+Add Concentration units in Optional compound columns. Standards, QCs, nominal levels, limits and calculated concentrations must use the same units per compound. The label does not convert values. Blank labels export as Unspecified. The calibration axis, selected-compound context and result export retain the unit label. The Essential table separates processing Status from the human Review decision; a reviewed result can still have flags, and Reviewed is not batch approval. Changed concentrations, dilution context, boundaries and integration settings invalidate the saved review snapshot.
+
+Source verification retains automatic metadata checks. For local raw files, optionally enable Verify raw file contents when processing. It reads all bytes before and after extraction and refuses observed changes. Verify raw contents now compares a fresh read with that processing reference, catching modifications with preserved timestamps/sizes. This can be slow for large batches. A mismatch or read failure hides previous numeric results until reprocessing. Content identity is not analytical validation. Simulated runs have no raw-byte identity, and restored traces need raw files reselected/reprocessed for a new check. The processing-record JSON preserves method, sample units, settings, source identity and actual runtime versions.
+
+New projects use archive format 3 and require JILFEMA 1.0.33 or newer to open. This version still reads older projects. New saved method/sample tables also preserve floating-point values; old archives retain their original precision.
+
+New projects carry payload checksums and runtime versions; opening verifies those checksums. They detect accidental changes, not authenticity or authorship. Older projects remain readable and explicitly lack checksum verification. New saved MS batches preserve float64 intensities; older float32 archives cannot regain discarded precision. The 1 GB unpacked project limit remains; keep large raw acquisitions in linked local folders. A 30 GiB upload setting does not promise that a laptop can process that volume in memory.
+
+Python 3.12 source launchers select the tested constraints profile automatically. Other Python versions retain compatible dependency resolution. JILFEMA_DEPENDENCY_PROFILE=compatible opts out; tested explicitly requires Python 3.12. Constraint changes invalidate the launcher installation marker. The recorded profile was tested on the platforms listed in the verification notes; it is not proof of every Mac or tablet configuration. No new runtime package or paid service is added.
+
+
 ### Review tables and readable layouts · 1.0.32
 MS review: choose Essential, Calibration, Peak and IS, Blank correction, All columns or Custom. Custom lets you hide/restore columns; table height is Compact or Expanded. The first checkbox selects the injection shown in the linked panels. Duplicate sample labels retain Filename in preset views. These views do not recalculate or discard underlying editor fields. No flags means no configured warnings, not analytical approval. Use Calibration view to edit sample types/levels or exclude standards; Peak and IS exposes per-injection ISTD settings. Blank correction exposes before-blank values and correction status even if no valid subtraction was possible. Review the reason before reporting a concentration.
 

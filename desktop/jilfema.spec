@@ -13,6 +13,8 @@ datas, binaries, hidden = [], [], []
 
 # the app itself: app.py is run by Streamlit as a script, the jilfema package is imported
 datas += [(os.path.join(ROOT, "app.py"), "."), (os.path.join(ROOT, ".streamlit", "config.toml"), ".streamlit")]
+datas += [(os.path.join(ROOT, name), ".") for name in ("requirements.txt", "requirements-tested-py312.txt", "constraints-py312.txt")]
+hidden += ["dependency_setup"]
 hidden += collect_submodules("jilfema")
 datas += [(os.path.join(ROOT, "jilfema", "assets"), os.path.join("jilfema", "assets"))]
 datas += [(os.path.join(ROOT, "jilfema", "locales"), os.path.join("jilfema", "locales"))]  # translations
