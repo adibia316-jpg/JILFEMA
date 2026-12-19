@@ -1135,13 +1135,8 @@ def gallery(c, d, meth, ncol=5, limit=60):
         rr, cc = i // ncol + 1, i % ncol + 1
         figs.add_scatter(x=rt, y=y, mode="lines", line=dict(color=TYPE_COLOURS.get(r["Type"], "#333"), width=1),
                          showlegend=False, row=rr, col=cc)
-        if r["Found"] and np.isfinite(r["Start"]):
-            m = (rt >= r["Start"]) & (rt <= r["End"])
-            figs.add_scatter(x=rt[m], y=y[m], fill="tozeroy", mode="none", fillcolor="rgba(31,111,139,0.3)",
-                             showlegend=False, row=rr, col=cc)
-    figs.update_annotations(font_size=9)
-    figs.update_xaxes(showticklabels=False)
-    figs.update_yaxes(showticklabels=False)
+        from jilfema.ms.peak_display import add_integration
+        add_integration(figs, rt, y, r, subplot=(rr, cc))
     figs.update_layout(height=150 * int(np.ceil(len(d) / ncol)) + 60, title=f"{c}: all injections "
                        f"(blue standards, orange QCs, grey blanks, red samples)")
     show_fig(figs, key="qb_gallery_fig")
@@ -1324,7 +1319,7 @@ def _print_box(meth, res):
                                    (f" · conc. {conc:.3g}" if np.isfinite(conc) else "") +
                                    (f" · {r['Flags']}" if r["Flags"] else ""),
                            "start": r["Start"] if r["Found"] else None, "end": r["End"] if r["Found"] else None,
-                           "rt_expected": float(mt.at[r["Compound"], "RT (min)"]), "extra": ex})
+                           "rt_expected": float(mt.at[r["Compound"], "RT (min)"]), "extra": ex, "integration": r.to_dict()})
         try:
             if layout == EP.LAYOUTS[2]:
                 key = "Compound" if group.startswith("One chart per compound") else "Sample name"

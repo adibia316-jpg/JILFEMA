@@ -19,7 +19,7 @@ This update implements the four proposed priorities: integration rendering, unit
 
 - Real Waters and Agilent batch agreement remains outstanding. The vendor comparison procedure is in [vendor-batch-validation.md](vendor-batch-validation.md); synthetic regression tests cannot close it.
 - Accepted fitted areas include extrapolated model tails. The fixed R² > 0.8 rule does not establish a correct peak model, resolve co-elution or quantify area uncertainty. Review residuals and boundaries.
-- The shared corrected overlay covers the main quan/IS/qualifier review and compound-view figures. Thumbnail grids and separate print/report renderers need their own fidelity audit; they are not certified by these screenshots.
+- The second review found the same baseline assumption in thumbnail grids, EIC printing and sample PDF reports. Those now use the shared integration profile too, with a specific print/PDF regression. Other plotting routes still warrant a continuing audit; these screenshots do not certify every report layout.
 - Unit fields are labels, not a dimensional conversion engine. Mixed-unit comparisons still need deliberate normalisation; do not aggregate a multi-compound matrix solely because its cells are numeric.
 - Full-content verification reads raw files twice during extraction and again on request. It is intentionally optional. Metadata-only detection remains limited, and a past successful check cannot guarantee a file has stayed unchanged afterwards.
 - Project construction still buffers and compresses data in memory. Lossless intensities can make projects larger. The 1 GB archive limit is retained; large-dataset disk-backed processing is future work.

@@ -18,16 +18,19 @@ COLORS = ["#1f6f8b", "#d1495b", "#2a9d8f", "#e9a03b", "#6d597a", "#3d5a80", "#ef
 def _draw(ax, tr, colour="#1f6f8b", small=False):
     rt, y = np.asarray(tr["rt"], float), np.asarray(tr["y"], float)
     ax.plot(rt, y, color=colour, lw=0.9)
+    profile = None
     if tr.get("start") is not None and np.isfinite(tr.get("start", np.nan)):
-        m = (rt >= tr["start"]) & (rt <= tr["end"])
-        if m.sum() > 1:
-            base = np.interp(rt[m], [rt[m][0], rt[m][-1]], [y[m][0], y[m][-1]])
-            ax.fill_between(rt[m], base, y[m], color=colour, alpha=0.3, lw=0)
+        from .peak_display import draw_matplotlib
+        row = dict(tr.get('integration', {}))
+        row.update(Found=True, Start=tr['start'], End=tr['end'])
+        profile = draw_matplotlib(ax, rt, y, row)
     for k, (lab, xr, xy) in enumerate(tr.get("extra", [])):
         ax.plot(xr, xy, lw=0.8, ls="--", color=COLORS[(k + 3) % len(COLORS)], label=lab)
     if np.isfinite(tr.get("rt_expected", np.nan)):
         ax.axvline(tr["rt_expected"], color="#999", lw=0.6, ls=":")
     title = tr.get("title", tr["label"])
+    if profile:
+        title += "\n" + profile["label"]
     ax.set_title(title + (f"\n{tr['note']}" if tr.get("note") else ""), fontsize=7 if small else 10, loc="left")
     ax.tick_params(labelsize=6 if small else 8)
     ax.ticklabel_format(axis="y", style="sci", scilimits=(-3, 4))

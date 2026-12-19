@@ -1997,12 +1997,12 @@ SECTIONS = [('',
  ('1.0.33 · Processing and review fidelity',
   '1.0.33 · Processing and review fidelity',
   '### Processing and review fidelity · 1.0.33\n'
-  'Quan-peak and compound-review plots now use the same baseline and area-model routine as quantification. The '
-  'plotted region respects clipped nonnegative signal; horizontal and zero baselines are no longer drawn as '
-  'endpoint-linear baselines in the main review pane. An accepted Gaussian/EMG fit is drawn and labelled. Its '
-  'reported area includes the full fitted tails, so it can exceed the portion visible inside integration boundaries. '
-  'A rejected/failed fit is explicitly labelled Numerical fallback. This does not demonstrate agreement with vendor '
-  'integration.\n'
+  'Quan-peak, compound-review and thumbnail plots, EIC printing and sample-report chromatograms now use the same '
+  'baseline and area-model routine as quantification. The plotted region respects clipped nonnegative signal; '
+  'horizontal and zero baselines are no longer drawn as endpoint-linear baselines in the main review pane. An '
+  'accepted Gaussian/EMG fit is drawn and labelled. Its reported area includes the full fitted tails, so it can '
+  'exceed the portion visible inside integration boundaries. A rejected/failed fit is explicitly labelled Numerical '
+  'fallback. This does not demonstrate agreement with vendor integration.\n'
   'Add Concentration units in Optional compound columns. Standards, QCs, nominal levels, limits and calculated '
   'concentrations must use the same units per compound. The label does not convert values. Blank labels export as '
   'Unspecified. The calibration axis, selected-compound context and result export retain the unit label. The '

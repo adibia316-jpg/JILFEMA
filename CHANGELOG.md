@@ -2,7 +2,7 @@
 
 ## 1.0.33 · Processing fidelity and reproducible review
 
-- Share baseline/fit calculations with primary peak displays; label accepted fits and numerical fallback.
+- Share baseline/fit calculations with primary/thumbnail peak displays, EIC printing and sample PDF plots; label accepted fits and numerical fallback.
 - Preserve float64 intensities in new saved batches, validate nested trace inventory and index, and checksum project payloads with runtime-version records.
 - Add optional streamed raw-content verification and a processing-record export.
 - Carry explicit concentration-unit labels through results and calibration; show human review decisions separately and invalidate decisions on changed result context.

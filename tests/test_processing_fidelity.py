@@ -81,6 +81,25 @@ def test_project_preserves_exact_intensities_and_detects_payload_changes():
     assert project.read(legacy.getvalue())['integrity'].startswith('Legacy')
 
 
+def test_printed_eic_and_sample_report_use_actual_baseline():
+    from jilfema.ms import eicprint, sample_report
+    import matplotlib.pyplot as plt
+    t=np.linspace(0,2,101);y=10+3*t+100*np.exp(-.5*((t-1)/.15)**2)
+    row=Q.integrate(t,y,start=0,end=2,baseline=Q.BASELINES[1])
+    trace={'label':'Demo','rt':t,'y':y,'start':0.,'end':2.,'integration':row}
+    figure=eicprint.figures([trace])[0]
+    np.testing.assert_array_equal(figure.axes[0].lines[1].get_ydata(),np.full(len(t),min(y[0],y[-1])))
+    plt.close(figure)
+    row.update(File='sample',Compound='A',Concentration=1.5,**{'Concentration units':'µg/L','Flags':''})
+    samples=pd.DataFrame({'File':['sample'],'Sample name':['Sample'],'Type':['Sample']})
+    data=sample_report.pdf(pd.DataFrame([row]),{'sample':{('A','quant'):(t,y)}},samples)
+    assert data.startswith(b'%PDF-')
+    import pypdfium2 as pdfium
+    document=pdfium.PdfDocument(data)
+    assert len(document)==2
+    page=document[0];page.close();document.close()
+
+
 def test_legacy_float32_batch_and_invalid_index():
     meta={'index':[['sample','A','quant',0,3]], 'tables':{}}
     buffer=io.BytesIO()

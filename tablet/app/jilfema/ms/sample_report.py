@@ -48,7 +48,7 @@ def pdf(res, xics, samples, files=None, lab="", method_name="", compounds=None):
                 fig.text(0.06 + (k % 3) * 0.31, 0.915 - (k // 3) * 0.02, f"{a}: {b}", fontsize=8)
             cols = ["Compound", "RT", "Area", "IS used", "Concentration", "Confirm", "Flags"]
             table = [[str(r.get("Compound", "")), _fmt(r.get("RT"), "{:.2f}"), _fmt(r.get("Area")),
-                      str(r.get("IS used", "") or ""), _fmt(r.get("Concentration")), str(r.get("Confirm", "") or ""),
+                      str(r.get("IS used", "") or ""), (_fmt(r.get("Concentration")) + " " + str(r.get("Concentration units", "Unspecified"))), str(r.get("Confirm", "") or ""),
                       str(r.get("Flags", "") or "")[:40]] for _, r in d.iterrows()]
             per = 52
             for start in range(0, len(table), per):
@@ -85,13 +85,12 @@ def pdf(res, xics, samples, files=None, lab="", method_name="", compounds=None):
                     rt, y = x.get((c, "quant"), (np.array([]), np.array([])))
                     r = d[d["Compound"] == c].iloc[0]
                     ax.plot(rt, y, color="#222", lw=0.7)
-                    if r.get("Found") and np.isfinite(r.get("Start", np.nan)) and len(rt):
-                        m = (rt >= r["Start"]) & (rt <= r["End"])
-                        if m.sum() > 1:
-                            base = np.interp(rt[m], [rt[m][0], rt[m][-1]], [y[m][0], y[m][-1]])
-                            ax.fill_between(rt[m], base, y[m], color="#1f6f8b", alpha=0.35, lw=0)
-                    ax.set_title(f"{c}\n{_fmt(r.get('Concentration'))} {('· ' + str(r.get('Flags'))[:18]) if r.get('Flags') else ''}",
+                    from .peak_display import draw_matplotlib
+                    draw_matplotlib(ax, rt, y, r)
+                    ax.set_title(f"{c}\n{_fmt(r.get('Concentration'))} {r.get('Concentration units', 'Unspecified')} {('· ' + str(r.get('Flags'))[:18]) if r.get('Flags') else ''}",
                                  fontsize=6, loc="left")
+                    if r.get("Integration used"):
+                        ax.set_xlabel(str(r["Integration used"]) + (" · full tails" if r["Integration used"] != "Sum of the points (trapezoid)" else " · fallback" if str(r.get("Integration status", "")).startswith("Numerical fallback") else ""), fontsize=4)
                     ax.tick_params(labelsize=5)
                     ax.ticklabel_format(axis="y", style="sci", scilimits=(-2, 3))
                     ax.yaxis.get_offset_text().set_fontsize(5)
