@@ -16,7 +16,7 @@ from collections import OrderedDict
 import numpy as np
 import pandas as pd
 
-from jilfema.ms.io import Run, _from_mzml, _from_mzxml, _open_reader, is_ms_record, selects_precursor
+from jilfema.ms.io import mass_bounds, Run, _from_mzml, _from_mzxml, _open_reader, is_ms_record, selects_precursor
 
 CACHE_PEAKS = 300          # most intense peaks kept per survey scan for fast chromatograms/XICs
 LRU_SPECTRA = 64           # full spectra kept in memory while browsing
@@ -228,7 +228,7 @@ class LazyRun(Run):
         if exact:
             for k, i in enumerate(idx):
                 s = self.load(self.spectra[i].scan_id)
-                lo, hi = np.searchsorted(s.mz, [mz - tol, mz + tol])
+                lo, hi = mass_bounds(s.mz, mz - tol, mz + tol)
                 y[k] = s.intensity[lo:hi].sum()
             return rt, y
         for k, i in enumerate(idx):
@@ -236,7 +236,7 @@ class LazyRun(Run):
             if a == b:
                 continue
             seg = self.cache_mz[a:b]
-            lo, hi = np.searchsorted(seg, [mz - tol, mz + tol])
+            lo, hi = mass_bounds(seg, mz - tol, mz + tol)
             y[k] = self.cache_int[a + lo:a + hi].sum()
         return rt, y
 

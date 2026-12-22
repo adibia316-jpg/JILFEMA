@@ -7,6 +7,7 @@ import json
 import os
 import re
 import uuid
+import zipfile
 from pathlib import Path
 
 _FALLBACK_NAMES = itertools.count(1)
@@ -161,6 +162,7 @@ def _snapshot(state):
         for k, v in state.items()
         if k not in skipped
         and k != "_project_sessions"
+        and not str(k).startswith("os_")
         and not str(k).startswith("$$ID")
         and type(v).__name__ != "UploadedFile"
         and not (
@@ -186,7 +188,7 @@ def stash(state):
 
     if valid_id(state.get("project_id")):
         saved = project.autosave(state, min_interval=0)
-        if not saved and state.get("_autosave_error"):
+        if state.get("proj_autosave", True) and not saved and state.get("_autosave_error"):
             raise ValueError(
                 "Save the current project's large data externally before switching: "
                 + state["_autosave_error"]
@@ -208,6 +210,33 @@ def new(state, name=None, folder=None):
     state["nav_page"] = "🏠 Data"
 
 
+def recent(state):
+    """Show only recoverable disk copies and other open sessions, newest first."""
+    rows = []
+    sessions = state.get("_project_sessions", {})
+    for identity, record in registry().items():
+        if identity == state["project_id"]:
+            continue
+        folder = Path(record["folder"])
+        name = record.get("name", "Project")
+        copies = [(folder / (safe_name(name) + "-" + identity[:8] + ".jilfema"), "saved"),
+                  (folder / (".autosave-" + identity + ".jilfema"), "autosaved")]
+        times = []
+        for path, kind in copies:
+            try:
+                times.append((path.stat().st_mtime, kind))
+            except OSError:
+                continue
+        if not times and identity not in sessions:
+            continue
+        stamp, kind = max(times, default=(0, "in memory"))
+        when = dt.datetime.fromtimestamp(stamp).strftime("%Y-%m-%d %H:%M") if stamp else ""
+        if identity in sessions:
+            kind = "open session"
+        rows.append((stamp, identity, f"{name} · {kind} {when}".strip()))
+    return [(key, label) for _, key, label in sorted(rows, reverse=True)]
+
+
 def open_saved(state, identity):
     from jilfema import project
 
@@ -222,13 +251,26 @@ def open_saved(state, identity):
         raise ValueError("That saved project is no longer registered.")
     folder = Path(record["folder"])
     automatic = folder / (".autosave-" + identity + ".jilfema")
-    path = (
-        automatic
-        if automatic.is_file()
-        else folder / (safe_name(record["name"]) + "-" + identity[:8] + project.SUFFIX)
-    )
-    parsed = project.read(path.read_bytes())
+    manual = folder / (safe_name(record["name"]) + "-" + identity[:8] + project.SUFFIX)
+    copies = sorted((p for p in (manual, automatic) if p.is_file()),
+                    key=lambda p: p.stat().st_mtime_ns, reverse=True)
+    for path in copies:
+        try:
+            parsed = project.read(path.read_bytes())
+            if parsed["manifest"].get("project_id") != identity:
+                raise ValueError("This copy belongs to a different project.")
+            break
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, zipfile.BadZipFile):
+            continue
+    else:
+        raise ValueError("No readable saved copy. Open an intact project file directly.")
     project.apply(state, parsed)
+    kind = "manual save" if path == manual else "autosave"
+    message = f"Opened {kind} from {parsed['manifest'].get('saved', 'unknown time')}."
+    if path != copies[0]:
+        message += " A newer copy could not be verified. Save a separate backup before editing."
+        state["proj_autosave"] = False
+    state["_proj_msg"] = ("warning" if path != copies[0] else "success", message)
 
 
 def loaded_identity(state, manifest):

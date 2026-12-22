@@ -1,6 +1,8 @@
 # ⚗️ JILFEMA
 
-Version 1.0.33 improves integration display fidelity, saved-batch precision, review context and source verification. See [scope, checks and remaining weaknesses](docs/processing-fidelity-1.0.33.md). Python 3.12 launchers use the included tested package constraints; other Python versions retain compatible installation.
+Version 1.0.34 improves peak review, calibration, quality checks, ecotoxicology, screen layout and project recovery. Read the [review workflow and remaining validation needs](docs/review-1.0.34.md) and [change history](CHANGELOG.md). The launchers use a tested set of package constraints with Python 3.12.
+
+**Before sharing a project**, inspect sample names, file information and notes. Older projects can include saved online credentials. Replace any key exposed by a previously shared archive.
 
 Offline statistics for **chemical analysis**, with general statistics and a flexible chart builder.
 Calculations run on your own computer. Optional online searches send only the inputs you explicitly submit; source references remain available.

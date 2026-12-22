@@ -42,7 +42,7 @@ def summarize(s, conf):
             "n": n,
             "Mean": mean,
             "SD": sd,
-            "RSD %": 100 * sd / mean if mean else np.nan,
+            "RSD %": 100 * sd / mean if mean > 0 else np.nan,
             "SEM": sem,
             f"CI{int(conf * 100)} low": mean - half,
             f"CI{int(conf * 100)} high": mean + half,
@@ -70,6 +70,11 @@ def summarize(s, conf):
 
 def render(df):
     st.header("Descriptive statistics")
+    if df is not None and not df.empty and not numeric_cols(df):
+        from jilfema import missing
+        if missing.censored_columns(df):
+            below_limit_section(df)
+            return
     if not need(df):
         return
     cols = st.multiselect("Variables", numeric_cols(df), default=numeric_cols(df)[:4])
@@ -95,7 +100,7 @@ def render(df):
         "Algorithm A is the existing ISO 13528 robust estimator, not an outlier deletion rule."
     )
     st.caption(
-        "RSD % = relative standard deviation (coefficient of variation). "
+        "RSD requires a meaningful positive mean on a ratio scale. Interpret near-zero means cautiously. "
         "Shapiro-Wilk p < 0.05 suggests the data are not normally distributed."
     )
     below_limit_section(df)

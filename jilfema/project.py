@@ -16,6 +16,8 @@ import zipfile
 
 import pandas as pd
 
+from jilfema.state import portable
+
 FORMAT = 3
 SUFFIX = ".jilfema"
 MEMBERS = {"manifest.json", "data.json", "settings.json", "report.json", "log.json", "sequences.json", "quant.npz"}
@@ -151,7 +153,8 @@ def build(S, name="project"):
             for scope, item in S.get("workspace_inputs", {}).items()
             if scope != S.get("workspace_scope")
         }
-        settings = {"kept": _enc(dict(S.get(STORE, {}))), "pages": dict(S.get(PAGE_OF, {})),
+        kept = portable(S.get(STORE, {}))
+        settings = {"kept": _enc(kept), "pages": {k: v for k, v in S.get(PAGE_OF, {}).items() if k in kept},
                     "extra": saved_extra}
         z.writestr("settings.json", json.dumps(settings))
         items = []
@@ -159,7 +162,7 @@ def build(S, name="project"):
             d = it["data"]
             if it["kind"] == "table":
                 d = df_to_json(d)
-            items.append({**{k: it.get(k) for k in ("id", "kind", "title", "note", "module", "added")}, "data": d})
+            items.append({**{k: it.get(k) for k in ("id", "kind", "title", "note", "module", "added", "batch_revision")}, "data": d})
         z.writestr("report.json", json.dumps(items))
         z.writestr("log.json", json.dumps(S.get(activity.KEY, [])))
         seqs = {k: [list(r) for r in S[k]] for k in ("seq_records", "seq_aln") if S.get(k)}
@@ -238,6 +241,10 @@ def read(data):
             res["quant"] = quant.batch_from_bytes(binary["quant.npz"])
         except Exception as e:  # noqa: BLE001
             raise ValueError(f"The quantitation batch in this project cannot be read ({e}).") from e
+    settings = res["settings"]
+    settings["kept"] = portable(settings.get("kept", {}))
+    settings["pages"] = {k: v for k, v in settings.get("pages", {}).items() if k in settings["kept"]}
+    settings["extra"] = {k: v for k, v in settings.get("extra", {}).items() if k in EXTRA_KEYS}
     for it in res["report"]:
         if it["kind"] == "table":
             it["data"] = df_from_json(it["data"])
@@ -273,7 +280,8 @@ def apply(S, proj):
         except Exception:  # noqa: BLE001 - a widget that cannot be set from code
             pass
     for k, v in proj["settings"].get("extra", {}).items():
-        S[k] = v
+        if k in EXTRA_KEYS:
+            S[k] = v
     S.update(proj.get("property_tables",{}))
     S["workspace_inputs"] = proj.get("workspace_inputs", {})
     workspaces.loaded_identity(S, proj["manifest"])
@@ -311,13 +319,33 @@ def autosave_path():
 def autosave(S, min_interval=30):
     """Save the session to ~/.jilfema/autosave.jilfema when something changed (at most every min_interval s)."""
     from jilfema.activity import fingerprint
+    if not S.get("proj_autosave", True):
+        return False
+    from jilfema.ms.quant import BATCH_TABLES
+    batch_changes = [
+        S.get("qb_content_check"), S.get("qb_content_check_time"), S.get("qb_errors"),
+        S.get("qb_revision"), S.get("qb_rt_reviews"), sorted((S.get("qb_override") or {}).items()),
+        sorted(S.get("qb_excl") or ()), S.get("qb_percmp"), S.get("qb_int_audit"),
+        {k: fingerprint(S[k]) for k in BATCH_TABLES if isinstance(S.get(k), pd.DataFrame)},
+    ]
+    report_changes = [(item.get("id"), item.get("title"), item.get("note"), item.get("added"),
+                       item.get("batch_revision"), fingerprint(item["data"]) if item.get("kind") == "table"
+                       else hashlib.sha256(str(item.get("data", "")).encode()).hexdigest())
+                      for item in S.get("report_items", [])]
     property_versions={k:fingerprint(S[k]) for k in PROPERTY_TABLES if isinstance(S.get(k),pd.DataFrame)}
     workspace_versions = {name: fingerprint(item.get("df")) for name, item in S.get("workspace_inputs", {}).items() if isinstance(item.get("df"), pd.DataFrame)}
-    sig = json.dumps([workspace_versions, S.get("project_id"), S.get("project_directory"), S.get("proj_name"), property_versions,S.get("data_version", 0), len(S.get("report_items", [])), _enc(dict(S.get(STORE, {}))),
+    sig = json.dumps([workspace_versions, S.get("project_id"), S.get("project_directory"), S.get("proj_name"), property_versions,S.get("data_version", 0), report_changes, batch_changes, _enc(portable(S.get(STORE, {}))),
                       len(S.get("activity_log", [])), _enc({k:S[k] for k in EXTRA_KEYS if k in S})], default=str)
-    if sig == S.get("_autosave_sig") or time.time() - S.get("_autosave_t", 0) < min_interval:
+    sig = hashlib.sha256(sig.encode()).hexdigest()
+    S["_autosave_pending"] = sig != S.get("_autosave_sig")
+    if not S["_autosave_pending"] or time.time() - S.get("_autosave_t", 0) < min_interval:
         return False
-    if not S.get("workspace_inputs") and not workspaces_valid_project(S) and not property_versions and S.get("df") is None and not S.get("report_items") and not any(S.get(k) for k in ("ec_workbook", "mv_worksheet_records", "compound_review_notes", "compound_evidence_records", "batch_review_records", "ec_source_records")):
+    # Opening an empty workspace should not displace a real project in Resume.
+    records = ("report_items", "qb_xics", "seq_records", "seq_aln", "ec_workbook", "mv_worksheet_records",
+               "compound_review_notes", "compound_evidence_records", "batch_review_records", "ec_source_records",
+               "ep_epi_records", "tb_records", "moa_records", "bibliography_records", "ecotox_exclusion_records")
+    if not workspace_versions and not property_versions and S.get("df") is None and not any(S.get(k) for k in records):
+        S["_autosave_pending"] = False
         return False
     from jilfema import workspaces
     path = str(workspaces.autosave_file(S)) if workspaces.valid_id(S.get("project_id")) else autosave_path()
@@ -328,6 +356,7 @@ def autosave(S, min_interval=30):
             fh.write(build(S, S.get("proj_name") or "autosave"))
         os.replace(tmp, path)
         S["_autosave_sig"], S["_autosave_t"] = sig, time.time()
+        S["_autosave_pending"] = False
         S.pop("_autosave_error", None)
         return True
     except (OSError, ValueError) as exc:
@@ -337,8 +366,3 @@ def autosave(S, min_interval=30):
         except OSError:
             pass
         return False
-
-
-def workspaces_valid_project(state):
-    from jilfema.workspaces import valid_id
-    return valid_id(state.get("project_id"))

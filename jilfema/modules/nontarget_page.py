@@ -106,10 +106,12 @@ def _load_example():
 def render():
     from jilfema.modules.ms_sources_page import panel as sources_panel
     sources_panel('nt_sources')
-    st.caption("Detects candidate features (m/z × retention time) across your samples, lines them up across samples "
-               "(with retention-time correction), fills in missing values from the raw data, and flags features "
-               "that are in the blanks, unstable in the QCs or rare. The result is one feature table for PCA, a "
-               "volcano plot and suspect screening — as XCMS or MZmine. Uses centroided MS1 scans.")
+    if S.get("nt_focus") == "Suspects":
+        st.subheader("Suspect screening")
+        st.caption("Build or reuse a feature table, then match the suspect list. Check fragments and retention time before assigning identity.")
+    else:
+        st.subheader("Non-target analysis")
+        st.caption("Detect and align centroided MS1 features. Review blanks and pooled QC before interpreting unknowns.")
     _folder_box()
     runs = _runs()
     c1, c2 = st.columns([2, 1])
@@ -222,7 +224,8 @@ def render():
     if not res:
         return
     if res["params"] != params:
-        st.caption("The settings or samples have changed — build the feature table again to update.")
+        st.warning("The settings or samples changed. Rebuild the feature table before using its results.")
+        return
     results(res, use, runs)
 
 
@@ -235,7 +238,7 @@ def results(res, info, runs):
     qr = c[1].number_input("QC RSD at most (%)", 5.0, 100.0, 30.0, key="nt_qcrsd")
     mf = c[2].number_input("Detected in at least (% of a group)", 0, 100, 50, key="nt_freq")
     from jilfema.ms import qcstats as _qs
-    imp = st.selectbox("Missing values in the statistics (PCA, volcano, PLS-DA)", _qs.IMPUTE, key="nt_impute",
+    imp = st.selectbox("Missing values for exploratory statistics", _qs.IMPUTE, key="nt_impute",
                        help="Values still missing after gap filling. Below the detection limit → half minimum (or "
                             "QRILC); missing at random → kNN or random forest; both → the mixed method. Random "
                             "forest is slow: above 1000 features kNN is used.")
@@ -253,25 +256,26 @@ def results(res, info, runs):
     st.write(f"**{int(keep.sum())} of {len(table)} features pass** — in blanks: {int(flags['Blank'].sum())}, unstable "
              f"in QCs: {int(flags['QC unstable'].sum())}, too rare: {int(flags['Rare'].sum())}; filled-in values: "
              f"{int(mask.values.sum())}.")
-    tabs = st.tabs(["Feature table", "Quality", "PCA", "Volcano", "Feature viewer", "Suspects",
-                    "🏷️ Annotation & scores", "🎯 Mass accuracy & recalibration", "🔗 Ion identity",
-                    "🕸️ Molecular network", "⚖️ Compare with other software", "📊 PLS-DA / OPLS-DA",
-                    "🎯 Feature selection (ML)"])
-    with tabs[7]:
+    panels = ["Feature table", "Quality", "PCA", "Volcano", "Feature viewer", "Suspects",
+              "Annotation & scores", "Mass accuracy & recalibration", "Ion identity",
+              "Molecular network", "Compare with other software", "PLS-DA / OPLS-DA", "Feature selection (ML)"]
+    selected = st.selectbox("Results view", panels, key="nt_focus")
+    panel = panels.index(selected)
+    if panel == 7:
         recal_tab(res)
-    with tabs[8]:
+    if panel == 8:
         ion_identity_tab(res, table, keep, samples, runs)
-    with tabs[9]:
+    if panel == 9:
         network_tab(res, table, keep, runs)
-    with tabs[10]:
+    if panel == 10:
         compare_tab(table, samples)
-    with tabs[11]:
+    if panel == 11:
         oplsda_tab(table, keep, info, samples)
-    with tabs[12]:
+    if panel == 12:
         selection_tab(table, keep, info, samples)
-    with tabs[6]:
+    if panel == 6:
         annotation_tab(table, keep, samples, runs, res.get("polarity", "positive"))
-    with tabs[0]:
+    if panel == 0:
         only = st.checkbox("Only features that pass the filters", True, key="nt_only")
         shown = table.join(flags.drop(columns=["keep"]))
         shown = shown[keep] if only else shown
@@ -291,7 +295,7 @@ def results(res, info, runs):
             S["data_name"] = "Non-target feature table"
             S["data_version"] = S.get("data_version", 0) + 1
             st.success("The feature table is now the data set (one row per sample) for the statistics pages.")
-    with tabs[1]:
+    if panel == 1:
         quality_extra(res, info, samples, runs)
         model = res["model"]
         if model:
@@ -310,8 +314,8 @@ def results(res, info, runs):
             show_fig(fig, key="nt_qc")
     kept = table[keep]
     groups = sorted(info.loc[info["Type"] == "Sample", "Group"].astype(str).unique())
-    norm = "None"
-    with tabs[2]:
+    norm = S.get("nt_norm", "None")
+    if panel == 2:
         cn = st.columns(2)
         norm = cn[0].selectbox("Normalisation", F.NORMALISATIONS, key="nt_norm",
                                help="PQN (probabilistic quotient, Dieterle et al. 2006) corrects dilution differences "
@@ -343,7 +347,7 @@ def results(res, info, runs):
                 pass
         else:
             st.info("Needs at least 3 samples and 3 features.")
-    with tabs[3]:
+    if panel == 3:
         if len(groups) < 2:
             st.info("Needs two groups of samples (set the Group column).")
         else:
@@ -368,7 +372,7 @@ def results(res, info, runs):
             sig = v[v["Significant"]].sort_values("p-value")
             st.write(f"{len(sig)} feature(s) changed at least {fct:g}-fold with FDR ≤ {q}.")
             download_df(sig.reset_index(), "changed_features")
-    with tabs[4]:
+    if panel == 4:
         if len(kept):
             f = st.selectbox("Feature", list(kept.index), key="nt_feat",
                              format_func=lambda i: f"{i}: m/z {kept.at[i, 'mz']:.4f} @ {kept.at[i, 'rt']:.2f} min")
@@ -387,7 +391,7 @@ def results(res, info, runs):
             bar["Filled in"] = mask.loc[f, samples].values
             show_fig(px.bar(bar, x="Sample", y="Area", color="Group", pattern_shape="Filled in",
                             title=f"Area of {f} per sample (hatched = filled in from the raw data)"), key="nt_bar")
-    with tabs[5]:
+    if panel == 5:
         from jilfema.ms import compounds as C
         lists = C.builtin_lists() + C.installed()
         name = st.selectbox("Suspect list", lists, key="nt_suspects",
@@ -543,10 +547,15 @@ def selection_tab(table, keep, info, samples):
     use = [s_ for s_ in smp if str(inf.at[s_, "Group"]) in chosen]
     if len(chosen) < 2 or len(kept) < 3:
         return
+    signature = _model_input(kept, use, inf, method, folds)
+    if S.get("nt_fs") and S.get("nt_fs_signature") != signature:
+        S.pop("nt_fs", None)
+        st.info("Inputs changed. Select features again to update the ranking.")
     if st.button("▶️ Select features", type="primary", key="nt_fs_go"):
         L = F.log_matrix(kept[use], S.get("nt_impute")).T.to_numpy()
         try:
             with st.spinner("Fitting with cross-validation…"):
+                S["nt_fs_signature"] = signature
                 S["nt_fs"] = (qcstats.feature_selection(L, [str(inf.at[s_, "Group"]) for s_ in use], method, folds),
                               method)
         except ValueError as e:
@@ -570,6 +579,15 @@ def selection_tab(table, keep, info, samples):
                "plot and, ideally, new samples.")
 
 
+def _model_input(kept, use, inf, *settings):
+    import hashlib
+    labels = [str(inf.at[s, "Group"]) for s in use]
+    columns = ["mz", "rt"] + use
+    digest = hashlib.sha256(repr((columns, labels, settings, S.get("nt_impute"))).encode())
+    digest.update(pd.util.hash_pandas_object(kept[columns], index=True).values.tobytes())
+    return digest.hexdigest()
+
+
 def oplsda_tab(table, keep, info, samples):
     """Supervised multivariate model of two groups with VIP and a permutation test (ropls-style)."""
     from jilfema.ms import qcstats
@@ -591,12 +609,23 @@ def oplsda_tab(table, keep, info, samples):
     if len(use) < 6 or len(kept) < 3:
         st.info("Needs at least 6 samples and 3 features.")
         return
+    signature = _model_input(kept, use, inf, method, ga, gb, ncomp, perms)
+    if S.get("nt_pls") and S.get("nt_pls_signature") != signature:
+        S.pop("nt_pls", None)
+        st.info("The input features, groups or model changed. Fit again to calculate new scores.")
+    st.caption("Use independent samples. PLS validation replaces missing values using half the training feature minimum within each fold.")
     if st.button("▶️ Fit the model", type="primary", key="nt_pls_go"):
-        L = F.log_matrix(kept[use], S.get("nt_impute")).T.to_numpy()
-        with st.spinner("Fitting and permuting…"):
-            S["nt_pls"] = qcstats.plsda(L, [str(inf.at[s_, "Group"]) for s_ in use], method,
-                                        n_comp=ncomp, n_ortho=ncomp, permutations=perms)
-            S["nt_pls_samples"] = use
+        values = kept[use].to_numpy(float).T
+        L = np.log2(np.where(values > 0, values, np.nan))
+        S.pop("nt_pls", None)
+        try:
+            with st.spinner("Fitting and permuting…"):
+                S["nt_pls"] = qcstats.plsda(L, [str(inf.at[s_, "Group"]) for s_ in use], method,
+                                            n_comp=ncomp, n_ortho=ncomp, permutations=perms)
+                S["nt_pls_samples"] = use
+                S["nt_pls_signature"] = signature
+        except (ValueError, np.linalg.LinAlgError) as exc:
+            st.warning(str(exc))
     m = S.get("nt_pls")
     if not m:
         return

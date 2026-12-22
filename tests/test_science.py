@@ -472,22 +472,27 @@ def test_nontarget_new_tabs_run():
     at.button(key="nt_example").click().run()
     at.button(key="nt_go").click().run()
     assert not at.exception, at.exception
+    at.selectbox(key="nt_focus").select("Ion identity").run()
     at.button(key="nt_iin_go").click().run()
     assert not at.exception, at.exception
     assert any(m.label == "Compound groups" and int(m.value) > 5 for m in at.metric)
+    at.selectbox(key="nt_focus").select("Molecular network").run()
     at.button(key="nt_mn_go").click().run()
     assert not at.exception, at.exception
     at.button(key="nt_auto").click().run()
     assert not at.exception, at.exception
     assert "mass deviation" in " ".join(c.value for c in at.caption)
     at.button(key="nt_go").click().run()
+    at.selectbox(key="nt_focus").select("Quality").run()
     at.button(key="nt_drift_go").click().run()
     assert not at.exception, at.exception
     assert any("drift-corrected" in x.value for x in at.success)
+    at.selectbox(key="nt_focus").select("Volcano").run()
     at.radio(key="nt_test").set_value("Moderated t-test (limma, empirical Bayes)").run()
     assert not at.exception, at.exception
     at.selectbox(key="nt_impute").set_value("Mixed: below detection → half minimum, random → random forest (MAI)").run()
     assert not at.exception, at.exception
+    at.selectbox(key="nt_focus").select("PLS-DA / OPLS-DA").run()
     at.number_input(key="nt_pls_perm").set_value(20).run()
     at.button(key="nt_pls_go").click().run()
     assert not at.exception, at.exception
@@ -809,9 +814,11 @@ def test_new_tools_run_in_the_app():
     at.button(key="nt_example").click().run()
     at.button(key="nt_go").click().run()
     at.checkbox(key="nt_notame").check().run()
+    at.selectbox(key="nt_focus").select("PCA").run()
     at.selectbox(key="nt_norm").set_value("PQN (probabilistic quotient)").run()
     at.selectbox(key="nt_trans").set_value("glog (generalised log)").run()
     assert not at.exception, at.exception
+    at.selectbox(key="nt_focus").select("Feature selection (ML)").run()
     at.button(key="nt_fs_go").click().run()
     assert not at.exception, at.exception
     assert any(m.label == "Cross-validated accuracy" for m in at.metric)

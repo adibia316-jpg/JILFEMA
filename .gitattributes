@@ -4,3 +4,6 @@ jilfema/assets/peak_picker/plotly.min.js -whitespace
 # Keep the pinned external fixture and licence byte-identical on Windows and Unix.
 # Their published SHA-256 digests must not depend on core.autocrlf.
 tests/data/public_mzml/* -text
+
+# PDF cross-reference tables use byte offsets. Preserve the file verbatim.
+*.pdf binary

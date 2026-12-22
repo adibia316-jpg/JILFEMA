@@ -53,6 +53,7 @@ def fit(x, y, model, weight, origin):
     if np.ptp(y) == 0:
         raise ValueError("A constant response cannot quantify unknown concentrations.")
     result = sm.WLS(y, X, weights=w).fit()
+    result.weight_rule = weight
     if model == "Quadratic":
         b = result.params[0] if origin else result.params[1]
         slopes = b + 2 * result.params[-1] * np.array([0.0, x.max()])
@@ -85,15 +86,21 @@ def inverse(y0, params, model, origin):
 
 
 def lack_of_fit(x, y, res, n_params):
-    groups = pd.Series(y).groupby(x)
-    if groups.size().max() < 2:
+    if "y" in getattr(res, "weight_rule", ""):
         return None
-    ss_pe = sum(((g - g.mean()) ** 2).sum() for _, g in groups)
-    df_pe = len(y) - groups.ngroups
-    ss_lof = np.sum(res.resid**2) - ss_pe
-    df_lof = groups.ngroups - n_params
-    if df_lof <= 0 or df_pe <= 0 or ss_pe == 0:
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    weights = np.asarray(res.model.weights, float)
+    levels = np.unique(x)
+    df_pe, df_lof = len(y) - len(levels), len(levels) - n_params
+    if df_lof <= 0 or df_pe <= 0:
         return None
+    ss_pe = 0.0
+    for level in levels:
+        observations, w = y[x == level], weights[x == level]
+        ss_pe += np.sum(w * (observations - np.average(observations, weights=w)) ** 2)
+    if not np.isfinite(ss_pe) or ss_pe <= 0:
+        return None
+    ss_lof = max(0.0, res.ssr - ss_pe)
     f = (ss_lof / df_lof) / (ss_pe / df_pe)
     return f, stats.f.sf(f, df_lof, df_pe)
 
@@ -202,6 +209,8 @@ def calibration(df):
     st.caption(equation_text(p, intercept=not origin))
 
     lof = lack_of_fit(x, y, res, k)
+    if lof is None:
+        st.caption("Lack of fit needs replicated levels, residual degrees of freedom, positive pure error and fixed weights independent of response.")
     if lof:
         st.write(
             f"**Lack-of-fit test** (uses replicates): F = {lof[0]:.3f}, p = {fmt_p(lof[1])} — "
@@ -393,13 +402,15 @@ def recovery_precision(df):
         d, level = df, nominal
     rows = []
     for lv, g in d.groupby(level):
+        if run != "(none)":
+            g = g.dropna(subset=[run, meas])
         v = g[meas].dropna()
         row = {
             "Level": lv,
             "n": len(v),
             "Mean": v.mean(),
             "SD": v.std(ddof=1),
-            "RSD % (repeatability)": 100 * v.std(ddof=1) / v.mean(),
+            "RSD % (repeatability)": 100 * v.std(ddof=1) / v.mean() if v.mean() > 0 else np.nan,
         }
         if nominal != "(none)" and pd.api.types.is_numeric_dtype(df[nominal]) and lv:
             row["Recovery %"] = 100 * v.mean() / lv
@@ -407,7 +418,13 @@ def recovery_precision(df):
         if run != "(none)" and g[run].nunique() > 1:
             groups = [r[meas].dropna().values for _, r in g.groupby(run)]
             k = len(groups)
-            n_per = np.mean([len(gr) for gr in groups])
+            if len(v) <= k or not v.mean() > 0:
+                row["RSD % (repeatability)"] = np.nan
+                row["Precision note"] = "Needs within-run replication and a positive mean."
+                rows.append(row)
+                continue
+            sizes = np.asarray([len(gr) for gr in groups], float)
+            n_per = (len(v) - np.sum(sizes**2) / len(v)) / (k - 1)
             ms_w = sum(((gr - gr.mean()) ** 2).sum() for gr in groups) / (len(v) - k)
             ms_b = sum(len(gr) * (gr.mean() - v.mean()) ** 2 for gr in groups) / (k - 1)
             s_r2 = ms_w

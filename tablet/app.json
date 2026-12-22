@@ -1,5 +1,5 @@
 {
- "version": "4f5508abc6db",
+ "version": "dfa6270b3bbf",
  "entrypoint": "app.py",
  "files": [
   "app.py",
@@ -16,6 +16,7 @@
   "jilfema/bio_online.py",
   "jilfema/calibkit.py",
   "jilfema/calibration_stats.py",
+  "jilfema/chart_probe.py",
   "jilfema/chemometrics.py",
   "jilfema/common.py",
   "jilfema/compound_search.py",
@@ -129,6 +130,7 @@
   "jilfema/ms/__init__.py",
   "jilfema/ms/acquisition.py",
   "jilfema/ms/annotate.py",
+  "jilfema/ms/batch_evidence.py",
   "jilfema/ms/batch_summary.py",
   "jilfema/ms/chem.py",
   "jilfema/ms/chromqc.py",

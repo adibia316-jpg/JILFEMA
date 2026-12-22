@@ -135,7 +135,9 @@ def _change_workflow():
     st.session_state["nav_page"] = WORKFLOWS[st.session_state["nav_workflow"]][0]
 
 
-def _open_chemistry(tool):
+def _open_chemistry(tool, task=None):
+    if task in ("Suspect screening", "Non-target analysis"):
+        st.session_state["nt_focus"] = "Suspects" if task == "Suspect screening" else "Feature table"
     st.session_state["nav_page"] = "🧬 MS identification"
     st.session_state["ms_function"] = tool
 
@@ -149,24 +151,46 @@ def _show_projects():
     st.session_state["show_project_panel"] = True
 
 
+def _resume(identity):
+    try:
+        workspaces.open_saved(st.session_state, identity)
+    except (ValueError, OSError, KeyError) as exc:
+        st.session_state["_proj_msg"] = ("error", str(exc))
+
+
+def _open_statistics():
+    st.session_state["nav_page"] = "📊 Descriptive statistics"
+
+
+def _new_local_project():
+    try:
+        workspaces.new(st.session_state)
+    except (ValueError, OSError) as exc:
+        st.session_state["_proj_msg"] = ("error", str(exc))
+
+
 def data_page():
+    state = st.session_state
     st.subheader("Analysis workspace")
-    st.button("Open project", on_click=_show_projects)
+    actions = st.columns(3)
+    actions[0].button("Open project", on_click=_show_projects, type="primary")
+    actions[1].button("New project", on_click=_new_local_project)
+    if not IS_BROWSER:
+        saved = workspaces.recent(state)
+        if saved:
+            identity, label = saved[0]
+            actions[2].button("Resume last project", on_click=_resume, args=(identity,), help=label)
+            st.caption("Last available project · " + label)
+    if state.get("_proj_msg") and not state.get("show_project_panel"):
+        status, message = state.pop("_proj_msg")
+        getattr(st, status)(message)
     if st.session_state.get("show_project_panel"):
         project_box(st)
         st.button(
             "Close project panel",
             on_click=lambda: st.session_state.pop("show_project_panel", None),
         )
-    st.markdown(
-        "Your workspace for **chemical analysis**: target quantification, suspect screening, non-target "
-        "analysis and ecotoxicity, supported by calibration, statistics, QC and reporting. "
-        "Core analysis runs locally on your computer."
-    )
-    st.subheader("Your chemical analysis workflow")
-    st.caption(
-        "Import and review your measurements, quantify known targets, then investigate suspects and unknown features."
-    )
+    st.caption("Choose an analysis. Switch workflows from the sidebar to return to an open table or batch.")
     tracks = [
         (
             "Target analysis",
@@ -192,23 +216,19 @@ def data_page():
                 f"Open {title.lower()}",
                 key=f"start_{title}",
                 on_click=_open_chemistry,
-                args=(tool,),
+                args=(tool, title),
             )
-    st.button(
-        "Import & inspect MS files",
-        on_click=_open_chemistry,
-        args=("📂 Import & convert files",),
-    )
-    st.button("Cyanobacteria ecotoxicity · OECD 201", on_click=_open_ecotoxicity)
-    st.caption(
-        "Waters Xevo G3 QTof and Agilent LC-HRMS: start with Import & inspect MS files. "
-        "Vendor support depends on the acquisition and available converter; mzML is the common interchange format. "
-        "The same workflows accept wastewater and other sample matrices."
-    )
-    st.caption(
-        "Suspect and non-target workflows share the same feature table. Suspect matching is in the Suspects "
-        "and annotation views after processing; a mass match alone does not confirm identity."
-    )
+    for column, title, description, label, action, args in [
+        (0, "Ecotoxicology", "Check exposure times, growth and effect concentrations.", "Cyanobacteria ecotoxicity · OECD 201", _open_ecotoxicity, ()),
+        (1, "Statistics", "Summarize measurements, distributions and results below limits.", "Open descriptive statistics", _open_statistics, ()),
+        (2, "Instrument data", "Inspect scan functions, chromatograms and mass spectra.", "Import & inspect MS files", _open_chemistry, ("📂 Import & convert files",)),
+    ]:
+        if column == 0:
+            shortcuts = st.columns(3)
+        with shortcuts[column].container(border=True):
+            st.markdown(f"**{title}**")
+            st.caption(description)
+            st.button(label, on_click=action, args=args)
     from jilfema.modules import instrument_page
 
     instrument_page.tool()
@@ -217,7 +237,7 @@ def data_page():
         st.info(
             "**Start here:** load a CSV or Excel file in the sidebar, choose an example dataset, "
             "or create an experimental design under *Design of experiments*. New to JILFEMA? Open "
-            "**❓ Help** in the *Help & guidance* workflow for how to use every module, workflows and demo charts."
+            "**Help** in the *Help & guidance* workflow for how to use every module, workflows and demo charts."
         )
         return
     st.subheader(f"Current data: {st.session_state.get('data_name', '')}")
@@ -331,14 +351,14 @@ def project_box(sb):
             )
         st.button("New project", on_click=_project_action, args=("new",))
         if not IS_BROWSER:
-            records = workspaces.registry()
-            available = [k for k in records if k != S["project_id"]]
+            choices = dict(workspaces.recent(S))
+            available = list(choices)
             if available:
                 st.selectbox(
                     "Saved projects",
                     available,
                     key="saved_project_choice",
-                    format_func=lambda k: records[k]["name"],
+                    format_func=lambda k: choices[k],
                 )
                 st.button(
                     "Open saved project", on_click=_project_action, args=("open",)
@@ -354,6 +374,10 @@ def project_box(sb):
         )
         if not IS_BROWSER:
             st.checkbox("Autosave to this computer", True, key="proj_autosave")
+            if S.get("proj_autosave", True) and S.get("_autosave_t"):
+                from datetime import datetime
+                last = datetime.fromtimestamp(S["_autosave_t"]).strftime("%H:%M:%S")
+                st.caption(f"Last recovery copy at {last}. Save manually before closing after an edit.")
             if S.get("_autosave_error"):
                 st.warning("Autosave did not complete: " + S["_autosave_error"])
             if Path(project.autosave_path()).is_file():
@@ -408,6 +432,11 @@ def sidebar():
         key="workspace_upload_" + st.session_state["workspace_scope"],
     )
     sheet = None
+    if up is not None and up.name.lower().endswith(".xls"):
+        import importlib.util
+        if importlib.util.find_spec("xlrd") is None:
+            sb.warning("Legacy XLS reader unavailable. Save as XLSX or CSV and upload that copy.")
+            up = None
     if up is not None and up.name.lower().endswith((".xlsx", ".xls")):
         import pandas as pd
 
@@ -438,6 +467,12 @@ def sidebar():
             )
         except Exception as e:  # noqa: BLE001 - show any parse error to the user
             sb.error(f"Could not read file: {e}")
+    if up is not None and st.session_state.get("upload_id") == upload_key:
+        with sb.expander("Check imported data"):
+            frame = st.session_state["df"]
+            st.caption(f"{sheet or up.name} · {len(frame)} rows · {len(frame.columns)} columns")
+            st.dataframe(frame.head(5))
+            st.dataframe(frame.dtypes.astype(str).rename("Parsed type"))
     ex = sb.selectbox("…or load an example", ["—"] + list(EXAMPLES))
     if ex != "—" and sb.button("Load example"):
         st.session_state["df"] = EXAMPLES[ex]()

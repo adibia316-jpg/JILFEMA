@@ -356,9 +356,50 @@ def demo_charts(topic, key="help"):
             st.success(f"Loaded “{example}”. Open *{where.split(' → ')[0]}* in the sidebar to try it.")
 
 
+def _installation_check():
+    """Only perform local I/O on explicit request. Do not retain local paths."""
+    import shutil
+    import tempfile
+    from pathlib import Path
+    from jilfema import __version__, project, report
+    from jilfema.platform import IS_BROWSER
+
+    with st.expander("Check this installation"):
+        st.caption("Check versions, project storage and chart rendering on this device. No samples are uploaded.")
+        if st.button("Run local checks", key="help_check_device"):
+            checks = {"JILFEMA": __version__, **project.runtime_versions()}
+            if IS_BROWSER:
+                checks["Project storage"] = "Browser session. Download your project before closing."
+            else:
+                folder = st.session_state.get("project_directory")
+                if folder:
+                    try:
+                        path = Path(folder)
+                        path.mkdir(parents=True, exist_ok=True)
+                        with tempfile.TemporaryFile(dir=path) as probe:
+                            probe.write(b"JILFEMA")
+                            probe.flush()
+                        checks["Project storage"] = f"Writable · {shutil.disk_usage(path).free / 2**30:.1f} GiB free"
+                    except OSError:
+                        checks["Project storage"] = "Write check failed. Choose another project folder."
+                else:
+                    checks["Project storage"] = "No local folder selected"
+            previous = st.session_state.pop("chart_engine", None)
+            ok, _ = report.chart_engine_status()
+            if previous and previous[0] != ok:
+                for key in ("_img_cache", "_simplified_images", "_gallery_export_cache"):
+                    st.session_state.pop(key, None)
+            checks["Chart rendering"] = "Full image export available" if ok else "Use interactive HTML or supported simplified PNGs"
+            st.session_state["_device_checks"] = (st.session_state.get("project_directory"), checks)
+        saved = st.session_state.get("_device_checks")
+        if saved and saved[0] == st.session_state.get("project_directory"):
+            st.table([{"Component": k, "Result": v} for k, v in saved[1].items()])
+
+
 def render(df=None):
     st.header("❓ Help — how to use JILFEMA")
     from jilfema import i18n
+    _installation_check()
     mode = st.selectbox("What would you like to do?", MODES, key="help_mode", format_func=i18n.t)
     st.divider()
     if mode == MODES[4]:

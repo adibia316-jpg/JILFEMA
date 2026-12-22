@@ -119,16 +119,22 @@ def growth_table(df, conc, rep, time, biomass):
     area under the growth curve. Time in the unit given (rates per that unit)."""
     d = df[[conc, rep, time, biomass]].copy()
     d.columns = ["conc", "rep", "t", "x"]
-    d = d.dropna().sort_values(["conc", "rep", "t"])
+    missing = d[["conc", "rep"]].isna().any(axis=1)
+    if missing.any():
+        raise ValueError(f"{int(missing.sum())} readings lack a concentration or replicate identifier.")
+    d = d.sort_values(["conc", "rep", "t"])
     values=d[["conc","t","x"]].to_numpy(float)
-    if not np.isfinite(values).all():
+    if np.isinf(values).any():
         raise ValueError("Growth data must contain finite concentrations, times and biomass readings.")
     if d.duplicated(["conc","rep","t"]).any():
         raise ValueError("Duplicate times within a concentration/replicate: combine technical readings explicitly before calculating growth rates.")
-    rows, sections = [], []
+    rows, sections, excluded = [], [], []
     for (c, r), g in d.groupby(["conc", "rep"]):
         t, x = g["t"].to_numpy(float), g["x"].to_numpy(float)
-        if len(t) < 2 or (x <= 0).any():
+        if len(t) < 2 or (x <= 0).any() or np.isnan(t).any() or np.isnan(x).any():
+            reason = ("Fewer than two readings" if len(t) < 2 else
+                      "Nonpositive biomass" if (x <= 0).any() else "Missing time or biomass")
+            excluded.append({"Concentration": c, "Replicate": r, "Reason": reason})
             continue
         with np.errstate(divide="ignore", invalid="ignore"):
             mu = (np.log(x[-1]) - np.log(x[0])) / (t[-1] - t[0])
@@ -136,11 +142,20 @@ def growth_table(df, conc, rep, time, biomass):
         auc = float(np.sum((x[1:] + x[:-1] - 2 * x[0]) / 2 * np.diff(t)))  # area above the initial biomass
         rows.append({"Concentration": c, "Replicate": r, "Biomass start": x[0], "Biomass end": x[-1],
                      "Fold increase": x[-1] / x[0], "Growth rate µ": mu, "Yield": x[-1] - x[0], "AUC": auc,
+                     "Start time": t[0], "End time": t[-1], "Readings": len(t),
+                     "Schedule": ", ".join(map(str, t)),
                      "Duration": t[-1] - t[0], "CV section rates (%)": 100 * np.std(sec, ddof=1) / np.mean(sec)
                      if len(sec) > 1 and np.mean(sec) != 0 else np.nan})
         for k, s in enumerate(sec):
             sections.append({"Concentration": c, "Replicate": r, "Section": f"{t[k]:g}–{t[k + 1]:g}", "Rate": s})
-    return pd.DataFrame(rows), pd.DataFrame(sections)
+    table = pd.DataFrame(rows)
+    table.attrs["excluded"] = excluded
+    return table, pd.DataFrame(sections)
+
+
+def comparable_times(table):
+    return all(table[k].nunique(dropna=False) == 1
+               for k in ("Start time", "End time", "Duration") if k in table)
 
 
 def _controls(table):
@@ -165,6 +180,10 @@ def inhibition(table):
         ctrl["Growth rate µ"].mean()
     m["Inhibition of yield Iy (%)"] = 100 * (ctrl["Yield"].mean() - m["Yield (mean)"]) / ctrl["Yield"].mean()
     m["Inhibition of AUC (%)"] = 100 * (ctrl["AUC"].mean() - m["AUC (mean)"]) / ctrl["AUC"].mean()
+    if not comparable_times(table):
+        m[["Inhibition of yield Iy (%)", "Inhibition of AUC (%)"]] = np.nan
+    elif "Schedule" in table and table["Schedule"].nunique() > 1:
+        m["Inhibition of AUC (%)"] = np.nan
     return m.reset_index()
 
 
@@ -181,8 +200,13 @@ def validity(table, standard_species=True, hours_per_unit=24.0):
     if not np.all(np.isclose(durations,72.,rtol=0,atol=.01)):
         out.append(("Exposure-duration protocol review",f"{durations.min():g}–{durations.max():g} h",
                     "72 h standard; review any protocol variation",False))
-    cv_sec = float(ctrl["CV section rates (%)"].mean())
-    out.append(("Mean CV of section-by-section growth rates (controls)", f"{cv_sec:.1f} %", "≤ 35 %",
+    if any(row["Concentration"] == 0 for row in table.attrs.get("excluded", [])):
+        out.append(("Control replicates", "Excluded control", "Review missing or invalid readings", False))
+    complete = ctrl["CV section rates (%)"].notna().all()
+    if "Schedule" in ctrl:
+        complete = complete and ctrl["Schedule"].nunique() == 1 and ctrl["Readings"].min() >= 4
+    cv_sec = float(ctrl["CV section rates (%)"].mean()) if complete else np.nan
+    out.append(("Mean CV of section-by-section growth rates (controls)", f"{cv_sec:.1f} %" if complete else "Incomplete sections", "≤ 35 %",
                 bool(np.isfinite(cv_sec) and cv_sec <= 35)))
     mu = ctrl["Growth rate µ"]
     cv_mu = float(100 * mu.std(ddof=1) / mu.mean()) if len(mu) > 1 else np.nan

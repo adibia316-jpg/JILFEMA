@@ -830,19 +830,28 @@ def rq_class(rq):
     return np.select([np.isnan(rq), rq < 0.1, rq < 1], ["", "Low", "Medium"], "High")
 
 
-def mixture_summary(rq):
+def mixture_summary(rq, planned=None):
     """Per sample: sum of RQs (concentration addition), maximum RQ, driver and maximum cumulative ratio,
     with the WHO/IPCS tiered grouping (Price & Han 2011)."""
+    rq = rq.where(np.isfinite(rq) & (rq >= 0))
+    n = rq.notna().sum(axis=1)
+    planned = len(rq.columns) if planned is None else planned
     s = rq.sum(axis=1, min_count=1)
     mx = rq.max(axis=1)
-    driver = rq.idxmax(axis=1, skipna=True) if rq.notna().any().any() else pd.Series("", index=rq.index)
-    mcr = s / mx
+    driver = np.full(len(rq), "", dtype=object)
+    valid = n.to_numpy() > 0
+    if valid.any():
+        driver[valid] = rq.loc[valid].idxmax(axis=1).to_numpy()
+    mcr = s / mx.where(mx > 0)
     group = np.select([mx >= 1, s < 1, mcr < 2], ["I: a single substance is of concern",
                                                  "II: low concern for the mixture",
                                                  "IIIA: mixture of concern, dominated by one substance"],
                       "IIIB: mixture of concern from several substances together")
-    group = np.where(s.isna(), "", group)
-    return pd.DataFrame({"Sum RQ": s, "Max RQ": mx, "Driver": driver, "MCR": mcr, "Mixture class": rq_class(s),
+    group = np.where(n < planned, "Partial assessment", group)
+    group = np.where(n == 0, "Unavailable", group)
+    classification = np.where(n == 0, "Unavailable", np.where(n < planned, "Partial", rq_class(s)))
+    return pd.DataFrame({"Sum RQ": s, "Max RQ": mx, "Driver": driver, "MCR": mcr, "Mixture class": classification,
+                         "Assessed": n, "Planned": planned,
                          "WHO/IPCS group": group})
 
 
@@ -1048,13 +1057,16 @@ def eqs_assess(values, censored, aa=None, mac=None):
     mx = detected.max() if detected.size else np.nan
     out = {"n": v.size, "Below LOQ (%)": 100 * c.mean(), "Annual mean": mean,
            "Mean below LOQ": bool(c.any() and mean < loq), "Maximum detected": mx, "Highest LOQ": loq}
-    if aa is not None and np.isfinite(aa):
+    if aa is not None and np.isfinite(aa) and aa > 0:
         out["AA ratio"] = mean / aa
         out["AA-EQS met"] = bool(mean <= aa)
         out["LOQ ≤ 30 % of EQS"] = bool(not c.any() or loq <= 0.3 * aa)
-    if mac is not None and np.isfinite(mac):
-        out["MAC ratio"] = mx / mac if np.isfinite(mx) else 0.0
-        out["MAC-EQS met"] = bool(not np.isfinite(mx) or mx <= mac)
+    if mac is not None and np.isfinite(mac) and mac > 0:
+        exceeded = np.isfinite(mx) and mx > mac
+        uncertain = c.any() and loq > mac and not exceeded
+        out["MAC ratio"] = mx / mac if np.isfinite(mx) else np.nan
+        out["MAC-EQS met"] = None if uncertain else bool(not exceeded)
+        out["MAC assessment"] = "Indeterminate" if uncertain else ("Exceeded" if exceeded else "Within bound")
     return out
 
 

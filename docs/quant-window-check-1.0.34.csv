@@ -1,0 +1,6 @@
+Method,Positives,Detected,Finite estimates,Median absolute % error,Negatives,False candidates,Unflagged false candidates,False candidates passing ion ratio,Positive estimates among negatives
+MRM,219,219,219,3.928,81,68,0,15,28
+HRMS 5 ppm,700,700,700,4.685,300,0,0,0,0
+HRMS 0.05 Da,700,700,700,4.536,300,61,0,0,53
+HRMS 0.09 Da,700,700,700,4.536,300,113,0,0,100
+HRMS 0.1 Da,700,700,700,4.534,300,120,0,0,105

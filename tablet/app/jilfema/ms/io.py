@@ -131,7 +131,7 @@ class Run:
         tol = tol_abs if tol_abs is not None else mz * tol_ppm * 1e-6
         rt, y = [], []
         for s in sp:
-            lo, hi = np.searchsorted(s.mz, [mz - tol, mz + tol])
+            lo, hi = mass_bounds(s.mz, mz - tol, mz + tol)
             rt.append(s.rt)
             y.append(float(s.intensity[lo:hi].sum()))
         return np.array(rt), np.array(y)
@@ -829,3 +829,16 @@ def open_vendor(path, progress=None, direct=True, lockmass=None, centroid=True):
             raise ValueError((f"{note} " if note else "") + f"Conversion with {tool} failed: {log[-800:]}")
     run = read_run(out, name=os.path.basename(str(path).rstrip("/\\")), progress=progress)
     return run, (note + " " if note else "") + f"Converted with {tool} (cached for next time)."
+
+
+def mass_bounds(masses, lower, upper):
+    """Slice indices for a closed m/z interval, scalar or vector bounds."""
+    return np.searchsorted(masses, lower, "left"), np.searchsorted(masses, upper, "right")
+
+def survey_function(counts):
+    """Prefer the lowest numbered main function, excluding sparse reference channels."""
+    if not counts:
+        return None
+    cutoff = max(counts.values()) * 0.5
+    return min((f for f, n in counts.items() if n >= cutoff),
+               key=lambda f: (f is None, f if f is not None else 0))

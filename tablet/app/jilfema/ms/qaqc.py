@@ -30,7 +30,7 @@ DUP = re.compile(r"(?i)[\s_\-.]*(dup(licate)?|d|rep\s*\d|r\d|b)$")
 
 def _row(rule, f, c, v, lim, ok, note=""):
     return {"Rule": rule, "Injection": f, "Compound": c, "Value": v, "Limit": lim,
-            "Result": "pass" if ok else "fail", "Note": note}
+            "Result": "unavailable" if ok is None else "pass" if ok else "fail", "Note": note}
 
 
 def check(res, cal, method, samples, rules=None):
@@ -44,12 +44,43 @@ def check(res, cal, method, samples, rules=None):
     d = res.copy()
     order = {f: k for k, f in enumerate(samples["File"])}
     d["_order"] = d["File"].map(order)
+    files = list(dict.fromkeys(samples.loc[samples["Type"] != "Skip", "File"]))
+    typ = dict(zip(samples["File"], samples["Type"]))
+    by_key = {(r["File"], r["Compound"]): r for r in d.to_dict("records")}
+    standards = d[d["Type"].eq("Standard")]
+    if "Standard eligible" in standards:
+        standards = standards[standards["Standard eligible"]]
+    is_refs = standards.groupby("Compound")["Raw response"].mean().to_dict() if "Raw response" in d else {}
+
+    def usable(row):
+        if row is None:
+            return False
+        for field, minimum in (("Trace points", 3), ("Points in RT window", 2)):
+            if field in row and not row[field] >= minimum:
+                return False
+        if row.get("Found") and not row.get("Signal scans", 3) >= 3:
+            return False
+        if row.get("RT outside expected") and not row.get("RT exception accepted"):
+            return False
+        internal = row.get("IS used", "")
+        if internal:
+            reference = is_refs.get(internal, np.nan)
+            observed = row.get("IS response", np.nan)
+            if not (np.isfinite(reference) and reference > 0 and np.isfinite(observed)
+                    and observed > 0 and R["is_min"] <= 100 * observed / reference <= R["is_max"]):
+                return False
+        return True
+
+    def missing(rule, f, c, reason):
+        rows.append(_row(rule, f, c, np.nan, "Review", None, reason))
+
     # calibration
     for c in analytes:
-        if c in cal_i.index and "R²" in cal_i:
-            r2 = cal_i.at[c, "R²"]
-            if np.isfinite(r2):
-                rows.append(_row("Calibration R²", "", c, float(r2), f"≥ {R['r2_min']}", r2 >= R["r2_min"]))
+        r2 = cal_i.at[c, "R²"] if c in cal_i.index and "R²" in cal_i else np.nan
+        if pd.notna(r2) and np.isfinite(r2):
+            rows.append(_row("Calibration R²", "", c, float(r2), f"≥ {R['r2_min']}", r2 >= R["r2_min"]))
+        else:
+            missing("Calibration R²", "", c, "No usable coefficient of determination.")
         st = d[(d["Compound"] == c) & (d["Type"] == "Standard") & d["Accuracy %"].notna()]
         if len(st):
             low = st["Nominal"].min()
@@ -57,38 +88,43 @@ def check(res, cal, method, samples, rules=None):
                 tol = R["acc_low"] if r["Nominal"] == low else R["acc"]
                 rows.append(_row("Standard back-calculation", r["File"], c, float(r["Accuracy %"]),
                                  f"100 ± {tol:g} %", abs(r["Accuracy %"] - 100) <= tol))
-    # blanks
-    loq = {c: cal_i.at[c, "LOQ"] for c in analytes if c in cal_i.index and "LOQ" in cal_i}
-    for _, r in d[(d["Type"] == "Blank") & d["Compound"].isin(analytes)].iterrows():
-        q = loq.get(r["Compound"], np.nan)
-        v = r["Calculated"] if np.isfinite(r.get("Calculated", np.nan)) else 0.0
-        if np.isfinite(q):
-            rows.append(_row("Blank contamination", r["File"], r["Compound"], float(v), f"< {R['blank_frac']:g} × LOQ "
-                             f"({R['blank_frac'] * q:.3g})", (not r["Found"]) or v < R["blank_frac"] * q))
-    # carry-over: blank right after the highest standard or a sample above the range
-    seq = d.sort_values("_order")
-    files = list(dict.fromkeys(seq["File"]))
-    typ = dict(zip(samples["File"], samples["Type"]))
+    # Check every planned file, including those that failed to open.
     for c in analytes:
-        g = seq[seq["Compound"] == c].set_index("File")
-        if g.empty:
-            continue
-        stds = g[g["Type"] == "Standard"]
-        top = stds["Nominal"].max() if len(stds) else np.nan
-        for k, f in enumerate(files[:-1]):
-            if f not in g.index:
-                continue
-            high = (g.at[f, "Type"] == "Standard" and g.at[f, "Nominal"] == top) or "above range" in str(g.at[f, "Flags"])
-            nxt = files[k + 1]
-            if high and typ.get(nxt) == "Blank" and nxt in g.index:
-                a, b = float(g.at[f, "Response"] or 0), float(g.at[nxt, "Response"] or 0)
-                pct = 100 * b / a if a > 0 else 0.0
-                rows.append(_row("Carry-over", nxt, c, pct, f"< {R['carry']:g} % of {f}", pct < R["carry"]))
-    # QCs
-    for _, r in d[(d["Type"] == "QC") & d["Compound"].isin(analytes)].iterrows():
-        if np.isfinite(r.get("Accuracy %", np.nan)):
-            rows.append(_row("QC / check standard", r["File"], r["Compound"], float(r["Accuracy %"]),
-                             f"100 ± {R['qc_tol']:g} %", abs(r["Accuracy %"] - 100) <= R["qc_tol"]))
+        q = cal_i.at[c, "LOQ"] if c in cal_i.index and "LOQ" in cal_i else np.nan
+        std = d[(d["Type"] == "Standard") & (d["Compound"] == c)]
+        top = std["Nominal"].max() if len(std) else np.nan
+        for i, f in enumerate(files):
+            r = by_key.get((f, c))
+            if typ[f] == "Blank":
+                v = r.get("Calculated", np.nan) if r else np.nan
+                if not usable(r) or not np.isfinite(q) or q <= 0 or (r["Found"] and not np.isfinite(v)):
+                    missing("Blank contamination", f, c, "Check trace, internal standard, calibration and LOQ.")
+                else:
+                    v = float(v) if r["Found"] else 0.0
+                    rows.append(_row("Blank contamination", f, c, v, f"< {R['blank_frac']:g} × LOQ ({R['blank_frac']*q:.3g})",
+                                     v < R["blank_frac"] * q, "" if r["Found"] else "Acquired non-detection"))
+                previous = by_key.get((files[i-1], c)) if i else None
+                if i and previous is None:
+                    missing("Carry-over", f, c, "Preceding file unavailable.")
+                elif previous and ((previous["Type"] == "Standard" and previous["Nominal"] == top)
+                                   or "above range" in str(previous["Flags"])):
+                    a, b = previous["Response"], r["Response"] if r else np.nan
+                    if not usable(previous) or not usable(r) or not (np.isfinite(a) and a > 0 and np.isfinite(b)):
+                        missing("Carry-over", f, c, "Check both injection responses and traces.")
+                    else:
+                        pct = 100 * b / a
+                        rows.append(_row("Carry-over", f, c, pct, f"< {R['carry']:g} % of {files[i-1]}", pct < R["carry"]))
+            elif typ[f] == "QC":
+                accuracy = r.get("Accuracy %", np.nan) if r else np.nan
+                if usable(r) and np.isfinite(accuracy):
+                    rows.append(_row("QC / check standard", f, c, float(accuracy), f"100 ± {R['qc_tol']:g} %",
+                                     abs(accuracy - 100) <= R["qc_tol"]))
+                else:
+                    missing("QC / check standard", f, c, "No usable QC accuracy. Check nominal level and response.")
+            elif typ[f] == "Standard" and (not usable(r) or not r.get("Standard eligible", True)):
+                missing("Standard eligibility", f, c, "Excluded or unavailable standard. Inspect the curve.")
+            elif r is None or not usable(r):
+                missing("Sample availability", f, c, "Missing file, trace or usable response.")
     # duplicates
     smp = d[d["Type"].isin(["Sample", "QC"]) & d["Compound"].isin(analytes)].copy()
     smp["_base"] = smp["Sample name"].astype(str).str.replace(DUP, "", regex=True).str.strip()
@@ -102,30 +138,34 @@ def check(res, cal, method, samples, rules=None):
     # internal standards
     for c in is_names:
         g = d[d["Compound"] == c]
-        ref = g.loc[g["Type"] == "Standard", "Raw response"].mean() if "Raw response" in g else np.nan
+        ref = is_refs.get(c, np.nan)
         if np.isfinite(ref) and ref > 0:
             for _, r in g[g["Type"] != "Blank"].iterrows():
                 pct = 100 * float(r["Raw response"]) / ref
                 rows.append(_row("Internal standard recovery", r["File"], c, pct,
                                  f"{R['is_min']:g}–{R['is_max']:g} %", R["is_min"] <= pct <= R["is_max"]))
+        else:
+            missing("Internal standard recovery", "", c, "No valid retained reference.")
     # spikes
     if {"Spike of", "Spike added"} <= set(samples.columns):
         sp = samples.dropna(subset=["Spike of"])
         sp = sp[sp["Spike of"].astype(str).str.strip() != ""]
-        name_to_file = dict(zip(samples["Sample name"].astype(str), samples["File"]))
+        names = samples["Sample name"].astype(str).str.strip()
         for _, s in sp.iterrows():
-            parent = name_to_file.get(str(s["Spike of"]).strip())
+            parents = samples.loc[names.eq(str(s["Spike of"]).strip()), "File"]
             added = pd.to_numeric(s["Spike added"], errors="coerce")
-            if parent is None or not np.isfinite(added) or added <= 0:
-                continue
             for c in analytes:
-                a = d[(d["File"] == s["File"]) & (d["Compound"] == c)]["Concentration"]
-                b = d[(d["File"] == parent) & (d["Compound"] == c)]["Concentration"]
-                if len(a) and np.isfinite(a.iloc[0]):
-                    base = float(b.iloc[0]) if len(b) and np.isfinite(b.iloc[0]) else 0.0
-                    rec = 100 * (float(a.iloc[0]) - base) / added
-                    rows.append(_row("Spike recovery", s["File"], c, rec, f"{R['rec_min']:g}–{R['rec_max']:g} %",
-                                     R["rec_min"] <= rec <= R["rec_max"]))
+                if (len(parents) != 1 or parents.iloc[0] == s["File"] or pd.isna(added)
+                        or not np.isfinite(added) or added <= 0):
+                    missing("Spike recovery", s["File"], c, "Choose one distinct parent and a positive spike level.")
+                    continue
+                pair = [by_key.get((file, c)) for file in (s["File"], parents.iloc[0])]
+                if not all(usable(row) and row["Found"] and np.isfinite(row["Concentration"]) for row in pair):
+                    missing("Spike recovery", s["File"], c, "Both injections need a measured concentration.")
+                    continue
+                rec = 100 * (pair[0]["Concentration"] - pair[1]["Concentration"]) / added
+                rows.append(_row("Spike recovery", s["File"], c, rec, f"{R['rec_min']:g}–{R['rec_max']:g} %",
+                                 R["rec_min"] <= rec <= R["rec_max"]))
     if 'Signal scans' in d:
         for _,r in d[d['Found'] & d['Compound'].isin(analytes)].iterrows():
             if np.isfinite(r['Signal scans']):rows.append(_row('Peak sampling',r['File'],r['Compound'],int(r['Signal scans']),'≥ 3 signal-bearing scan times (screening cue)',r['Signal scans']>=3,'Review extraction and peak shape; this is not a regulatory acceptance threshold.'))
@@ -137,7 +177,9 @@ def summary(checks):
     if checks.empty:
         return pd.DataFrame(columns=["Rule", "Checked", "Failed"])
     g = checks.groupby("Rule")["Result"]
-    return pd.DataFrame({"Checked": g.size(), "Failed": g.apply(lambda s: int((s == "fail").sum()))}).reset_index()
+    return pd.DataFrame({"Checked": g.apply(lambda s: s.isin(["pass", "fail"]).sum()),
+                         "Unavailable": g.apply(lambda s: (s == "unavailable").sum()),
+                         "Failed": g.apply(lambda s: (s == "fail").sum())}).reset_index()
 
 
 def exceedances(res, method):
@@ -167,14 +209,45 @@ def group_totals(res, method, cal, below="0", types=("Sample", "QC")):
     d = res[res["Type"].isin(types) & res["Compound"].isin(grp.index)].copy()
     d["Group"] = d["Compound"].map(grp)
     q = d["Compound"].map(loq).astype(float)
+    if "Dilution factor" in d:
+        q *= pd.to_numeric(d["Dilution factor"], errors="coerce")
     low = ~d["Found"] | d["Flags"].astype(str).str.contains("< LO")
-    fill = {"0": 0.0 * q, "LOQ/2": q / 2, "LOQ": q}[below]
+    fill = {"0": 0.0, "LOQ/2": q / 2, "LOQ": q}[below]
     d["Value"] = np.where(low, fill, d["Concentration"])
-    t = d.pivot_table(index="Sample name", columns="Group", values="Value", aggfunc="sum", sort=False)
-    n = d.pivot_table(index="Sample name", columns="Group", values="Compound", aggfunc="count", sort=False)
-    t.columns = [f"Σ {c}" for c in t.columns]
-    t[[f"n ({c})" for c in n.columns]] = n.values
-    return t.reset_index()
+    for field, minimum in (("Trace points", 3), ("Points in RT window", 2)):
+        if field in d:
+            d.loc[~d[field].ge(minimum), "Value"] = np.nan
+    if "Blank correction status" in d:
+        d.loc[d["Blank correction status"].str.startswith("Unavailable", na=False), "Value"] = np.nan
+    if "Result status" in d:
+        d.loc[d["Result status"].eq("Unavailable"), "Value"] = np.nan
+    # Preserve the original scale for like units. Mixed mass/volume units use mg/L.
+    factors = {"g/l": 1000., "mg/l": 1., "ug/l": 1e-3, "ng/l": 1e-6, "pg/l": 1e-9}
+    records = {}
+    for (file, name, group), part in d.groupby(["File", "Sample name", "Group"], sort=False, dropna=False):
+        row = records.setdefault(file, {"File": file, "Sample name": name})
+        values = part["Value"].astype(float)
+        unit = "Unspecified"
+        reason = ""
+        if "Concentration units" in part:
+            raw = part["Concentration units"].fillna("").astype(str).str.strip()
+            units = raw.str.lower().str.replace("μ", "u").str.replace("µ", "u").str.replace(" ", "")
+            if units.isin(factors).all():
+                if units.nunique() == 1:
+                    unit = raw.iloc[0]
+                else:
+                    values = values * units.map(factors)
+                    unit = "mg/L"
+            else:
+                reason = "Check units"
+        count = int(np.isfinite(values).sum())
+        if count != int(grp.eq(group).sum()) or part["Compound"].duplicated().any():
+            reason = reason or "Incomplete"
+        row[f"Σ {group}"] = np.nan if reason else float(values.sum())
+        row[f"Unit ({group})"] = unit
+        row[f"n ({group})"] = count
+        row[f"Status ({group})"] = reason or ("Units unspecified" if unit == "Unspecified" else "Complete")
+    return pd.DataFrame(records.values())
 
 
 NICE = [2, 5, 10, 20, 50, 100, 200, 500, 1000]
@@ -265,4 +338,6 @@ def screening_matrix(scr, types=("Sample", "QC")):
     """Samples × compounds with ✔✔ confirmed, ✔ identified, ? detected only, '' not found."""
     sym = {"confirmed": "✔✔", "identified": "✔", "detected": "?", "review required": "?", "not found": ""}
     d = scr[scr["Type"].isin(types)].assign(Mark=lambda x: x["Result"].map(sym))
-    return d.pivot_table(index="Sample name", columns="Compound", values="Mark", aggfunc="first", sort=False)
+    key = "Injection" if "Injection" in d else "File"
+    index = ["Sample name", key] if key in d and d.duplicated(["Sample name", "Compound"]).any() else "Sample name"
+    return d.pivot_table(index=index, columns="Compound", values="Mark", aggfunc="first", sort=False)

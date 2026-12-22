@@ -15,7 +15,7 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 from jilfema.common import XLSX, download_df, show_fig
-from jilfema.ms import quant as Q
+from jilfema.ms import quant as Q, batch_evidence as evidence
 from jilfema.platform import IS_BROWSER
 
 S = st.session_state
@@ -30,6 +30,7 @@ TYPE_COLOURS = {"Standard": "#1f6f8b", "QC": "#e9a03b", "Blank": "#888888", "Sam
 # ------------------------------------------------------------------------------------------------ sources
 def _load_example(mrm=False):
     runs, samples, method, truth = Q.simulate_mrm_batch(n_samples=15) if mrm else Q.simulate_batch(n_samples=20)
+    method["Concentration units"] = "µg/L"  # Units of the built-in exercises only.
     S["qb_sources"] = runs
     S["qb_samples"] = samples
     S["qb_method"] = method.reindex(columns=Q.METHOD_COLUMNS)
@@ -38,7 +39,7 @@ def _load_example(mrm=False):
 
 
 def _reset_results():
-    for k in ("qb_xics", "qb_errors", "qb_pk", "qb_pk_key", "qb_override", "qb_excl", "qb_percmp", "qb_is_ov"):
+    for k in ("qb_xics", "qb_last", "qb_revision", "qb_result_revision", "qb_rt_reviews", "qb_errors", "qb_pk", "qb_pk_key", "qb_override", "qb_excl", "qb_percmp", "qb_is_ov"):
         S.pop(k, None)
 
 
@@ -460,19 +461,8 @@ def _blank_settings(meth, use):
 
 def _steps():
     """Where the user is in the workflow: files → samples → compounds → process → review → report."""
-    sl, me = S.get("qb_samples"), S.get("qb_method")
-    done = [sl is not None and len(sl) > 0,
-            sl is not None and (sl["Type"] == "Standard").any() and (sl["Type"] == "Sample").any(),
-            me is not None and me["Compound"].notna().any() if me is not None and "Compound" in me else False,
-            bool(S.get("qb_xics")), bool(S.get("qb_last")),
-            bool(S.get("qb_reported"))]
-    names = ["Files", "Sample types", "Compounds", "Process", "Review", "Report"]
-    nxt = next((k for k, d in enumerate(done) if not d), len(done))
-    cols = st.columns(len(names))
-    for k, (n, d) in enumerate(zip(names, done)):
-        mark = "✅" if d else ("👉" if k == nxt else "⚪")
-        cols[k].markdown(f"<div style='text-align:center;font-size:0.9em'>{mark}<br>{k + 1}. {n}</div>",
-                         unsafe_allow_html=True)
+    step = "3 · Review" if S.get("qb_xics") else "1 · Files"
+    st.caption(f"Target analysis   /   {step}     ·     Files   /   Method   /   Review   /   Export")
 
 
 # ------------------------------------------------------------------------------------------------ processing
@@ -500,6 +490,10 @@ def _process(srcs, meth, workers):
     bar.empty()
     from jilfema.ms.quant_review import source_signatures
     S["qb_source_signatures"]=source_signatures(srcs)
+    from uuid import uuid4
+    S["qb_revision"] = uuid4().hex
+    S.pop("qb_rt_reviews", None)
+    S.pop("qb_result_revision", None)
     S["qb_xics"] = x
     S["qb_errors"] = err
     S.pop("qb_restored", None)
@@ -525,11 +519,9 @@ def _peak_table(meth, samples, smooth, min_sn, baseline=Q.BASELINES[0], model=Q.
 
 # ------------------------------------------------------------------------------------------------ page
 def render():
-    st.caption("Targeted quantitation of many compounds in many injections: mark the calibration standards, QCs, "
-               "blanks and samples, give the compound list, and process the whole batch at once. Switch between the "
-               "compound view (calibration curve with equation and R², the peak and every injection), the sample "
-               "view, the results matrix, the calibration summary and the peak review. Hundreds of files can be "
-               "read from a folder; each file is read once for all compounds.")
+    # No downstream view may reuse the previous result if this render exits early.
+    S.pop("qb_last", None)
+    S.pop("qb_result_revision", None)
     processed = bool(S.get("qb_xics"))
     _steps()
     focus = processed and st.toggle("🎯 Focused display — hide the setup, show only the review", True,
@@ -664,16 +656,27 @@ def render():
     planned_use, requested_method = use.copy(), meth.copy()
     used = S.get("qb_meth_used")
     stale = used is not None and _needs_reprocess(used, meth)
-    if used is not None and _needs_reprocess(used, meth):
-        st.warning("Method changes require extraction again. Results below use the previous processed method.")
+    if stale:
+        st.warning("Extraction settings changed. Process the batch again before reviewing or exporting results.")
         from jilfema.ms.quant_review import method_changes
         responsive(st.dataframe, method_changes(used, meth), hide_index=True, stretch=True)
-        meth = used
+        return
+    unprocessed = set(use["File"]) - set(S["qb_xics"]) - set(S.get("qb_errors", {}))
+    if unprocessed:
+        st.warning("The active injection list changed. Process the batch to include the new files.")
+        return
     use = use[use["File"].isin(S["qb_xics"])]
+    if use.empty:
+        st.warning("None of the selected files has a processed trace.")
+        return
     pk = _peak_table(meth, use, int(smooth), float(min_sn), baseline, pmodel, pick)
     is_ov = _is_override_box(use, meth)
     blank = _blank_settings(meth, planned_use)
-    kw = dict(levels=S.get("qb_levels"), model=model, weight=weight, origin=origin, response=response,
+    candidates = evidence.rt_candidates(pk, use, meth, S.get("qb_revision"))
+    decisions = S.setdefault("qb_rt_reviews", {})
+    if candidates:
+        _review_rt_candidates(candidates, decisions)
+    kw = dict(rt_accepted=evidence.accepted_keys(candidates, decisions), levels=S.get("qb_levels"), model=model, weight=weight, origin=origin, response=response,
               excluded=S.setdefault("qb_excl", set()), per_compound=S.setdefault("qb_percmp", {}), rt_tol=rt_tol,
               ion_ratio_tol=ir_tol, is_min=float(is_min), blank=blank)
     try:
@@ -681,23 +684,7 @@ def render():
     except ValueError as e:
         st.error(str(e))
         return
-    S["qb_last"] = (cal, res)
-    st.divider()
-    st.markdown("**5. Results**")
-    with st.expander("Processing record · versions, units and source identity"):
-        import json
-        from jilfema import project, __version__
-        record = {"JILFEMA": __version__, "runtime": project.runtime_versions(),
-                  "method": meth.to_dict('records'), "samples": use.to_dict('records'),
-                  "integration_settings": {k: S.get(k) for k in SETTING_KEYS},
-                  "source_metadata": S.get('qb_source_signatures', {}),
-                  "source_content_reference": S.get('qb_source_content', {}),
-                  "content_check": S.get('qb_content_check', 'Not rechecked'),
-                  "content_check_utc": S.get('qb_content_check_time'),
-                  "method_requires_reextraction": bool(stale)}
-        st.caption("Save this record with exported results. Units are labels, not conversions. A content reference is separate from the automatic metadata check.")
-        st.download_button("Download processing record · JSON", json.dumps(record, indent=2, default=str),
-                           "processing_record.json", "application/json", key="qb_processing_record")
+    st.markdown("**Batch review**")
     with st.expander("Batch overview · every planned injection and compound"):
         from jilfema.ms.quant_review import batch_overview
         overview = batch_overview(planned_use, requested_method, res, S["qb_xics"], S.get("qb_errors"), stale)
@@ -710,14 +697,23 @@ def render():
         st.download_button("Download batch completeness CSV", overview.to_csv(index=False),
                            "batch_completeness.csv", "text/csv", key="qb_completeness_csv")
     from jilfema.modules.review_queue import panel as review_queue
-    review_queue(overview, meth, S, VIEWS[1], stale=stale)
     from jilfema.review import annotate_reviews
-    reviewed, _ = annotate_reviews(overview, meth, S.get('qb_source_signatures'), S.get('batch_review_records', []))
+    reviewed, snapshots = annotate_reviews(overview, meth, S.get('qb_source_signatures'), S.get('batch_review_records', []))
+    review_queue(overview, meth, S, VIEWS[1], stale=stale, annotated=(reviewed, snapshots))
     decisions = {(r['File'], r['Compound']): r['Review decision'] for _, r in reviewed.iterrows()}
     res['Review decision'] = [decisions.get((r['File'], r['Compound']), 'Unreviewed') for _, r in res.iterrows()]
     S['qb_last'] = (cal, res)
+    from jilfema.ms import qaqc as QA
+    rules = {name: S.get(key, QA.DEFAULT_RULES[name]) for name, key in QA_CONTROLS.items()}
+    checks = QA.check(res, cal, meth, planned_use, rules)
+    S["qb_result_revision"] = evidence.result_revision(S, meth, planned_use, res, rules, SETTING_KEYS)
+    missing = int(checks["Result"].eq("unavailable").sum())
+    failed = int(checks["Result"].eq("fail").sum())
+    if missing or failed:
+        st.warning(f"Provisional results · {failed} failed checks · {missing} unavailable. Open QA/QC to inspect the reasons.")
     c1, c2 = st.columns([3, 2])
-    view = c1.radio("View", VIEWS, horizontal=True, key="qb_view")
+    with c1.expander("Change view · " + S.get("qb_view", VIEWS[0])):
+        view = st.radio("View", VIEWS, horizontal=True, key="qb_view")
     with c2.popover("👁️ Show on the charts"):
         st.checkbox("Equation", True, key="qb_show_eq")
         st.checkbox("R²", True, key="qb_show_r2")
@@ -745,7 +741,7 @@ def render():
     elif view == VIEWS[9]:
         quality_view(res, analytes)
     elif view == VIEWS[10]:
-        qaqc_view(cal, res, meth, use)
+        qaqc_view(cal, res, meth, planned_use, checks)
     elif view == VIEWS[11]:
         comparative_view(meth, res, analytes)
     elif view == VIEWS[12]:
@@ -759,7 +755,28 @@ def render():
     _library_box(res)
     _compare_box(res)
     _report_box(res, meth)
-    _downloads(cal, res, pk)
+    _downloads(cal, res, pk, checks, planned_use, meth, rules)
+
+
+def _review_rt_candidates(candidates, decisions):
+    from datetime import datetime, timezone
+    count = len(candidates) - len(evidence.accepted_keys(candidates, decisions))
+    with st.expander(f"Standards outside expected RT · {count} awaiting evidence", expanded=bool(count)):
+        st.caption("These peaks are excluded by default. Inspect identity and integration first. A manual exclusion still takes precedence.")
+        if S.get("rt_candidate_id") not in candidates:
+            S.pop("rt_candidate_id", None)
+        key = st.selectbox("Standard to inspect", list(candidates), key="rt_candidate_id",
+                           format_func=lambda k: f"{candidates[k]['File']} · {candidates[k]['Compound']} · {candidates[k]['RT']:.3f} min")
+        prior = decisions.get(key, {})
+        reason = st.text_input("Evidence supporting this standard", value=prior.get("reason", ""), key="rt_reason_" + key)
+        accepted = prior.get("accepted", False)
+        if st.button("Revoke RT exception" if accepted else "Accept standard for calibration",
+                     disabled=not accepted and not reason.strip(), key="rt_change_" + key):
+            row = candidates[key]
+            decisions[key] = {"accepted": not accepted, "reason": reason.strip() or prior.get("reason"),
+                              "file": row["File"], "compound": row["Compound"],
+                              "utc": datetime.now(timezone.utc).isoformat()}
+            st.rerun()
 
 
 def _report_box(res, method=None):
@@ -933,6 +950,8 @@ def calibration_fig(c, fit, res, small=False, is_used=None, highlight=None):
     fig = go.Figure()
     # An empty object-typed mask is interpreted as column selection by pandas.
     excluded = std["File"].map(lambda f: (f, c) in excl).astype(bool)
+    if "Standard eligible" in std:
+        excluded |= ~std["Standard eligible"]
     used = std.loc[~excluded]
     off = std.loc[excluded]
     fig.add_scatter(x=used["Nominal"], y=used["Response"], mode="markers", name="Standards",
@@ -1417,24 +1436,42 @@ def _library_box(res):
 
 
 # ------------------------------------------------------------------------------------------------ export
-def _downloads(cal, res, pk):
-    with st.expander("⬇️ Export the batch (Excel)"):
-        buf = io.BytesIO()
-        with pd.ExcelWriter(buf, engine="openpyxl") as xw:
-            Q.matrix(res, "Concentration", ("Sample", "QC")).to_excel(xw, sheet_name="Concentrations")
-            Q.matrix(res, "Flags", ("Sample", "QC")).to_excel(xw, sheet_name="Flags")
-            cal.to_excel(xw, sheet_name="Calibration", index=False)
-            res.to_excel(xw, sheet_name="All results", index=False)
-            S["qb_samples"].to_excel(xw, sheet_name="Sample list", index=False)
-            S["qb_method"].to_excel(xw, sheet_name="Compound list", index=False)
-        st.download_button("⬇️ Results workbook (concentrations, flags, calibration, all peaks, sample and compound "
-                           "lists)", buf.getvalue(), "quantitation_batch.xlsx", XLSX, key="qb_xlsx")
+def _downloads(cal, res, pk, checks, planned, method, rules):
+    with st.expander("Export the batch · preview, Excel and processing record"):
+        screened = evidence.screened_results(res, checks, method)
+        withheld = int(screened["Reporting status"].eq("Withheld").sum())
+        st.markdown(f"**{len(screened) - withheld} of {len(screened)} sample results passed screening** · {withheld} withheld")
+        st.caption("Screened concentrations require a reviewed, unflagged sample, specified units, passing calibration R² and no failed or unavailable checks for that compound. Apply laboratory criteria before reporting. The All results sheet retains the original estimates.")
+        st.dataframe(screened, hide_index=True)
+        st.download_button("Download screened sample CSV", screened.to_csv(index=False),
+                           "screened_samples.csv", "text/csv", key="qb_screened_csv")
+        redact = st.checkbox("Omit source paths and error messages in JSON", True, key="qb_redact")
+        sig = (S["qb_result_revision"], redact)
+        if st.button("Prepare Excel and processing record", key="qb_prepare_export"):
+            buf = io.BytesIO()
+            with pd.ExcelWriter(buf, engine="openpyxl") as xw:
+                screened.to_excel(xw, sheet_name="Screened samples", index=False)
+                checks.to_excel(xw, sheet_name="QA checks", index=False)
+                Q.matrix(res, "Concentration", ("Sample", "QC")).to_excel(xw, sheet_name="Provisional concentrations")
+                Q.matrix(res, "Flags", ("Sample", "QC")).to_excel(xw, sheet_name="Flags")
+                cal.to_excel(xw, sheet_name="Calibration", index=False)
+                res.to_excel(xw, sheet_name="All results", index=False)
+                planned.to_excel(xw, sheet_name="Sample list", index=False)
+                method.to_excel(xw, sheet_name="Compound list", index=False)
+            record = evidence.processing_record(S, method, planned, cal, res, checks, rules, SETTING_KEYS, redact)
+            S["_batch_exports"] = (sig, buf.getvalue(), record)
+        saved = S.get("_batch_exports")
+        if saved and saved[0] == sig:
+            st.download_button("Results workbook", saved[1], "quantitation_batch.xlsx", XLSX, key="qb_xlsx")
+            st.download_button("Download processing record · JSON", saved[2],
+                               "processing_record.json", "application/json", key="qb_processing_record")
+        elif saved:
+            st.caption("Inputs or review decisions changed. Prepare new files to download this revision.")
         c1, c2 = st.columns(2)
         if c1.button("➕ Add the concentrations to the report", key="qb_rep"):
             from jilfema import report
             S["qb_reported"] = True
-            report.add("table", "Quantitation results (concentrations)",
-                       Q.matrix(res, "Concentration", ("Sample", "QC")).reset_index())
+            report.add("table", "Screened sample results", screened)
             report.add("table", "Calibration of all compounds", cal)
             st.toast("Added to the report")
         if c2.button("Use all results as the data set", key="qb_to_df"):
@@ -1580,7 +1617,12 @@ def _injection_row(res, c, f):
 
 
 # ------------------------------------------------------------------------------------------------ QA/QC
-def qaqc_view(cal, res, meth, use):
+QA_CONTROLS = dict(r2_min="qa_r2", acc="qa_acc", acc_low="qa_accl", qc_tol="qa_qc",
+                   blank_frac="qa_blank", carry="qa_carry", rpd_max="qa_rpd", is_min="qa_ismin",
+                   is_max="qa_ismax", rec_min="qa_recmin", rec_max="qa_recmax")
+
+
+def qaqc_view(cal, res, meth, use, checks=None):
     """Batch QA/QC rules, limit exceedances, compound-group totals and the re-injection list."""
     from jilfema.ms import qaqc as QA
     with st.expander("⚙️ Acceptance criteria", expanded=False):
@@ -1600,7 +1642,7 @@ def qaqc_view(cal, res, meth, use):
         R["rec_max"] = c[4].number_input("Spike recovery max %", 100.0, 300.0, R["rec_max"], key="qa_recmax")
         st.caption("Defaults after SANTE/11312/2021 and US EPA 8000D. Duplicates are found by name (…_dup, …_D, "
                    "… rep2); spikes need the columns *Spike of* and *Spike added* in the sample list.")
-    ch = QA.check(res, cal, meth, use, R)
+    ch = checks if checks is not None else QA.check(res, cal, meth, use, R)
     with st.expander("Batch review cover sheet · preview and PDF"):
         from jilfema.ms import batch_summary as BS
         st.caption("This cover sheet summarises evaluated checks. Missing checks are not passes. "
@@ -1628,7 +1670,9 @@ def qaqc_view(cal, res, meth, use):
     if ch.empty:
         st.info("No eligible QA/QC checks. No pass/fail conclusion can be made.")
     else:
-        (st.success if nfail == 0 else st.error)(f"{len(ch)} checks, {nfail} failed.")
+        unavailable = int(sm["Unavailable"].sum())
+        display = st.error if nfail else st.warning if unavailable else st.success
+        display(f"{len(ch)} checks · {nfail} failed · {unavailable} unavailable")
     st.dataframe(sm, hide_index=True)
     t1, t2, t3, t4, t5 = st.tabs(["All checks", "Limit exceedances", "Group totals", "Re-injection list",
                                   "✋ Manual integrations"])
@@ -1642,8 +1686,8 @@ def qaqc_view(cal, res, meth, use):
             st.dataframe(au, hide_index=True, height=300)
             download_df(au, "manual_integration_audit", key="qa_au_dl")
     with t1:
-        only = st.checkbox("Only failures", nfail > 0, key="qa_only")
-        show = ch[ch["Result"] == "fail"] if only else ch
+        only = st.checkbox("Only failed or unavailable", nfail > 0, key="qa_only")
+        show = ch[ch["Result"] != "pass"] if only else ch
         st.dataframe(show.style.map(lambda v: "background-color:#fde2e1" if v == "fail" else "", subset=["Result"])
                      .format({"Value": "{:.3g}"}), hide_index=True, height=360)
         download_df(ch, "qaqc_checks", key="qa_dl")
@@ -1653,7 +1697,7 @@ def qaqc_view(cal, res, meth, use):
             st.info("Add a *Limit* (e.g. EQS, MRL, action level, in the units of the results) to the compounds in "
                     "the compound list (section 2) to check every sample against it.")
         elif ex.empty:
-            st.success("No sample above its limit.")
+            st.info("No exceedances among available measurements. Review missing samples and reporting limits separately.")
         else:
             st.error(f"{len(ex)} results above their limit in {ex['Sample name'].nunique()} sample(s).")
             st.dataframe(ex.round(4), hide_index=True)
@@ -1671,7 +1715,7 @@ def qaqc_view(cal, res, meth, use):
     with t4:
         rl = QA.reinjection_list(res, cal, ch)
         if rl.empty:
-            st.success("Nothing to re-inject.")
+            st.info("No automated re-injection suggestions. Review any missing checks separately.")
         else:
             st.dataframe(rl, hide_index=True)
             download_df(rl, "reinjection_list", key="qa_rl_dl")
@@ -1717,9 +1761,12 @@ def comparative_view(meth, res, analytes):
     mode = c[2].radio("Display", ["Overlay", "Normalised overlay", "Stacked"], horizontal=True, key="qb_cv_mode")
     trace = c[3].radio("Trace", ["Quan", "Qualifier"], key="qb_cv_trace")
     d = d[d["Type"].isin(types)]
+    if d.empty:
+        st.info("Select an injection type that has results for this compound.")
+        return
     files = st.multiselect("Choose injections (empty = all, up to the number below)", list(d["File"]),
                            key="qb_cv_files")
-    most = int(st.number_input("Show at most", 5, 500, min(len(d), 60), 5, key="qb_cv_max",
+    most = int(st.number_input("Show at most", 1, 500, min(len(d), 60), 1, key="qb_cv_max",
                                help="Hundreds of traces are possible; the legend is hidden above 25."))
     d = d[d["File"].isin(files)] if files else d.head(most)
     kind = "quant" if trace == "Quan" else "qual"
@@ -1739,10 +1786,15 @@ def comparative_view(meth, res, analytes):
         fig.add_scatter(x=rt, y=y, mode="lines", name=f"{r['Sample name']} ({r['Type']})",
                         line=dict(color=TYPE_COLOURS.get(r["Type"], None), width=1),
                         hovertemplate=f"{r['Sample name']}<br>RT %{{x:.3f}}<br>%{{y:.4g}}<extra></extra>")
+    if not fig.data:
+        st.info(f"No {trace.lower()} traces are available for the selected injections.")
+        return
+    if len(fig.data) < len(d):
+        st.warning(f"Only {len(fig.data)} of {len(d)} injections have a usable {trace.lower()} trace.")
     mr = meth.set_index("Compound").loc[cmp_]
     if np.isfinite(mr["RT (min)"]):
         fig.add_vline(x=mr["RT (min)"], line_dash="dot", line_color="#888")
-    fig.update_layout(title=f"{cmp_} — {trace.lower()} ion in {len(d)} injections", xaxis_title="RT (min)",
+    fig.update_layout(title=f"{cmp_} — {trace.lower()} ion in {len(fig.data)} injections", xaxis_title="RT (min)",
                       yaxis_title="Intensity" + (" (% of max)" if mode == "Normalised overlay" else ""), height=520,
                       showlegend=len(d) <= 25)
     show_fig(fig, key="qb_cv_fig")
@@ -1916,6 +1968,9 @@ def _dr_table(d, c):
     for col in ("Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity", "Signal scans"):
         if col in d:
             t[col] = d[col].to_numpy()
+    if "Result status" in d:
+        unavailable = d["Result status"].isin(["Unavailable", "Excluded standard"])
+        t.loc[unavailable, "Status"] = d.loc[unavailable, "Result status"]
     t.insert(9, "%CV", np.where(d["Type"].isin(["Standard", "QC"]), cv.values, np.nan))
     if "Before blank" in d:
         k = list(t.columns).index("Calculated")
@@ -1959,7 +2014,7 @@ def _dr_peak_fig(c, f, row, mz, kind="quant", title_extra="", h=300, view="Full 
     fig = go.Figure()
     fig.add_scatter(x=rt[mask], y=y[mask], mode="lines+markers" if mask.sum()<=60 else "lines",marker=dict(size=3),line=dict(color="#222", width=1.2), name=kind,
                     hovertemplate="RT %{x:.3f}<br>%{y:.4g}<extra></extra>")
-    lab = ""
+    label = ""
     if row is not None and row.get("Found") and np.isfinite(row.get("Start", np.nan)) and len(rt):
         m = (rt >= row["Start"]) & (rt <= row["End"])
         if m.any():
@@ -1968,17 +2023,17 @@ def _dr_peak_fig(c, f, row, mz, kind="quant", title_extra="", h=300, view="Full 
             k = int(np.argmax(y[m]))
             apex, height = float(rt[m][k]), float(y[m][k])
             area = profile['area'] if kind != "quant" and profile else float(row["Area"])
+            if kind == "quant":
+                apex = float(row.get("RT", apex))
+                height = float(row.get("Height", height))
+            fig.add_vline(x=apex, line_color="#08766e", line_width=1.5)
+            label = f"Apex {apex:.3f} min · Area {area:.5g} intensity × s · Height {height:.5g}"
             if profile:
-                fig.add_annotation(text=profile['label'], xref='paper', yref='paper', x=0, y=1.13,
-                                   showarrow=False, xanchor='left', font=dict(size=10))
-            fig.add_vline(x=apex, line_color="#d1495b", line_width=1)
-            lab = f"RT: {apex:.2f}<br>AA: {area:.4g}<br>AH: {height:.4g}"
-            fig.add_annotation(x=apex, y=height, text=lab, showarrow=False, xanchor="left", yanchor="top",
-                               xshift=6, font=dict(size=11), align="left")
-    fig.update_layout(title=dict(text=f"<span style='color:#1f6f8b'>{f}  {c}  m/z: {mz:.6f}</span>{title_extra}",
-                                 font=dict(size=12)),
-                      height=h, margin=dict(l=45, r=10, t=65, b=35), showlegend=False,
-                      xaxis_title="RT (min)", yaxis_title="Intensity", dragmode="select",
+                label += " · " + profile["label"]
+    mass_label = f"m/z {mz:.6f}" if np.isfinite(mz) else "Stored transition"
+    fig.update_layout(title=dict(text=mass_label + title_extra, font=dict(size=13)),
+                      meta={"integration": label}, height=h, margin=dict(l=45, r=14, t=42, b=35), showlegend=False,
+                      xaxis_title="Retention time (min)", yaxis_title="Intensity", dragmode="select",
                       yaxis=dict(exponentformat="E"))
     if limits:fig.update_xaxes(range=list(limits))
     return fig
@@ -2133,7 +2188,7 @@ def data_review(meth, cal, res, fits, analytes):
         ev = st.dataframe(comps.style.format({"RT": "{:.2f}", "R²": "{:.4f}"}, na_rep=""), hide_index=True,
                           on_select="rerun", selection_mode="single-row", key="qb_dr_cmps", height=280)
         rows = ev.selection.rows if ev and ev.selection else []
-        if rows:
+        if rows and 0 <= rows[0] < len(comps):
             S["qb_dr_cmp"] = comps.iloc[rows[0]]["Compound"]
     c = S.get("qb_dr_cmp")
     if c not in set(comps["Compound"]):
@@ -2210,7 +2265,7 @@ def data_review(meth, cal, res, fits, analytes):
         new_ex = {f for f, v in zip(ed["Filename"], ed["Excluded"]) if v and f in stds}
         old_ex = {f for f in stds if (f, c) in S.get("qb_excl", set())}
         if new_ex != old_ex and not is_is:
-            S["qb_excl"] = {(f, x) for f, x in S.get("qb_excl", set()) if x != c} | {(f, c) for f in new_ex}
+            S["qb_excl"] = {(f, x) for f, x in S.get("qb_excl", set()) if x != c or f not in stds} | {(f, c) for f in new_ex}
             changed = True
         # sample type / level → sample list; ISTD → per-injection override table
         sl = S.get("qb_samples")
@@ -2277,7 +2332,10 @@ def _win_state():
     """Window layout kept in the session: order, open / minimised / closed, width (1–4) and height."""
     st_ = S.get("qb_dr_wins")
     if not st_ or set(w["name"] for w in st_) != set(WINDOWS):
-        st_ = [{"name": n, "state": "open" if n in WIN_PRESETS[next(iter(WIN_PRESETS))] else "closed", "width": 1, "height": "Medium"} for n in WINDOWS]
+        preset = S.get("qb_dr_preset", "2 windows (quan · curve)")
+        names = WIN_PRESETS.get(preset, WIN_PRESETS["2 windows (quan · curve)"])
+        st_ = [{"name": n, "state": "open" if n in names else "closed",
+                "width": 2 if len(names) == 2 else 1, "height": "Medium"} for n in WINDOWS]
         S["qb_dr_wins"] = st_
     return st_
 
@@ -2339,9 +2397,9 @@ def _windows_area(ctx):
     presets = list(WIN_PRESETS)
     quick[0].button("Four review panels", key="qb_dr_four", on_click=_quick_layout, args=(presets[0],))
     quick[1].button("Peak + calibration", key="qb_dr_two", on_click=_quick_layout, args=(presets[1],))
-    quick[2].caption("TraceFinder-style review: the table stays above; the panels follow the selected compound and injection.")
+    single = quick[2].toggle("One panel at a time", key="qb_one_panel")
     bar = st.columns([3, 2, 2, 2])
-    bar[0].selectbox("Window layout", list(WIN_PRESETS), key="qb_dr_preset", on_change=_apply_preset)
+    bar[0].selectbox("Window layout", list(WIN_PRESETS), index=1, key="qb_dr_preset", on_change=_apply_preset)
     show_is = bar[1].toggle("Internal standard window", next(w for w in wins if w["name"] == "Internal standard")
                             ["state"] != "closed", key=f"qb_dr_show_is_{S.get('qb_dr_preset', '')}")
     isw = next(w for w in wins if w["name"] == "Internal standard")
@@ -2359,7 +2417,12 @@ def _windows_area(ctx):
                 st.button(n, key=f"qb_dr_open_{n}", on_click=_win_action(n, "open"))
     opened = [w for w in wins if w["state"] == "open"]
     docked = [w for w in wins if w["state"] == "min"]
-    st.markdown(f"**Compound details — {ctx['c']}**")
+    st.markdown(f"**Compound details — {ctx['c']}** · {ctx['sel']}")
+    if single:
+        panel = st.selectbox("Show panel", WINDOWS, key="qb_selected_panel")
+        with st.container(border=True):
+            _draw_window(panel, ctx, 380, panel + "_single")
+        return
     area, dock = st.columns([6, 1.2]) if docked else (st.container(), None)
     with area:
         row_w, rows, cur = 0, [], []
@@ -2433,6 +2496,8 @@ def _draw_window(name, ctx, h, key, mini=False):
             return
         k = f"qb_dr_quan_{c}_{sel}"
         show_fig(f, key=k, compact=True, on_select=_reintegrate(k, sel, c), selection_mode=("box",))
+        if f.layout.meta["integration"]:
+            st.caption(f.layout.meta["integration"])
         st.caption("Drag a box across the peak to re-integrate it.")
         _footer(row, mz)
         from jilfema.ms.quant_review import peak_scan_support
@@ -2499,8 +2564,10 @@ def _draw_window(name, ctx, h, key, mini=False):
             return
         fit = fits.get((c, iu), fits.get(c))
         f = calibration_fig(c, fit, res, is_used=iu, highlight=sel)
-        f.update_layout(height=h, margin=dict(l=45, r=10, t=55, b=40), xaxis_title=None,
-                        legend=dict(orientation="h", y=-0.15, yanchor="top", font=dict(size=10)))
+        if not mini:
+            st.caption(f"{c} · Internal standard {iu}" if iu else f"{c} · External calibration")
+        f.update_layout(title=None, height=h, margin=dict(l=45, r=10, t=18, b=40),
+                        legend=dict(orientation="h", y=-0.32, yanchor="top", font=dict(size=10)))
         if mini:
             small(f)
             show_fig(f, key=f"qb_dr_{key}_{c}", compact=True)
@@ -2706,13 +2773,16 @@ def _overlays(f, ctx):
 
 def _qual_mzs(mi, c):
     r = mi.loc[c]
-    out = [r["Qualifier m/z"]] if pd.notna(r.get("Qualifier m/z", np.nan)) else []
+    primary = r.get("Qualifier Q3 (MRM)", np.nan)
+    if pd.isna(primary):
+        primary = r.get("Qualifier m/z", np.nan)
+    out = [primary] if pd.notna(primary) else []
     return out + [v for _, v in Q.extra_qualifiers(r)]
 
 
 def _confirming(ctx, h, key, mini):
     """One small chart per confirming ion with its ratio to the quantifier and the accepted window."""
-    c, sel, row, mi, res = ctx["c"], ctx["sel"], ctx["row"], ctx["mi"], ctx["res"]
+    c, sel, row, mi = ctx["c"], ctx["sel"], ctx["row"], ctx["mi"]
     x = S["qb_xics"].get(sel, {})
     kinds = Q.qualifier_kinds(x, c)
     if not kinds:
@@ -2729,23 +2799,25 @@ def _confirming(ctx, h, key, mini):
         idx = kinds.index(kind)
         qmz = mzs[idx] if idx < len(mzs) else float("nan")
         col_name = "Ion ratio" if kind == "qual" else f"Ion ratio {kind[4:]}"
-        std = res[(res["Compound"] == c) & (res["Type"] == "Standard")]
-        ref = float(std[col_name].median()) if col_name in std and std[col_name].notna().any() else np.nan
+        ref = row.get(col_name + " ref", np.nan) if row else np.nan
         val = row.get(col_name, np.nan) if row else np.nan
-        ok = np.isfinite(val) and np.isfinite(ref) and abs(val / ref - 1) * 100 <= tol
+        ok = np.isfinite(val) and np.isfinite(ref) and ref > 0 and abs(val / ref - 1) * 100 <= tol
+        q1 = mi.loc[c].get("Q1 (MRM/SIR)", np.nan)
+        ion = (f"{q1:g} → {qmz:g}" if np.isfinite(q1) else f"m/z {qmz:.4f}") if np.isfinite(qmz) else "Qualifier"
         with cols[k] if not mini else cols[0]:
             f = _dr_peak_fig(c, sel, row, qmz, kind=kind, h=h if not mini else 150)
+            f.update_layout(title_text=ion)
             if mini:
                 f.update_layout(margin=dict(l=10, r=5, t=20, b=10), title=None, xaxis_title=None, yaxis_title=None,
                                 font=dict(size=8))
                 show_fig(f, key=f"qb_dr_{key}_{c}_{sel}_{kind}", compact=True)
                 break
             show_fig(f, key=f"qb_dr_{key}_{c}_{sel}_{kind}", compact=True)
-            if np.isfinite(val) and np.isfinite(ref):
-                st.caption(f"{'✅' if ok else '❌'} m/z {qmz:.4f}: {100 * val:.2f} % (expected "
+            if np.isfinite(val) and np.isfinite(ref) and ref > 0:
+                st.caption(f"{'Pass' if ok else 'Review'} · {ion} · {100 * val:.2f} % (expected "
                            f"{100 * ref * (1 - tol / 100):.2f}–{100 * ref * (1 + tol / 100):.2f} %)")
             else:
-                st.caption(f"m/z {qmz:.4f}")
+                st.caption(f"{ion} · Reference or qualifier unavailable")
 
 
 def _ion_overlay(ctx, h):

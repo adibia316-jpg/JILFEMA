@@ -32,19 +32,42 @@ def group_cols(df, max_levels=50):
 
 def read_table(uploaded, sheet_name=None, header=0):
     name = uploaded.name.lower()
-    if name.endswith((".xlsx", ".xls")):
-        return pd.read_excel(uploaded, sheet_name=0 if sheet_name is None else sheet_name, header=header)
-    raw = uploaded.getvalue().decode("utf-8", errors="replace")
-    # sep=None lets pandas sniff comma, semicolon or tab separators
-    df = pd.read_csv(io.StringIO(raw), sep=None, engine="python", header=header)
-    # Sniffed semicolon tables can mix integer and comma-decimal columns.
     import csv
+    import re
+
+    def id_types(headers):
+        return {c: str for c in headers if re.fullmatch(
+            r"(?:sample|injection|file|batch|compound|site|replicate)(?:[ _-]?(?:id|name|no|number))?|id|code|cas(?: number)?",
+            str(c).strip(), re.I)}
+
+    if name.endswith((".xlsx", ".xls")):
+        sheet = 0 if sheet_name is None else sheet_name
+        with pd.ExcelFile(uploaded) as book:
+            headers = book.parse(sheet_name=sheet, header=header, nrows=0).columns
+            return book.parse(sheet_name=sheet, header=header, dtype=id_types(headers))
     try:
-        delimiter = csv.Sniffer().sniff(raw[:8192]).delimiter
+        raw = uploaded.getvalue().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raw = uploaded.getvalue().decode("cp1252")
+    try:
+        delimiter = csv.Sniffer().sniff(raw[:8192], delimiters=",;\t|").delimiter
     except csv.Error:
-        delimiter = None
-    if delimiter == ";":
-        df = pd.read_csv(io.StringIO(raw), sep=";", decimal=",", header=header)
+        first = next((line for line in raw.splitlines() if line.strip()), "")
+        delimiter = max((",", ";", "\t", "|"), key=first.count)
+        if delimiter not in first:
+            delimiter = "\t"
+    kwargs = dict(sep=delimiter, header=header)
+    headers = pd.read_csv(io.StringIO(raw), nrows=0, **kwargs).columns
+    ids = id_types(headers)
+    df = pd.read_csv(io.StringIO(raw), dtype=ids, **kwargs)
+    if delimiter in (";", "\t", "|"):
+        for col in df.select_dtypes(include=["object", "string"]):
+            if col in ids:
+                continue
+            values = df[col].astype("string").str.strip()
+            numeric = pd.to_numeric(values.str.replace(",", ".", regex=False), errors="coerce")
+            if numeric.notna().sum() and numeric.notna().equals(values.notna()):
+                df[col] = numeric
     return df
 
 
@@ -304,11 +327,14 @@ def show_fig(fig, key=None, on_select=None, compact=False, selection_mode=("poin
             try:
                 data, extension = gallery.export(fig, chosen, w_cm, h_cm, dpi)
                 mime = {"svg": "image/svg+xml", "jpg": "image/jpeg", "pdf": "application/pdf"}.get(extension, "image/" + extension)
-                cached = (signature, data, "jilfema-chart." + extension, mime)
+                simplified = extension == "png" and not report.chart_engine_status()[0]
+                cached = (signature, data, "jilfema-chart." + extension, mime, simplified)
                 st.session_state[export_key] = cached
             except Exception as exc:
                 st.error(f"Image export unavailable: {exc}. Use the interactive HTML download below.")
         if cached:
+            if len(cached) > 4 and cached[4]:
+                st.warning("Simplified PNG. Check labels, annotations and colours against the interactive chart.")
             st.download_button("Download chart image", cached[1], cached[2], cached[3], key=export_key + "_download")
         html_signature = hashlib.sha256(fig.to_json().encode()).hexdigest()
         html_key = export_key + "_interactive"

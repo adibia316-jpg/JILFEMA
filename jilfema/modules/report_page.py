@@ -196,6 +196,12 @@ def render(df):
         st.session_state.pop("built", None)
         st.rerun()
 
+    outdated = [item["title"] for item in its if item.get("batch_revision")
+                and item["batch_revision"] != st.session_state.get("qb_result_revision")]
+    if outdated:
+        st.warning("These items refer to an older or unopened target batch. Open the saved batch or replace the items before exporting.")
+        st.write(outdated)
+        return
     st.subheader("Export")
     c1, c2 = st.columns(2)
     landscape = c1.checkbox("Landscape pages (wide tables)", key="rep_land")
@@ -229,6 +235,10 @@ def render(df):
             imgs = iter(report.render_images(figs, dpi=chart_dpi)) if figs else iter([])
             images = [next(imgs) if i["kind"] == "figure" else None for i in its]
             built = {"sig": sig, "missing": sum(1 for i, im in zip(its, images) if i["kind"] == "figure" and not im)}
+            modes = st.session_state.get("_last_image_modes", []) if figs else []
+            built["figure_checks"] = [(item["title"], mode) for item, mode in
+                                       zip((i for i in its if i["kind"] == "figure"), modes)
+                                       if mode != "Full"]
             for name, fn in [("docx", lambda: report.build_docx(its, meta, images, landscape)),
                              ("pdf", lambda: report.build_pdf(its, meta, images, landscape)),
                              ("xlsx", lambda: report.build_excel(its, meta, images)),
@@ -241,6 +251,9 @@ def render(df):
 
     built = st.session_state.get("built")
     if built and built["sig"] == sig:
+        if built.get("figure_checks"):
+            st.warning("Review these figures before downloading. Simplified images can omit annotations. HTML keeps the interactive originals.")
+            st.dataframe(pd.DataFrame(built["figure_checks"], columns=["Figure", "Word / PDF / Excel"]), hide_index=True)
         preview(built, its, meta)
         st.subheader("Download reviewed report")
         stem = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in meta["Title"]).strip().replace(" ", "_")
@@ -259,7 +272,7 @@ def render(df):
                        "download a private copy once (needs internet). The HTML report always includes the charts.")
             if not IS_BROWSER:
                 st.button("Download chart engine (one-time, ~150 MB)", on_click=set_up_chart_engine)
-        else:
+        elif not built.get("figure_checks"):
             st.success("Report ready. Check it below, edit above if needed (then build again), and download.")
     elif built:
         st.caption("The report has changed since the files were built — click *Build report files* again.")

@@ -22,6 +22,29 @@ SKIP_TYPES = {"trigger_value", "file_uploader_state_value", "json_value", "arrow
 _SIMPLE = (str, int, float, bool, _dt.date, _dt.time, _dt.datetime)
 
 
+_RUNTIME_ONLY = frozenset({
+    "qb_revision", "qb_result_revision", "qb_restored", "qb_reported", "qb_content_check",
+    "qb_content_check_time", "qb_pk_key", "qb_sources", "nt_pls_signature", "nt_fs_signature",
+})
+
+
+def _skip_key(key):
+    return key in _RUNTIME_ONLY or str(key).startswith("os_")
+
+
+def portable(settings):
+    """Only analysis controls belong in a shared archive or template."""
+    prefixes = ("dr_", "nc_", "gc_", "gg_", "et_", "ec_", "ecwb_", "nt_", "ms_", "qb_",
+                "ep_", "pp_", "wq_", "mu_", "sp_", "cal_", "qc_", "ht_", "doe_", "reg_",
+                "mv_", "rep_", "seq_", "plot_", "chart_", "gal_", "tp_", "kin_", "surv_",
+                "pt_", "mi_", "moa_", "tb_", "qa_", "rq_", "msu_", "nav_", "export_", "cf_")
+    private = ("password", "token", "secret", "api_key", "apikey", "credential", "folder",
+               "path", "directory", "server", "url", "online", "endpoint_url")
+    return {k: v for k, v in settings.items()
+            if isinstance(k, str) and k.startswith(prefixes) and not _skip_key(k)
+            and not any(word in k.lower() for word in private)}
+
+
 def _simple(v):
     if isinstance(v, _SIMPLE) or v is None:
         return True
@@ -52,6 +75,8 @@ def restore():
         return
     ss = st.session_state
     for k, v in ss.get(STORE, {}).items():
+        if _skip_key(k):
+            continue
         if k not in ss:
             try:
                 ss[k] = v
@@ -72,9 +97,15 @@ def remember():
     types = ss.setdefault("_jilfema_widget_types", {})
     types.update({k: v for k, v in _widget_types().items() if v is not None})
     for key in list(ss.keys()):
-        if key not in ss.get("_jilfema_transient_keys", []) and types.get(key) not in SKIP_TYPES and str(key).startswith(analysis_prefixes) and _simple(ss[key]):
+        if not _skip_key(key) and key not in ss.get("_jilfema_transient_keys", []) and types.get(key) not in SKIP_TYPES and str(key).startswith(analysis_prefixes) and _simple(ss[key]):
             store[key] = ss[key]
+    for k in list(store):
+        if _skip_key(k):
+            store.pop(k, None)
+            pages.pop(k, None)
     for k, vtype in types.items():
+        if _skip_key(k):
+            continue
         if k in ss.get("_jilfema_transient_keys", []) or vtype in SKIP_TYPES or vtype not in KEEP_TYPES or k not in ss:
             continue
         v = ss[k]

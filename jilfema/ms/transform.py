@@ -473,15 +473,19 @@ def screen(runs, table, adducts, tol=5.0, unit="ppm", min_sn=10.0, rt_range=None
                and (polarity is None or s.polarity == polarity)]
         if not ms1:
             continue
+        from collections import Counter
+        from jilfema.ms.io import survey_function
+        channels = {pol: Counter(s.function for s in ms1 if s.polarity == pol)
+                    for pol in ("positive", "negative")}
         for _, tp in table.iterrows():
             for a in adducts:
                 ion_pol = "positive" if chem.ADDUCTS[a].charge > 0 else "negative"
                 if polarity is not None and polarity != ion_pol:
                     continue
-                funcs = sorted({s.function for s in ms1 if s.polarity == ion_pol})
+                funcs = channels[ion_pol]
                 if not funcs:
                     continue
-                func = function if function is not None else funcs[0]
+                func = function if function is not None else survey_function(funcs)
                 col = f"{a} m/z"
                 if col not in tp or not np.isfinite(tp[col]):
                     continue
@@ -503,7 +507,7 @@ def screen(runs, table, adducts, tol=5.0, unit="ppm", min_sn=10.0, rt_range=None
                 rows.append({"File": rname, "ID": tp["ID"], "Known as": tp.get("Known as", ""),
                              "Formula": tp["Formula"], "Adduct": a, "m/z": mz, "Apex RT": r["Apex RT"],
                              "Height": r["Height"], "Area (×min)": r["Area (×min)"], "S/N": r["S/N"],
-                             "Likelihood": tp.get("Likelihood", np.nan), "Function": func, "Polarity": ion_pol,
+                             "Likelihood": tp.get("Likelihood", np.nan), "Function": func, "Survey scans": funcs[func], "Polarity": ion_pol,
                              "Evidence": "Mass-window peak only; TP identity unconfirmed",
                              "Review": "S/N unavailable" if not np.isfinite(r["S/N"]) else "Confirm with MS/MS",
                              "Candidate origin": "Predicted TP / parent",

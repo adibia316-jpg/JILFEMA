@@ -386,6 +386,7 @@ def extract(source, method, extra=0.5):
 
 
 def _extract_source(source,method,extra=.5):
+    from jilfema.ms import io as msio
     mrm = _transitions(source, method, extra)
     wins = _windows(method, extra)
     if not wins:
@@ -416,7 +417,7 @@ def _extract_source(source,method,extra=.5):
         for sel in hit:
             idx = groups[sel]
             if len(mz):
-                hi_i, lo_i = np.searchsorted(mz, highs[idx], "right"), np.searchsorted(mz, lows[idx], "left")
+                lo_i, hi_i = msio.mass_bounds(mz, lows[idx], highs[idx])
                 v = cs[hi_i] - cs[lo_i]
                 weighted = cm[hi_i] - cm[lo_i]
                 # Avoid cancellation when a weak target follows a very intense unrelated ion.
@@ -444,9 +445,7 @@ def _extract_source(source,method,extra=.5):
             fns={}
             for (selector,pol,fn),n in counts.items():
                 if selector==sel and (channel=='*' or pol==channel):fns[fn]=fns.get(fn,0)+n
-            top=max(fns.values()) if fns else 0
-            options=[fn for fn,n in fns.items() if n>=0.5*top]
-            main=min(options,key=lambda v:(v is None,v if v is not None else 0)) if options else None
+            main = msio.survey_function(fns)
             rows=data.get((sel,main,channel),([],[],[]))
         else:
             rows=data.get((sel,None,channel),([],[],[]))
@@ -1037,14 +1036,14 @@ def _blank_values(rows, is_ref, is_min):
     supported = pd.Series(True, index=rows.index)
     if "Signal scans" in rows:
         supported = pd.to_numeric(rows["Signal scans"], errors="coerce").ge(3)
-    values = values.where(found & normalised & supported)
+    values = values.where(found & normalised & supported & (trace if "Trace points" in rows else True))
     values.loc[~found & trace & normalised] = 0.0
     return values
 
 
 def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", origin="Include intercept",
              response="Area", excluded=None, per_compound=None, rt_tol=0.1, ion_ratio_tol=30.0, is_min=50.0,
-             is_overrides=None, blank=None):
+             is_overrides=None, blank=None, rt_accepted=None):
     """Calibration of every compound and the concentration of every injection.
     blank: blank subtraction — {"on": bool, "compounds": set or None (= all), "skip_files": set of injections not
     corrected, "types": ("Sample",) or ("Sample", "QC")}; the mean calculated amount of the blank injections (usable acquired non-detections = 0) is subtracted before the dilution factor.
@@ -1073,7 +1072,17 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
         raise ValueError("Unknown internal standard(s): " + ", ".join(sorted(bad)))
     allowed=set(method.loc[method['Is internal standard'],'Compound'])
     if set(d['IS used'])-allowed-{''}:raise ValueError('Assigned reference compounds must be marked as internal standards.')
-    is_resp = d.set_index(["File", "Compound"])["Raw response"].to_dict()
+    # A full-run match is a candidate until reviewed. Do not let an unresolved
+    # standard influence either the calibration or the denominator of another ion.
+    rt_accepted = set(rt_accepted or ())
+    outside = d.get("RT outside expected", pd.Series(False, index=d.index)).fillna(False).astype(bool)
+    accepted = pd.Series([(f, c) in rt_accepted for f, c in zip(d["File"], d["Compound"])], index=d.index)
+    d["RT exception accepted"] = outside & accepted & d["Type"].eq("Standard")
+    withheld = outside & ~d["RT exception accepted"] & d["Type"].eq("Standard")
+    eligible = d["Found"] & d["Type"].eq("Standard") & ~withheld
+    eligible &= np.array([(f, c) not in excluded for f, c in zip(d["File"], d["Compound"])], dtype=bool)
+    d["Standard eligible"] = eligible
+    is_resp = d.loc[~d["Type"].eq("Standard") | eligible].set_index(["File", "Compound"])["Raw response"].to_dict()
     d["IS response"] = [is_resp.get((f, k), np.nan) if k else np.nan for f, k in zip(d["File"], d["IS used"])]
     d["Response"] = np.where(d["IS used"].ne(""), d["Raw response"] / d["IS response"].replace(0, np.nan),
                              d["Raw response"])
@@ -1086,17 +1095,16 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
     for c, g in d.groupby("Compound", sort=False):
         mdl, wt, org = per_compound.get(c, (model, weight, origin))
         if c in is_names:
-            references = g[(g["Type"] == "Standard") & g["Found"] & g["Raw response"].gt(0)
-                           & ~g["File"].map(lambda f: (f, c) in excluded)]
+            references = g[g["Standard eligible"] & g["Raw response"].gt(0)]
             for col in ['Ion ratio'] + [f'Ion ratio {k}' for k in range(2, MAX_QUALIFIERS + 1)]:
                 if col in references and references[col].notna().any():
                     d.loc[g.index, col + ' ref'] = references[col].median()
             cal_rows.append({"Compound": c, "Role": "Internal standard",
                              "n": len(references)})
             continue
-        std_all = g[(g["Type"] == "Standard") & g["Nominal"].notna() & g["Found"]
-                    & ~g["File"].map(lambda f: (f, c) in excluded)]
-        found_std = std_all
+        std_all = g[g["Standard eligible"] & g["Nominal"].notna()]
+        found_std = std_all[np.isfinite(std_all["Response"])]
+        d.loc[g.index, "Standard eligible"] = g.index.isin(found_std.index)
         rt_ref = float(found_std["RT"].median()) if len(found_std) else ref_rt.get(c, np.nan)
         ratio_ref = float(found_std["Ion ratio"].median()) if "Ion ratio" in g and found_std["Ion ratio"].notna().any() \
             else np.nan
@@ -1138,8 +1146,7 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
                 d.loc[g.index, col + " ref"] = float(found_std[col].median())
     if "Calculated" not in d:
         d["Calculated"] = np.nan
-    retained_mask = pd.Series([(f, c) not in excluded for f, c in zip(d["File"], d["Compound"])], index=d.index, dtype=bool)
-    retained = d[d["Type"].eq("Standard") & d["Found"] & d["Raw response"].gt(0) & retained_mask]
+    retained = d[d["Standard eligible"] & d["Raw response"].gt(0)]
     is_ref = retained.groupby("Compound")["Raw response"].mean().to_dict()
     d["Blank subtracted"] = np.nan
     d["Blank correction status"] = "Not requested"
@@ -1217,7 +1224,7 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
             me = r.get("Mass error (ppm)", np.nan)
             if np.isfinite(me) and np.isfinite(tol_ppm.get(c, np.nan)) and abs(me) > 0.5 * tol_ppm[c]:
                 f.append(f"mass error {me:+.1f} ppm")
-            if np.isfinite(r.get("Ion ratio ref", np.nan)) and np.isfinite(r.get("Ion ratio", np.nan)) and \
+            if np.isfinite(r.get("Ion ratio ref", np.nan)) and r["Ion ratio ref"] > 0 and np.isfinite(r.get("Ion ratio", np.nan)) and \
                     abs(r["Ion ratio"] / r["Ion ratio ref"] - 1) * 100 > ion_ratio_tol:
                 f.append("ion ratio")
             for k in range(2, MAX_QUALIFIERS + 1):
@@ -1229,9 +1236,12 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
         if str(r.get("Blank correction status", "")).startswith("Unavailable:"):
             f.append("blank correction unavailable: " + r["Blank correction status"].split(": ", 1)[1])
         if r['Found'] and r.get('Signal scans',3)<3:f.append('sparse peak: fewer than 3 signal-bearing scan times')
+        if r.get("Trace points", 3) < 3 or r.get("Points in RT window", 2) < 2:
+            f.append("unavailable trace")
         if c not in is_names and r['Type'] in ('Standard','QC') and not np.isfinite(r['Nominal']):f.append('nominal concentration missing or level not mapped')
         if r.get('RT outside expected',False):
-            f.append('outside expected RT: m/z candidate; review identity')
+            f.append("RT exception accepted" if r["RT exception accepted"] else
+                     "outside expected RT: m/z candidate; review identity")
         if r.get('RT fallback used',False):f.append('full-run RT fallback')
         if np.isfinite(r.get("Blank subtracted", np.nan)) and r.get("Before blank", np.nan) <= r["Blank subtracted"] \
                 and r["Blank subtracted"] > 0:
@@ -1268,6 +1278,14 @@ def quantify(pk, samples, method, levels=None, model="Linear", weight="1/x", ori
             "Plates", "Resolution", "Purity (qualifier r)", "Manual", "Flags",
             "Detection status", "Trace points", "Points in RT window", "Maximum XIC intensity", "Signal scans", "RT fallback used", "RT outside expected",
             "Integration baseline", "Integration requested", "Integration used", "Integration status", "Concentration units"]
+    keep += ["Standard eligible", "RT exception accepted"] + [col for col in d if col.startswith("Ion ratio") and col.endswith(" ref")]
+    d["Result status"] = np.select(
+        [d["Flags"].str.contains("unavailable trace"), ~d["Found"],
+         d["Type"].eq("Standard") & ~d["Standard eligible"], d["Flags"].ne(""),
+         d["Concentration"].notna()],
+        ["Unavailable", "Not detected", "Excluded standard", "Review required", "Provisional"],
+        "Detected only")
+    keep.append("Result status")
     return cal, d[[k for k in keep if k in d]].reset_index(drop=True), fits
 
 
@@ -1317,6 +1335,7 @@ def is_stability(res, method):
 
 
 # ------------------------------------------------------------------------------------------------ saving a batch
+BATCH_LIMIT = 1_000_000_000
 BATCH_TABLES = ["qb_samples", "qb_method", "qb_meth_used", "qb_levels", "qb_is_ov"]
 
 
@@ -1331,6 +1350,10 @@ def batch_to_bytes(S):
     for f, d in xics.items():
         for (c, kind), (t, y) in d.items():
             n = len(t)
+            if len(y) != n or np.ndim(t) != 1 or np.ndim(y) != 1:
+                raise ValueError("Trace time and intensity arrays must have matching lengths.")
+            if (pos + n) * 16 > BATCH_LIMIT:
+                raise ValueError("Traces exceed the 1 GB project limit. Save smaller linked batches.")
             index.append([f, c, kind, pos, n])
             ts.append(np.asarray(t, np.float64))
             ys.append(np.asarray(y, np.float64))
@@ -1338,18 +1361,23 @@ def batch_to_bytes(S):
     from jilfema.project import df_to_json
     tables = {k: df_to_json(S[k]) for k in BATCH_TABLES
               if isinstance(S.get(k), pd.DataFrame)}
+    from jilfema.ms.quant_review import portable_signatures
     meta = {"format": 2, "intensity_dtype": "float64", "tables_format": "project-table-v1", "source_content": S.get("qb_source_content", {}),
-            "source_signatures": S.get("qb_source_signatures", {}),
+            "source_signatures": portable_signatures(S.get("qb_source_signatures")),
             "content_check": S.get("qb_content_check", ""), "content_check_utc": S.get("qb_content_check_time"), "index": index, "tables": tables,
             "override": [[f, c, a, b] for (f, c), (a, b) in (S.get("qb_override") or {}).items()],
             "excluded": [list(x) for x in (S.get("qb_excl") or set())],
             "per_compound": {c: list(v) for c, v in (S.get("qb_percmp") or {}).items()},
+            "revision": S.get("qb_revision"), "rt_reviews": S.get("qb_rt_reviews", {}),
             "errors": S.get("qb_errors") or {}, "audit": S.get("qb_int_audit") or [],
             "blank": {"on": bool(S.get("qb_blank_on")), "qc": bool(S.get("qb_blank_qc")),
                       "compounds": list(S["qb_blank_cmps"]) if S.get("qb_blank_cmps") is not None else None}}
     buf = io.BytesIO()
+    metadata = np.frombuffer(json.dumps(meta).encode(), np.uint8)
+    if pos * 16 + metadata.nbytes + 3 * 128 > BATCH_LIMIT:
+        raise ValueError("Saved batch arrays exceed the 1 GB unpacked limit.")
     np.savez_compressed(buf, t=np.concatenate(ts) if ts else np.zeros(0), y=np.concatenate(ys) if ys else
-                        np.zeros(0, np.float64), meta=np.frombuffer(json.dumps(meta).encode(), np.uint8))
+                        np.zeros(0, np.float64), meta=metadata)
     return buf.getvalue()
 
 
@@ -1362,7 +1390,7 @@ def batch_from_bytes(data):
         members = archive.infolist()
         if {m.filename for m in members} != {'t.npy', 'y.npy', 'meta.npy'} or len(members) != 3:
             raise ValueError("Invalid saved batch array inventory.")
-        if sum(m.file_size for m in members) > 1_000_000_000:
+        if sum(m.file_size for m in members) > BATCH_LIMIT:
             raise ValueError("Saved batch arrays exceed the 1 GB unpacked limit.")
     z = np.load(io.BytesIO(data), allow_pickle=False)
     meta = json.loads(bytes(z["meta"]).decode())
@@ -1388,12 +1416,16 @@ def batch_from_bytes(data):
            "qb_excl": {tuple(x) for x in meta.get("excluded", [])},
            "qb_percmp": {c: tuple(v) for c, v in meta.get("per_compound", {}).items()},
            "qb_int_audit": meta.get("audit", [])}
+    out["qb_revision"] = meta.get("revision")
+    out["qb_rt_reviews"] = meta.get("rt_reviews", {})
     bl = meta.get("blank")
     if bl:
         out.update({"qb_blank_on": bl.get("on", False), "qb_blank_qc": bl.get("qc", False)})
         if bl.get("compounds") is not None:
             out["qb_blank_cmps"] = bl["compounds"]
     for k, js in meta.get("tables", {}).items():
+        if k not in BATCH_TABLES:
+            raise ValueError("Unexpected table in saved batch.")
         if meta.get("tables_format") == "project-table-v1":
             from jilfema.project import df_from_json
             out[k] = df_from_json(js)

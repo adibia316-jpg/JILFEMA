@@ -30,8 +30,8 @@ def main_function(run, ms_level=1, polarity=None):
             counts[s.function] = counts.get(s.function, 0) + 1
     if len(counts) <= 1:
         return None
-    top = max(counts.values())
-    return min(f for f, n in counts.items() if n >= 0.5 * top)
+    from jilfema.ms.io import survey_function
+    return survey_function(counts)
 
 
 def _ms1(run, ms_level=1, function=None, polarity=None):

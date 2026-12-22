@@ -679,6 +679,8 @@ def viewer_page():
             exact = st.checkbox("Exact XIC (reads the whole file; slower)", key="ms_exact",
                                 help="Large files use a fast XIC from the 300 most intense peaks of each scan, which "
                                      "is exact for any ion that stands out in its scan. Tick for trace-level ions.")
+        if xic_txt.strip() and not exact:
+            st.warning("Preview uses only the 300 strongest survey ions per scan. Enable Exact XIC before interpreting a missing or weak peak.")
         rt, y = run.chromatogram(kind, 1, func)
         fig = go.Figure()
         fig.add_scatter(x=rt, y=y, mode="lines", name=kind, line=dict(color="#555", width=1))
@@ -689,7 +691,7 @@ def viewer_page():
                 st.error(f"Not a number: {v}")
                 continue
             xr, xy = run.xic(mz, tol_abs=chem.tol_da(mz, tol, tol_u), ms_level=1, function=func, exact=exact)
-            fig.add_scatter(x=xr, y=xy, mode="lines", name=f"XIC {mz:.4f} {tol_label(tol, tol_u)}",
+            fig.add_scatter(x=xr, y=xy, mode="lines", name=f"{'Exact' if exact else 'Top 300 preview'} XIC {mz:.4f} {tol_label(tol, tol_u)}",
                             line=dict(width=1.6, color=["#1f6f8b", "#d1495b", "#2a9d8f", "#e9c46a", "#6d597a"][i % 5]),
                             yaxis="y2" if st.session_state.get("ms_xic_axis", True) else "y")
         fig.update_layout(title=f"{kind}{' + XIC' if xic_txt.strip() else ''} — {run.name}", xaxis_title="Retention time (min)",

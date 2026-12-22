@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.34 · Batch review and recovery
+
+- Filter credentials and online settings from portable widget data, recover the newest valid save and track additional project edits.
+- Start with linked peak and calibration panels. Simplify the home page and load one non-target results view at a time.
+- Exclude unexpected-RT standards until supported by a recorded decision. Keep unavailable blank, QC, spike and trace checks visible. Preserve injection identity, correct diluted LOQ substitutions and handle mixed mass-per-volume units.
+- Separate provisional and screened results, export the review evidence and guard linked report items against stale results.
+- Align target and viewer mass boundaries, update automatic survey selection for transformation products and label approximate chromatograms.
+- Correct weighted lack of fit, unbalanced precision, missing-data and growth comparisons. Add guards for incomplete mixtures, censored maximum EQS assessments, PLS-DA and feature selection.
+- Preserve common text identifiers and single-column CSV input. Add local installation checks, 600 DPI fallback coverage, Help, manuals and regression tests.
+
 ## 1.0.33 · Processing fidelity and reproducible review
 
 - Share baseline/fit calculations with primary/thumbnail peak displays, EIC printing and sample PDF plots; label accepted fits and numerical fallback.

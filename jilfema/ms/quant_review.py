@@ -86,6 +86,19 @@ def source_signatures(sources):
     return result
 
 
+def portable_signatures(sources):
+    """Retain file identity across project saves without storing the local directory."""
+    import hashlib
+    out = {}
+    for name, signature in (sources or {}).items():
+        if signature and signature[0] in ("file", "unavailable"):
+            kind, path, detail = signature
+            location = hashlib.sha256(path.encode("utf-8", "surrogatepass")).hexdigest()
+            signature = [kind + "-reference", location, detail if kind == "file" else None]
+        out[name] = signature
+    return out
+
+
 def changed_sources(previous,current,cached_files):
     return [name for name in current if name in cached_files and previous.get(name)!=current[name]]
 

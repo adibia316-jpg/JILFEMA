@@ -194,18 +194,32 @@ def pls_fit(X, y, n_comp=2):
     return PLSRegression(n_components=n_comp, scale=False).fit(X, y)
 
 
+def _impute_log(train, other):
+    # Minimum positive area divided by two is log2(minimum) - 1.
+    observed = np.where(np.isfinite(train), train, np.inf)
+    fill = np.min(observed, axis=0) - 1
+    if not np.isfinite(fill).all():
+        raise ValueError("A feature has no observed training values. Filter sparse features before fitting.")
+    return np.where(np.isfinite(train), train, fill), np.where(np.isfinite(other), other, fill)
+
+
 def _q2(make_pred, X, y, folds=7):
     n = len(y)
     k = min(folds, n)
-    idx = np.arange(n) % k
+    # Distribute both classes over folds, with all rows held out exactly once.
+    idx = np.empty(n, int)
+    idx[np.argsort(y, kind="stable")] = np.arange(n) % k
     press = 0.0
     for f in range(k):
         te, tr = idx == f, idx != f
         if tr.sum() < 3 or len(np.unique(y[tr])) < 2:
-            continue
-        Xs, mu, sd = _scale(X[tr])
+            raise ValueError("Insufficient independent training observations in a validation fold.")
+        train, test = _impute_log(X[tr], X[te])
+        Xs, mu, sd = _scale(train)
         ys = (y[tr] - y[tr].mean()) / (y[tr].std(ddof=1) or 1)
-        pred = make_pred(Xs, ys, (X[te] - mu) / sd)
+        pred = make_pred(Xs, ys, (test - mu) / sd)
+        if not np.isfinite(pred).all():
+            raise ValueError("A held-out prediction is unavailable. Check sample and feature variation.")
         press += np.sum((pred * (y[tr].std(ddof=1) or 1) + y[tr].mean() - y[te]) ** 2)
     return 1 - press / np.sum((y - y.mean()) ** 2)
 
@@ -218,8 +232,14 @@ def plsda(L, labels, method="OPLS-DA", n_comp=2, n_ortho=1, permutations=100, se
     if len(lev) != 2:
         raise ValueError("PLS-DA / OPLS-DA here compares exactly two groups.")
     y = (labels == lev[1]).astype(float)
-    X = np.nan_to_num(np.asarray(L, float), nan=np.nanmin(L))
-    Xs, _, _ = _scale(X)
+    X = np.asarray(L, float)
+    if X.ndim != 2 or len(X) != len(y) or len(y) < 4 or np.bincount(y.astype(int)).min() < 2:
+        raise ValueError("Cross-validation needs at least two independent samples per group.")
+    limit = min(X.shape[1], len(y) - int(np.ceil(len(y) / 7)) - 1)
+    components = n_ortho + 1 if method == "OPLS-DA" else n_comp
+    if components < 1 or components > limit:
+        raise ValueError(f"Use at most {limit} total components for these training folds.")
+    Xs, _, _ = _scale(_impute_log(X, X)[0])
 
     def fit_and_stats(yv):
         yvs = (yv - yv.mean()) / yv.std(ddof=1)
@@ -616,9 +636,17 @@ def feature_selection(L, labels, method="Elastic net (logistic)", folds=5, seed=
     if method.startswith("Elastic"):
         from sklearn.linear_model import LogisticRegressionCV
         # the inner cross-validation (choice of the penalty) runs inside each outer training split
+        from inspect import signature
+        minimum = int(np.unique(y, return_counts=True)[1].min())
+        inner = min(5, minimum - int(np.ceil(minimum / k)))
+        if inner < 2:
+            raise ValueError("Elastic net needs at least two samples per class in every training fold.")
+        settings = ({"alphas": 10} if "alphas" in signature(LogisticRegressionCV).parameters
+                    and "penalty" not in signature(LogisticRegressionCV).parameters
+                    else {"Cs": 10, "penalty": "elasticnet"})
         model = make_pipeline(StandardScaler(), LogisticRegressionCV(
-            Cs=10, penalty="elasticnet", solver="saga", l1_ratios=[0.5], cv=max(2, k - 1), max_iter=5000,
-            random_state=seed))
+            **settings, solver="saga", scoring="accuracy", l1_ratios=[0.5],
+            cv=inner, max_iter=5000, random_state=seed))
     else:
         from sklearn.ensemble import RandomForestClassifier
         model = make_pipeline(StandardScaler(), RandomForestClassifier(n_estimators=500, random_state=seed))

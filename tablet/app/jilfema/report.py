@@ -35,6 +35,8 @@ def items():
 def add(kind, title, data, note=""):
     item = {"id": uuid.uuid4().hex, "kind": kind, "title": title, "note": note,
             "module": st.session_state.get("current_page", ""), "added": dt.datetime.now().strftime("%H:%M")}
+    if item["module"] == "MS identification" and st.session_state.get("qb_result_revision") and str(st.session_state.get("ms_function", "")).endswith("Quantitation batch (many samples & compounds)"):
+        item["batch_revision"] = st.session_state["qb_result_revision"]
     if kind == "table":
         item["data"] = data.copy()
     elif kind == "figure":
@@ -146,11 +148,11 @@ def chart_engine_status():
                                                    "simplified images are drawn instead.")
         return st.session_state["chart_engine"]
     browser = find_browser()
-    if browser:
-        os.environ["BROWSER_PATH"] = browser
     try:
-        import plotly.express as px
-        px.scatter(x=[0, 1], y=[0, 1]).to_image(format="png", width=100, height=100)
+        from jilfema.chart_probe import check
+        check(browser)
+        if browser:
+            os.environ["BROWSER_PATH"] = browser
         status = (True, f"Chart images enabled{f' (using {os.path.basename(browser)})' if browser else ''}.")
     except Exception as e:  # noqa: BLE001 - any failure means images are unavailable
         status = (False, f"Charts cannot be converted to images: {str(e).strip().splitlines()[0][:160]}")
@@ -165,6 +167,7 @@ def render_images(figs, scale=2, width=900, height=520, dpi=None):
     scale = dpi / 96
     check_pixels(round(width * scale), round(height * scale))
     cache = st.session_state.setdefault("_img_cache", {})
+    simplified = st.session_state.setdefault("_simplified_images", set())
     keys = [hashlib.sha1((f.to_json() + repr((width, height, dpi))).encode()).hexdigest() for f in figs]
     todo = [(k, f) for k, f in zip(keys, figs) if k not in cache]
     if todo and chart_engine_status()[0]:
@@ -188,7 +191,12 @@ def render_images(figs, scale=2, width=900, height=520, dpi=None):
                         cache[k] = None
     for k, f in zip(keys, figs):
         if cache.get(k) is None:
+            simplified.add(k)
             cache[k] = mpl_image(f, width, height, dpi=dpi)  # simplified drawing when Chrome/Kaleido is not available
+    st.session_state["_last_image_modes"] = [
+        "Missing" if cache.get(k) is None else "Simplified" if k in simplified else "Full"
+        for k in keys
+    ]
     return [cache.get(k) for k in keys]
 
 
@@ -233,12 +241,17 @@ def mpl_image(fig, width=900, height=520, dpi=150):
         for i, t in enumerate(fig.data):
             if t.x is None or t.y is None:
                 continue
-            x, y = _arr(t.x), _arr(t.y, float)
+            horizontal = t.type == "bar" and t.orientation == "h"
+            x, y = (_arr(t.x, float), _arr(t.y)) if horizontal else (_arr(t.x), _arr(t.y, float))
             col = (t.marker.color if isinstance(t.marker.color, str) else None) or \
-                  (t.line.color if t.line and isinstance(t.line.color, str) else None) or colors[i % len(colors)]
+                  (t.line.color if getattr(t, "line", None) and isinstance(t.line.color, str) else None) or colors[i % len(colors)]
             col = _mcolor(col)
             label = t.name if t.showlegend is not False and t.name else None
             if t.type == "bar":
+                if horizontal:
+                    ax.barh(y, x, color=col, label=label, capsize=3,
+                            xerr=_arr(t.error_x.array, float) if t.error_x and t.error_x.array is not None else None)
+                    continue
                 ax.bar(x, y, color=col, label=label, capsize=3,
                        yerr=_arr(t.error_y.array, float) if t.error_y and t.error_y.array is not None else None)
                 continue
@@ -260,6 +273,8 @@ def mpl_image(fig, width=900, height=520, dpi=150):
                            color=col, label=label, zorder=3, edgecolors="white", linewidths=0.5)
         if lay.xaxis.type == "log":
             ax.set_xscale("log")
+        if lay.yaxis.autorange == "reversed":
+            ax.invert_yaxis()
         if lay.yaxis.type == "log":
             ax.set_yscale("log")
         for shp in lay.shapes or []:

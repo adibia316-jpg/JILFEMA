@@ -7,6 +7,7 @@ import json
 import os
 import re
 
+from jilfema.state import portable
 from jilfema.project import _dec, _enc
 
 STORE = "_jilfema_kept_widgets"
@@ -20,7 +21,7 @@ def folder():
 def page_settings(S, page):
     """The kept settings that belong to `page` (page name without its icon)."""
     pages = S.get(PAGE_OF, {})
-    store = S.get(STORE, {})
+    store = portable(S.get(STORE, {}))
     return {k: v for k, v in store.items() if pages.get(k) == page}
 
 
@@ -63,6 +64,7 @@ def parse(text):
         raise ValueError("This is not a JILFEMA template.")
     tpl["settings"] = {str(k): v for k, v in tpl["settings"].items()
                        if isinstance(v, (str, int, float, bool, list, dict)) or v is None}
+    tpl["settings"] = portable(tpl["settings"])
     return tpl
 
 
@@ -74,7 +76,7 @@ def delete(name, path=None):
 
 def apply(S, tpl, page_names=()):
     """Put the template's settings into the session and open its page."""
-    settings = _dec(tpl["settings"])
+    settings = portable(_dec(tpl["settings"]))
     store = S[STORE] if STORE in S else {}
     for k, v in settings.items():
         store[k] = v

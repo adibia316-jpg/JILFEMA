@@ -7,12 +7,12 @@ import streamlit as st
 from jilfema import review
 
 
-def panel(overview, method, state, workspace_label, stale=False):
+def panel(overview, method, state, workspace_label, stale=False, annotated=None):
     with st.expander("Review queue · decisions and linked peak review"):
         if overview.empty:
             return
         records = state.setdefault("batch_review_records", [])
-        table,snapshots=review.annotate_reviews(overview,method,state.get('qb_source_signatures'),records)
+        table,snapshots=annotated if annotated is not None else review.annotate_reviews(overview,method,state.get('qb_source_signatures'),records)
         exceptions = st.checkbox("Only exceptions or unreviewed results", True, key="rq_exceptions")
         if exceptions:
             table = table[(table["Review status"] != "Detected") | (table["Review decision"] != "Reviewed")]

@@ -121,7 +121,8 @@ def dossier(state, include_ms=True):
 def annotate_reviews(overview,method,sources,records):
     """Hash shared method/source once, then index history once for large batches."""
     table=overview.reset_index(drop=True).copy()
-    context=snapshot(method,sources)
+    from jilfema.ms.quant_review import portable_signatures
+    context=snapshot(method, portable_signatures(sources))
     latest={(r.get('File'),r.get('Compound')):r for r in records}
     snapshots={i:snapshot(row.to_dict(),context) for i,row in table.iterrows()}
     table['Review decision']=[review_state([latest[(r['File'],r['Compound'])]] if (r['File'],r['Compound']) in latest else [],

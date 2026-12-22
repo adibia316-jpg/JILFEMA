@@ -166,7 +166,7 @@ def test_project_preserves_trace_level_numbers_and_nanosecond_times():
     frame.index=pd.Index([.1234567891234567,1e-12,1e-18,2.,3.],name='dose')
     pd.testing.assert_frame_equal(frame,project.df_from_json(project.df_to_json(frame)),check_exact=True)
     saved=project.read(project.build({'df':frame},'trace-level'))
-    assert saved['manifest']['format']==2
+    assert saved['manifest']['format'] == project.FORMAT
     pd.testing.assert_frame_equal(frame,saved['df'],check_exact=True)
     # Old table payloads remain readable.
     import json

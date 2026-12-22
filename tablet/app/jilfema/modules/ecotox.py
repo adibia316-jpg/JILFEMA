@@ -28,7 +28,7 @@ GUIDE = {
     FUNCTIONS[1]: ("Plan a randomised 96-well plate, read it, correct for blanks, check the plate and fit the EC.",
                    ["Layout", "Readings", "Results & EC"]),
     FUNCTIONS[2]: ("OECD 201: cells from OD / fluorescence (calibration), growth rates, yield, inhibition, validity.",
-                   ["Cell calibration", "Growth data", "Validity", "Endpoints → dose-response"]),
+                   ["Cell calibration", "Growth, inhibition & validity"]),
     FUNCTIONS[3]: ("NOEC / LOEC by Dunnett, Williams, step-down trend or quantal tests (OECD 54).",
                    ["Columns", "Test", "NOEC / LOEC"]),
     FUNCTIONS[4]: ("Survival over time: Kaplan-Meier, LC50 at each time, GUTS-RED.",
@@ -745,6 +745,9 @@ def rq_page(df):
     aa = pd.to_numeric(t["AA-EQS (µg/L)"], errors="coerce")
     mac = pd.to_numeric(t["MAC-EQS (µg/L)"], errors="coerce")
     threshold = {"PNEC, else AA-EQS": pnec.fillna(aa), "AA-EQS": aa, "MAC-EQS": mac, "PNEC": pnec}[basis]
+    if ((threshold <= 0) | (threshold.notna() & ~np.isfinite(threshold))).any():
+        st.error("Every supplied risk threshold must be positive and finite.")
+        return
     if threshold.isna().all():
         st.info("Enter at least one threshold value in the table above.")
         return
@@ -759,7 +762,7 @@ def rq_page(df):
         expo = used.groupby(m["site"]).agg(fn)
     rq = expo.div(threshold, axis=1)[[s for s in m["subs"] if np.isfinite(threshold[s])]]
     rq.columns = [names[s] for s in rq.columns]
-    mix = e.mixture_summary(rq)
+    mix = e.mixture_summary(rq, planned=len(m["subs"]))
 
     st.subheader("Per substance")
     rows = []
@@ -894,19 +897,21 @@ def eqs_page(df):
         st.info("No values to assess.")
         return
     met = out.filter(like="EQS met")
-    out["Status"] = np.where(met.eq(False).any(axis=1), "Failing", "Good")
+    uncertain = out.get("MAC assessment", pd.Series("", index=out.index)).eq("Indeterminate")
+    out["Status"] = np.select([met.eq(False).any(axis=1), uncertain | ~met.eq(True).any(axis=1)],
+                              ["Failing", "Indeterminate"], "Good")
     st.subheader("Chemical status per substance, site and year (µg/L)")
     st.dataframe(out.style.format(precision=4).map(
         lambda x: "background-color: #fde2e1" if x in ("Failing", False) else "", subset=["Status"] +
         [c for c in out.columns if c.endswith("met")]), hide_index=True)
     download_df(out, "eqs_compliance")
     st.caption("Annual mean with results below the LOQ counted as LOQ/2; a mean below the LOQ is flagged (Directive "
-               "2009/90/EC Art. 5). The MAC is compared with the highest detected value. 'LOQ ≤ 30 % of EQS' is the "
+               "2009/90/EC Art. 5). A non-detect above the MAC bound leaves compliance indeterminate unless a detection already exceeds it. 'LOQ ≤ 30 % of EQS' is the "
                "minimum method performance (Art. 4). Lead and nickel AA-EQS refer to the bioavailable concentration — "
                "use a biotic ligand model tool for those before concluding non-compliance.")
-    summ = out.groupby("Site")["Status"].apply(lambda s: "Failing" if (s == "Failing").any() else "Good")
+    summ = out.groupby("Site")["Status"].apply(lambda s: "Failing" if (s == "Failing").any() else ("Indeterminate" if (s == "Indeterminate").any() else "Good"))
     st.write("**Overall per site:** " + ", ".join(f"{k}: {v}" for k, v in summ.items()))
-    plot = out.dropna(subset=["AA ratio"]).copy()
+    plot = out.dropna(subset=["AA ratio"]).copy() if "AA ratio" in out else pd.DataFrame()
     if len(plot):
         plot["Year"] = plot["Year"].astype(str)
         fig = px.bar(plot, x="Substance", y="AA ratio", color="Site", barmode="group", facet_col="Year" if by_year else None,
@@ -919,14 +924,10 @@ def eqs_page(df):
 # ---------------------------------------------------------------- algae / cyanobacteria growth (OECD 201)
 
 def growth_page(df):
-    st.caption("For algal and cyanobacterial growth inhibition tests (OECD 201: e.g. Raphidocelis subcapitata, "
-               "Desmodesmus, Anabaena flos-aquae, Synechococcus leopoliensis, Microcystis). Step 1 calibrates a "
-               "surrogate biomass signal (OD, chlorophyll fluorescence, particle counter) against counted cells; "
-               "step 2 turns the time course into growth rates, yield and inhibition and checks the validity "
-               "criteria. The calibration is kept while you load the growth data.")
-    st.info("Report growth-rate endpoints as ErC10/ErC50 and yield endpoints as EyC10/EyC50. "
-            "These are different responses. For cyanobacteria select the appropriate species group below. "
-            "Record species/strain, concentration units, exposure duration and any wastewater matrix or colour interference.")
+    st.caption("Use ErC10/ErC50 for growth rate and EyC10/EyC50 for yield. Match start and end times.")
+    with st.expander("When to use calibration and what to record"):
+        st.write("Calibrate OD or fluorescence against cell counts before using a surrogate signal. "
+                 "For direct counts, go to Growth. Record species, strain, units, exposure duration and matrix interference.")
     tab1, tab2 = st.tabs(["1 · Cell calibration", "2 · Growth, inhibition & validity"])
     with tab1:
         growth_calibration(df)
@@ -1086,9 +1087,19 @@ def growth_endpoints(df):
     except ValueError as exc:
         st.error(str(exc))
         return
+    if table.attrs.get("excluded"):
+        st.warning("Excluded replicates are listed below. Check the original readings before interpretation.")
+        excluded = pd.DataFrame(table.attrs["excluded"])
+        st.dataframe(excluded, hide_index=True)
+        download_df(excluded, "excluded_growth_replicates")
     if table.empty:
         st.warning("No replicate with at least two positive biomass values.")
         return
+    matched = gr.comparable_times(table)
+    if not matched:
+        st.warning("Exposure times differ. Yield and AUC inhibition are withheld. Align the time courses before fitting a dose response.")
+    elif table["Schedule"].nunique() > 1:
+        st.warning("Sampling schedules differ. AUC inhibition is withheld.")
     per = "day" if tunit == "days" else "hour"
     try:
         inh = gr.inhibition(table)
@@ -1107,6 +1118,8 @@ def growth_endpoints(df):
     st.dataframe(vt, hide_index=True)
     st.subheader("Growth curves")
     fig = go.Figure()
+    retained = pd.MultiIndex.from_frame(table[["Concentration", "Replicate"]])
+    d = d.loc[pd.MultiIndex.from_frame(d[[conc, rep]]).isin(retained)]
     concs = sorted(d[conc].unique())
     for i, c in enumerate(concs):
         g = d[d[conc] == c].groupby(time)[biomass].agg(["mean", "std"]).reset_index()
@@ -1131,9 +1144,11 @@ def growth_endpoints(df):
             show_fig(fig)
     st.caption(f"Growth rate µ = (ln X_end − ln X_start)/duration, per {per} (ErCx endpoint). Yield = X_end − X_start "
                "(EyCx). Inhibition is relative to the mean of the controls.")
-    if st.button("Use growth rates and yields for Dose-response (ErC10/ErC50, EyC10/EyC50)", key="gg_to_dr"):
+    if st.button("Use growth rates and yields for Dose-response (ErC10/ErC50, EyC10/EyC50)", key="gg_to_dr", disabled=not matched):
         out = table[["Concentration", "Replicate", "Growth rate µ", "Yield", "AUC"]].rename(
             columns={"Growth rate µ": "Growth_rate_per_" + per})
+        if table["Schedule"].nunique() > 1:
+            out = out.drop(columns="AUC")
         st.session_state["df"] = out
         st.session_state["data_name"] = "Growth rates and yields (OECD 201)"
         st.session_state["data_version"] = st.session_state.get("data_version", 0) + 1
@@ -1142,7 +1157,7 @@ def growth_endpoints(df):
 
 
 def render(df):
-    st.header("Ecotoxicology — effect concentrations, PNEC, risk and EQS")
+    st.header("Ecotoxicology")
     fn = function_picker("Function", FUNCTIONS, "et_function", GUIDE)
     from jilfema.reference_sites import panel as reference_panel
     reference_panel('ecotox','ecotox_reference_sites')

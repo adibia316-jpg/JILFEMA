@@ -105,6 +105,13 @@ CSS = """<style>
 [data-testid="stDataFrame"],[data-testid="stDataEditor"],[data-testid="stPlotlyChart"] {max-width:100%;}
 .st-key-home_workflows [data-testid="stHorizontalBlock"] {flex-wrap:wrap;}
 .st-key-home_workflows [data-testid="stColumn"] {min-width:min(100%,230px);flex:1 1 230px;}
+[data-testid="stMain"] [data-testid="stCaptionContainer"],
+[data-testid="stMain"] [data-testid="stCaptionContainer"] p,
+[data-testid="stMain"] [data-testid="stCaptionContainer"] p span {
+ color:var(--text-color,#344955)!important;opacity:.92;
+}
+[data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"] {border-radius:10px;}
+[data-testid="stMainBlockContainer"] {padding-left:clamp(16px,3vw,60px);padding-right:clamp(16px,3vw,60px);}
 @media(max-width:1100px) {
  [data-testid="stHorizontalBlock"] {flex-wrap:wrap;}
  [data-testid="stHorizontalBlock"]>[data-testid="stColumn"] {min-width:min(100%,170px);}
@@ -112,8 +119,8 @@ CSS = """<style>
 @media(max-width:640px) {
  .jilfema-brandbar {padding:10px 16px;min-height:76px;}
  .jilfema-wordmark {gap:10px;}.jilfema-wordmark img {width:46px;height:46px;}
- .jilfema-name {font-size:25px;}.jilfema-tagline {font-size:12px;}
- .jilfema-project-name {display:none;}
+ .jilfema-name {font-size:25px;}.jilfema-tagline {display:none;}
+ .jilfema-project-name {font-size:12px;max-width:38%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
  [data-testid="stMainBlockContainer"],section.main .block-container {padding:96px 16px 32px;}
  [data-testid="stSidebar"] {padding-top:76px;}
  [data-testid="stHorizontalBlock"]>[data-testid="stColumn"] {min-width:100%;}

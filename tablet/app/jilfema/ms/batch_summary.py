@@ -27,13 +27,16 @@ def summarize(checks):
     for rule in rules:
         subset = checks.loc[checks["Rule"] == rule] if "Rule" in checks else pd.DataFrame()
         failed = int((subset["Result"] == "fail").sum()) if len(subset) else 0
+        missing = int(subset["Result"].eq("unavailable").sum()) if len(subset) else 0
         rows.append(
             {
                 "Check": rule,
-                "Evaluated": len(subset),
+                "Evaluated": len(subset) - missing,
                 "Failed": failed,
                 "Review": "Not evaluated"
                 if subset.empty
+                else f"{missing} unavailable, review required"
+                if missing
                 else "Review failures"
                 if failed
                 else "No failures in evaluated checks",
