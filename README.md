@@ -1,6 +1,6 @@
 # ⚗️ JILFEMA
 
-Version 1.0.35 improves MS/MS library scoring, precursor selection, candidate review and source references. Read the [library review and validation priorities](docs/library-review-1.0.35.md), [earlier processing review](docs/review-1.0.34.md) and [change history](CHANGELOG.md). The launchers use a tested set of package constraints with Python 3.12.
+Version 1.0.36 fixes feature-table processing in sessions started by the launcher, including the error “daemonic processes are not allowed to have children”. Read the [processing fix](docs/feature-processing-1.0.36.md), [MS/MS review](docs/library-review-1.0.35.md) and [change history](CHANGELOG.md). The launchers use a tested set of package constraints with Python 3.12.
 
 **Before sharing a project**, inspect sample names, file information and notes. Older projects can include saved online credentials. Replace any key exposed by a previously shared archive.
 

@@ -189,6 +189,8 @@ def render():
         from jilfema.ms import quant as Q
         if Q.can_use_processes():
             workers = st.number_input("Files processed in parallel", 1, 32, Q.default_workers(), key="nt_workers")
+        else:
+            st.caption("This session processes files one at a time. The same feature-detection settings apply.")
     from jilfema.modules.acquisition_controls import survey_selection
     survey, survey_pol = survey_selection("nt_survey")
     params = (survey, survey_pol, tuple(use["Sample"]), ppm, min_h, sn, min_scans, ppm_al, rt_tol, corr, fill, id(runs), pmeth)

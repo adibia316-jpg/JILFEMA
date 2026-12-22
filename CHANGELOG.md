@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.36 · Feature-processing worker fix
+
+- Detect daemon processes before enabling multiprocessing for feature detection and target extraction.
+- Use sequential feature processing in restricted sessions and explain this in the interface. Preserve parallel processing where supported.
+- Add real spawned-daemon and regular-process regression coverage using synthetic mzML files, and update Help and tablet source.
+
 ## 1.0.35 · MS/MS library evidence
 
 - Correct unweighted entropy selection and validate spectral scoring controls.

@@ -1,6 +1,12 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### Feature-table processing fix · 1.0.36
+
+If feature-table building reports “daemonic processes are not allowed to have children”, update to 1.0.36 and close and restart JILFEMA. The launcher can run its server as a Python daemon process. That server cannot create multiprocessing workers. The app now detects this and processes files one at a time in that session. The feature-detection, mass tolerance, peak integration and alignment settings are unchanged. Processing can take longer. Normal Python sessions that can start worker processes retain parallel reading. The same capability check protects target extraction.
+
+For an earlier version, select Files processed in parallel = 1 before rebuilding the feature table. Preserve your project and original raw files before updating. Changing only this setting does not require changing your analytical method or reinstalling Python.
+
 ### MS/MS library review · 1.0.35
 
 Open MS identification → Identify unknowns → Spectral library search. Import a free MassBank, MoNA or GNPS collection, or your measured standards. Importing a library makes it available offline. The app does not bundle a complete NIST library. Check the provider licence and choose LC-MS/MS reference spectra for your QTof experiment.

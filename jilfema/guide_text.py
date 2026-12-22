@@ -2107,4 +2107,15 @@ SECTIONS = [('',
   'can come from several co-eluting compounds. Use Fragments of a peak first to inspect association and then search '
   'the generated spectrum. Confirm polarity, acquisition function, adduct, charge, collision energy, peak purity and '
   'retention time. The app does not automatically establish a unique precursor-fragment association for every MSᴱ '
-  'peak. Confirm identity with a reference standard on your system when available.')]
+  'peak. Confirm identity with a reference standard on your system when available.'),
+ ('1.0.36 · Feature-processing worker fix',
+  '1.0.36 · Feature-processing worker fix',
+  'If feature-table building reports “daemonic processes are not allowed to have children”, update to 1.0.36 and '
+  'close and restart JILFEMA. The launcher can run its server as a Python daemon process. That server cannot create '
+  'multiprocessing workers. The app now detects this and processes files one at a time in that session. The '
+  'feature-detection, mass tolerance, peak integration and alignment settings are unchanged. Processing can take '
+  'longer. Normal Python sessions that can start worker processes retain parallel reading. The same capability check '
+  'protects target extraction.\n'
+  'For an earlier version, select Files processed in parallel = 1 before rebuilding the feature table. Preserve your '
+  'project and original raw files before updating. Changing only this setting does not require changing your '
+  'analytical method or reinstalling Python.')]

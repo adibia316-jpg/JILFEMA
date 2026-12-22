@@ -473,9 +473,20 @@ def _extract_path(args):
 
 
 def can_use_processes():
-    """Separate worker processes (real parallel reading) everywhere except the browser and the frozen desktop app."""
+    """Whether this runtime may start Python worker processes.
+
+    The normal launcher also serves Streamlit from a daemon process, even when
+    Python is not frozen. Python forbids that process from starting children.
+    Both target extraction and feature detection use this capability check.
+    """
     import sys
-    return not getattr(sys, "frozen", False) and sys.platform != "emscripten"
+    from jilfema.platform import IS_BROWSER
+
+    if getattr(sys, "frozen", False) or IS_BROWSER or sys.platform == "emscripten":
+        return False
+    import multiprocessing as mp
+
+    return not mp.current_process().daemon
 
 
 def default_workers():
