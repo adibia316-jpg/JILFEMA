@@ -1,6 +1,8 @@
 """🧬 MS identification → 🧪 Non-target screening (many samples): feature table from many LC-HRMS runs, with
 blank/QC filters, isotope and adduct groups, PCA, volcano plot, feature viewer and suspect matches."""
 
+import os
+
 import numpy as np
 import pandas as pd
 import plotly.express as px
@@ -907,7 +909,19 @@ def annotation_tab(table, keep, samples, runs, polarity):
                              key="nt_ann_tp", disabled=tp_list is None)
     st.caption("Candidate scores rank evidence; they are not identification probabilities. Level 1 requires an "
                "explicitly verified reference-standard comparison. One database formula is not an unequivocal formula.")
-    ann_params = (tuple(dbs), tuple(libs), getattr(up, "file_id", None), ppm, rt_tol, which, int(top),
+    from jilfema import review
+    from jilfema.ms import library_review
+    input_fingerprint = review.snapshot(table.reset_index(), keep.reset_index() if hasattr(keep, "to_frame") else list(keep),
+                                        samples, tp_list, rm)
+    database_files = []
+    for name in dbs:
+        path = os.path.join(C.DB_DIR, name + ".csv.gz")
+        if os.path.isfile(path):
+            info = os.stat(path)
+            database_files.append((name, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+    library_fingerprint = library_review.signature("annotation", [], libs, {}, polarity, int(top))
+    run_fingerprint = tuple((name, id(run), len(run.spectra)) for name, run in (runs or {}).items())
+    ann_params = (input_fingerprint, library_fingerprint, run_fingerprint, tuple(database_files), polarity, tuple(dbs), tuple(libs), getattr(up, "file_id", None), ppm, rt_tol, which, int(top),
                   S.get("nt_ann_userpred"), id(rm), include_tp, id(tp_list))
     if st.button("▶️ Annotate", type="primary", key="nt_ann_go"):
         tables = [C.load(n) for n in dbs]
@@ -935,7 +949,7 @@ def annotation_tab(table, keep, samples, runs, polarity):
     if ann is None:
         return
     if S.get("nt_ann_params") != ann_params:
-        st.info("Annotation settings or candidate lists changed. Click Annotate to refresh the evidence.")
+        st.info("Annotation settings or candidate lists changed. Input features, runs and library updates also require Annotate to refresh the evidence.")
         return
     if ann.empty:
         st.info("No feature matched a compound of the chosen databases.")

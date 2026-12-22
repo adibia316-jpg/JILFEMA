@@ -303,12 +303,25 @@ def remove(name):
             os.remove(p)
 
 
+SCORE_METHODS = ("Entropy (weighted)", "Entropy (unweighted)", "Cosine")
+
+
+def prepared(mz, intensity, precursor, tol=.02, unit="Da", noise=.01, precursor_exclusion=1.6):
+    """The precise peak list used for both scoring and the processed mirror display."""
+    if not np.isfinite(precursor_exclusion) or precursor_exclusion < 0:
+        raise ValueError("Precursor exclusion must be finite and nonnegative.")
+    limit = precursor - precursor_exclusion if precursor_exclusion else None
+    if limit is not None and limit <= 0:
+        return np.array([]), np.array([])
+    return mstools.clean_spectrum(mz, intensity, tol, unit, noise=noise, max_mz=limit)
+
+
 class Library:
     def __init__(self, name):
-        z = np.load(os.path.join(LIB_DIR, name + ".npz"))
         self.name = name
-        self.prec, self.pol, self.offsets = z["prec"], z["pol"], z["offsets"]
-        self.mz, self.intensity = z["mz"], z["intensity"]
+        with np.load(os.path.join(LIB_DIR, name + ".npz"), allow_pickle=False) as z:
+            self.prec, self.pol, self.offsets = z["prec"], z["pol"], z["offsets"]
+            self.mz, self.intensity = z["mz"], z["intensity"]
         with open(os.path.join(LIB_DIR, name + ".json"), encoding="utf-8") as fh:
             self.meta = json.load(fh)["meta"]
 
@@ -329,71 +342,80 @@ class Library:
 
 
 def search(libraries, mz, intensity, precursor_mz, precursor_tol=10.0, precursor_unit="ppm", tol=0.02, unit="Da",
-           polarity=0, method="Entropy (weighted)", min_score=0.5, top=10, min_matched=1):
+           polarity=0, method="Entropy (weighted)", min_score=0.5, top=10, min_matched=1,
+           noise=.01, precursor_exclusion=1.6):
     """Search one MS/MS spectrum in the libraries. Returns a DataFrame of hits (best first)."""
     if not np.isfinite(precursor_mz) or precursor_mz<=0:raise ValueError('Library search needs a finite positive precursor m/z.')
     mstools._check_tolerance(precursor_tol,precursor_unit)
+    mstools._check_tolerance(tol, unit)
+    if method not in SCORE_METHODS:
+        raise ValueError("Choose a supported spectral similarity method.")
+    if not np.isfinite(min_score) or not 0 <= min_score <= 1:
+        raise ValueError("Minimum score must be between zero and one.")
+    if int(top) != top or top < 1 or int(min_matched) != min_matched or min_matched < 1:
+        raise ValueError("Candidate count and matched peaks must be positive integers.")
     mz, intensity = np.asarray(mz, float), np.asarray(intensity, float)
     ptol = chem.tol_da(precursor_mz, precursor_tol, precursor_unit)
     rows = []
-    q_clean = mstools.clean_spectrum(mz, intensity, tol, unit, max_mz=precursor_mz - 1.6 if precursor_mz else None)
+    q_clean = prepared(mz, intensity, precursor_mz, tol, unit, noise, precursor_exclusion)
     for lib in libraries:
         for i in lib.candidates(precursor_mz, ptol, polarity):
             lmz, lint = lib.peaks(i)
-            r_clean = mstools.clean_spectrum(lmz, lint, tol, unit, max_mz=precursor_mz - 1.6 if precursor_mz else None)
+            r_clean = prepared(lmz, lint, lib.prec[i], tol, unit, noise, precursor_exclusion)
             if not len(q_clean[0]) or not len(r_clean[0]):
                 continue
             if method.startswith("Entropy"):
-                score = mstools.entropy_similarity(*q_clean, *r_clean, tol, unit, weighted="weighted" in method,
+                score = mstools.entropy_similarity(*q_clean, *r_clean, tol, unit, weighted=method == "Entropy (weighted)",
                                                    clean=False)
             else:
                 score = _cosine(*q_clean, *r_clean, tol, unit)
             matched = _matched(q_clean[0], r_clean[0], tol, unit)
-            if score < min_score or matched < min_matched:
+            if not np.isfinite(score) or score < min_score or matched < min_matched:
                 continue
+            score = float(np.clip(score, 0, 1))
             m = lib.meta[i]
-            rows.append({"Score": score, "Matched peaks": matched, "Name": m.get("Name", ""),
+            pairs = list(_pairs(q_clean[0], r_clean[0], tol, unit))
+            coverage_q = float(100 * sum(q_clean[1][a] for a, _ in pairs))
+            coverage_r = float(100 * sum(r_clean[1][b] for _, b in pairs))
+            rows.append({"Score": score, "Score method": method, "Matched peaks": matched,
+                         "Query coverage (%)": coverage_q, "Reference coverage (%)": coverage_r,
+                         "Query peaks scored": len(q_clean[0]), "Reference peaks scored": len(r_clean[0]),
+                         "Polarity evidence": "Known" if lib.pol[i] and polarity else "Check polarity metadata", "Name": m.get("Name", ""),
                          "Formula": m.get("Formula", ""), "Adduct": m.get("Adduct", ""),
                          "Library precursor": lib.prec[i], "Δ precursor (ppm)": chem.ppm(precursor_mz, lib.prec[i]),
                          "CE": m.get("CE", ""), "Instrument": m.get("Instrument", ""), "InChIKey": m.get("InChIKey", ""),
-                         "ID": m.get("ID", ""), "Library": lib.name, "_index": int(i)})
+                         "ID": m.get("ID", ""), "Library": lib.name,
+                         **{key: m.get(key, "") for key in ("Source", "Source URL", "Reference", "Licence", "Authors")},
+                         "_index": int(i)})
     if not rows:
         return pd.DataFrame()
     return pd.DataFrame(rows).sort_values(["Score", "Matched peaks"], ascending=False).head(top).reset_index(drop=True)
 
 
-def _matched(a, b, tol, unit):
-    i = j = n = 0
+def _pairs(a, b, tol, unit):
+    """One-to-one, m/z-ordered matches using the query peak's tolerance."""
+    i = j = 0
     while i < len(a) and j < len(b):
-        d = a[i] - b[j]
-        t = chem.tol_da(a[i], tol, unit)
-        if d < -t:
+        delta = a[i] - b[j]
+        window = chem.tol_da(a[i], tol, unit)
+        if delta < -window:
             i += 1
-        elif d > t:
+        elif delta > window:
             j += 1
         else:
-            n += 1
+            yield i, j
             i += 1
             j += 1
-    return n
+
+
+def _matched(a, b, tol, unit):
+    return sum(1 for _ in _pairs(a, b, tol, unit))
 
 
 def _cosine(a_mz, a_int, b_mz, b_int, tol, unit):
     """Cosine of square-root intensities over peaks matched in m/z order."""
     ia, ib = np.sqrt(a_int), np.sqrt(b_int)
-    i = j = 0
-    dot = 0.0
-    while i < len(a_mz) and j < len(b_mz):
-        d = a_mz[i] - b_mz[j]
-        t = chem.tol_da(a_mz[i], tol, unit)
-        if d < -t:
-            i += 1
-        elif d > t:
-            j += 1
-        else:
-            dot += ia[i] * ib[j]
-            i += 1
-            j += 1
+    dot = sum(ia[i] * ib[j] for i, j in _pairs(a_mz, b_mz, tol, unit))
     return float(dot / (np.linalg.norm(ia) * np.linalg.norm(ib)))
 
 

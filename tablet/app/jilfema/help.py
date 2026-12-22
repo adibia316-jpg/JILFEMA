@@ -1,6 +1,20 @@
 """User help: how to use every part of JILFEMA. Shown on the ❓ Help page and, per module, at the top of each page."""
 
 GETTING_STARTED = """
+### MS/MS library review · 1.0.35
+
+Open MS identification → Identify unknowns → Spectral library search. Import a free MassBank, MoNA or GNPS collection, or your measured standards. Importing a library makes it available offline. The app does not bundle a complete NIST library. Check the provider licence and choose LC-MS/MS reference spectra for your QTof experiment.
+
+**Search and score.** Set precursor and fragment tolerances separately in ppm, Da or mDa. Choose weighted entropy, unweighted entropy or square-root-intensity cosine. This release fixes unweighted entropy, which previously applied weighting. Repeat older searches made with that option. Similarity scores are not probabilities, false-discovery estimates or NIST match factors. Validate score and fragment-count cutoffs against your standards and representative nonmatches.
+
+**Prepare and compare.** Spectrum preparation controls the noise cutoff and the region excluded near the precursor. The default removes peaks above precursor minus 1.6 Da. Set exclusion to 0 to retain this region, especially when reviewing multiply charged ions. Peaks within twice the fragment tolerance are merged before scoring. The mirror plot starts with Scored peaks, showing the cleaned spectra used for comparison. Switch to Original peaks to inspect removed signals. Coverage reports how much of the cleaned intensity is matched. High coverage can still be ambiguous for sparse spectra or isomers.
+
+**Review alternatives.** Batch search keeps a per-scan outcome, including no matches and invalid spectra, and up to the selected number of reference candidates. Spectrum index distinguishes repeated or missing scan identifiers. Function and RT remain visible. A search limit can leave spectra unsearched. A no-match result only describes this library, preparation and threshold combination. Repeated names can belong to distinct chromatographic peaks and must be reviewed separately.
+
+**Keep the evidence.** Use Table columns to show sources, references, licences and other fields. CSV and Excel retain all result columns. Export scan outcomes, candidate spectra and search settings together. Changes to query spectra, selected file, thresholds or library files hide old batch results until Search all is run again. Single-spectrum results refresh with the controls. Library reference provenance is also retained in non-target annotation exports when present in the imported records.
+
+**Review Waters MSᴱ.** Batch spectral search expects MS/MS spectra with a precursor. All-ions high-energy fragments can come from several co-eluting compounds. Use Fragments of a peak first to inspect association and then search the generated spectrum. Confirm polarity, acquisition function, adduct, charge, collision energy, peak purity and retention time. The app does not automatically establish a unique precursor-fragment association for every MSᴱ peak. Confirm identity with a reference standard on your system when available.
+
 ### Reviewing a batch and saving the evidence · 1.0.34
 
 **Start a project.** Choose New project, Open project or Resume last project on the home screen. Resume prefers an open session or the newest readable copy of the selected project. After a recovery warning, save a separate backup before editing. A disabled autosave stays off during project switches. Save manually before closing. A project can contain sample names, results, log entries, notes, file errors and other private information. Keep it private. This version filters online settings and credentials from saved widget settings. Review old archives before sharing and replace any access key exposed in an earlier shared copy.

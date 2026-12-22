@@ -13,6 +13,7 @@ from jilfema.ms import chem
 from jilfema.ms import acquisition as acq
 from jilfema.ms import io as msio
 from jilfema.ms import library as mslib
+from jilfema.ms import library_review as libreview
 from jilfema.ms import tools as mstools
 
 FUNCTIONS = ["📂 Import & convert files", "🖥️ Chromatogram workspace (interactive)", "📈 Data viewer", "🔎 Peak explorer (click a peak)", "🧩 Fragments of a peak",
@@ -1176,6 +1177,7 @@ def library_page():
     st.caption("Identify MS/MS spectra by searching spectral libraries on this computer: free MassBank, MoNA and GNPS "
                "libraries, your in-house library, or your licensed NIST MS/MS library exported to MSP. Libraries are "
                "imported once (indexed under ~/.jilfema/libraries) and searched offline.")
+    st.info("Library scores rank candidate spectra. Verify acquisition, fragments and retention time before assigning an identity.")
     tab1, tab2, tab3 = st.tabs(["Libraries", "Search one spectrum", "Search all MS/MS of a file"])
     with tab1:
         library_manager()
@@ -1258,14 +1260,20 @@ def _search_settings(key):
         ptol, pu = tolerance_input(st, "Precursor tolerance", f"{key}_ptol", default=10.0)
     with c2:
         ftol, fu = tolerance_input(st, "Fragment tolerance", f"{key}_ftol", default=10.0, unit="mDa")
-    method = c3.selectbox("Score", ["Entropy (weighted)", "Entropy (unweighted)", "Cosine"], key=f"{key}_method",
-                          help="Weighted spectral entropy (Li et al. 2021) is the most reliable for identification.")
+    method = c3.selectbox("Score", list(mslib.SCORE_METHODS), key=f"{key}_method",
+                          help="Entropy and square-root-intensity cosine give similarity scores, not identification probabilities. Compare settings on your standards.")
     c1, c2, c3 = st.columns(3)
     min_score = c1.slider("Minimum score", 0.0, 1.0, 0.5, 0.05, key=f"{key}_min")
     min_matched = c2.number_input("Minimum matched peaks", 1, 20, 3, key=f"{key}_mp",
                                   help="At least 3 matched fragments is a common requirement for a reliable hit.")
     pol = c3.radio("Polarity", ["from the spectrum", "positive", "negative", "any"], horizontal=True, key=f"{key}_pol")
-    return dict(precursor_tol=ptol, precursor_unit=pu, tol=ftol, unit=fu, method=method, min_score=min_score,
+    with st.expander("Spectrum preparation"):
+        c1, c2 = st.columns(2)
+        noise = c1.number_input("Remove peaks below (% of base peak)", 0., 100., 1., .1, key=key+"_noise")
+        exclusion = c2.number_input("Exclude precursor region (Da below precursor)", 0., 100., 1.6, .1,
+                                    key=key+"_exclude")
+        st.caption("0 Da keeps the precursor region. Peaks above precursor minus this value are removed. Check this setting for multiply charged ions. Peaks within twice the fragment tolerance are merged before scoring.")
+    return dict(noise=noise/100, precursor_exclusion=exclusion, precursor_tol=ptol, precursor_unit=pu, tol=ftol, unit=fu, method=method, min_score=min_score,
                 min_matched=int(min_matched)), pol
 
 
@@ -1277,6 +1285,14 @@ def _polarity_code(choice, spectrum):
     if choice == "from the spectrum":
         return {"positive": 1, "negative": -1}.get(getattr(spectrum, "polarity", ""), 0)
     return 0
+
+
+def _library_columns(table, key, default):
+    with st.expander("Table columns"):
+        choices = list(table.columns)
+        if key in st.session_state:
+            st.session_state[key] = [c for c in st.session_state[key] if c in choices]
+        return st.multiselect("Columns to display", choices, [c for c in default if c in choices], key=key)
 
 
 def library_search_one(have):
@@ -1291,17 +1307,20 @@ def library_search_one(have):
     if src.startswith("Fragments"):
         query, label = st.session_state["lib_query"]
         st.caption(f"Query: {label}")
+        st.warning("For MSᴱ / all-ions data, co-elution can associate fragments from several compounds. Inspect fragment association before interpreting a library match.")
     elif src.startswith("Spectrum"):
         if not runs():
             st.info("Load a file under *Import & convert files*.")
             return
         rn = st.selectbox("File", list(runs()), key="lib_q_run")
-        ms2 = [s_ for s_ in runs()[rn].spectra if s_.ms_level >= 2 and np.isfinite(s_.precursor_mz)]
+        ms2 = [s_ for _, s_ in libreview.scans(runs()[rn])]
         if not ms2:
             st.info("This file has no MS/MS spectra with a precursor. For MSᴱ / All-ions data use *🧩 Fragments of a "
                     "peak* first; its fragment spectrum can then be searched here.")
             return
-        labels = [spectrum_label(rn, s_) for s_ in ms2[:5000]]
+        if len(ms2) > 5000:
+            st.caption("The single-spectrum picker shows the first 5,000 spectra. Use batch search for the full selection.")
+        labels = [f"{i + 1} · {spectrum_label(rn, s_)}" for i, s_ in enumerate(ms2[:5000])]
         query = ms2[labels.index(st.selectbox("MS/MS spectrum", labels, key="lib_q_spec"))]
     else:
         c1, c2 = st.columns([1, 2])
@@ -1314,73 +1333,119 @@ def library_search_one(have):
         a = np.array(pk)
         query = msio.Spectrum(mz=a[:, 0], intensity=a[:, 1], ms_level=2, precursor_mz=pmz)
     settings, pol = _search_settings("lib1")
-    loaded = [mslib.Library(n) for n in libs]
-    with st.spinner("Searching…"):
-        hits = mslib.search(loaded, query.mz, query.intensity, query.precursor_mz,
-                            polarity=_polarity_code(pol, query), top=20, **settings)
+    try:
+        loaded = [mslib.Library(n) for n in libs]
+        with st.spinner("Searching…"):
+            hits = mslib.search(loaded, query.mz, query.intensity, query.precursor_mz,
+                               polarity=_polarity_code(pol, query), top=20, **settings)
+    except (ValueError, OSError) as exc:
+        st.error(f"Search unavailable. {exc}")
+        return
     if hits.empty:
-        st.warning("No hit above the thresholds. Try a wider precursor tolerance, a lower minimum score, or another "
-                   "library; the compound may not be in the libraries.")
+        st.warning("No candidate passed these thresholds. Check polarity, precursor/adduct, collision energy, spectrum preparation and library coverage. Validate any tolerance change against your method.")
         return
     best = hits.iloc[0]
-    (st.success if best["Score"] >= 0.75 else st.info)(
-        f"Best hit: **{best['Name']}** ({best['Formula']}, {best['Adduct']}) — score {best['Score']:.3f}, "
+    st.info(
+        f"Top candidate: **{best['Name']}** ({best['Formula']}, {best['Adduct']}) — score {best['Score']:.3f}, "
         f"{best['Matched peaks']} matched peaks, Δ precursor {best['Δ precursor (ppm)']:+.1f} ppm.")
     show = hits.drop(columns="_index")
-    st.dataframe(show.style.format({"Score": "{:.3f}", "Library precursor": "{:.4f}", "Δ precursor (ppm)": "{:+.1f}"}),
+    visible = _library_columns(show, "lib_single_columns", ["Score", "Matched peaks", "Name", "Adduct",
+                               "Query coverage (%)", "Reference coverage (%)", "Δ precursor (ppm)", "Library", "CE"])
+    st.dataframe(show[visible].style.format({"Score": "{:.3f}", "Library precursor": "{:.4f}", "Δ precursor (ppm)": "{:+.1f}"}),
                  hide_index=True)
     download_df(show, "library_hits")
+    import json
+    from jilfema import __version__
+    from jilfema.ms.diagnostics import clean
+    record = {"Schema": "JILFEMA spectral search 1", "JILFEMA": __version__, "Settings": settings,
+              "Polarity choice": pol, "Libraries": libs,
+              "Query": {"Precursor m/z": query.precursor_mz, "RT (min)": query.rt,
+                        "MS level": query.ms_level, "Function": query.function, "Polarity": query.polarity,
+                        "Scan": query.scan_id, "m/z": query.mz.tolist(), "Intensity": query.intensity.tolist()},
+              "Candidates": show.to_dict("records")}
+    st.download_button("Download spectrum and search record", json.dumps(clean(record), allow_nan=False, indent=2),
+                       "spectrum_search_record.json", "application/json", key="lib1_record")
     pick = st.selectbox("Mirror plot with", [f"{i + 1}. {r['Name']} ({r['Library']})" for i, r in hits.iterrows()],
                         key="lib_mirror")
     h = hits.iloc[int(pick.split(".")[0]) - 1]
     lib = next(lb for lb in loaded if lb.name == h["Library"])
     lmz, lint = lib.peaks(int(h["_index"]))
     ref = msio.Spectrum(mz=lmz, intensity=lint, ms_level=2, precursor_mz=lib.prec[int(h["_index"])], centroided=True)
-    show_fig(spectrum_fig(query, "query", top=8, rel=True, mirror=ref, mirror_title=f"library: {h['Name']}"))
-    st.caption("Report library matches as identification level 2a (Schymanski et al. 2014) when the spectrum matches "
-               "well (e.g. entropy ≥ 0.75 with ≥ 3 matched fragments) and the retention time is plausible; confirm "
-               "with a reference standard for level 1.")
+    processed = st.radio("Mirror peak lists", ["Scored peaks", "Original peaks"], horizontal=True, key="lib_plot_peaks")
+    if processed == "Scored peaks":
+        def prepare(s):
+            mz, intensity = mslib.prepared(s.mz, s.intensity, s.precursor_mz, settings["tol"], settings["unit"],
+                                         settings["noise"], settings["precursor_exclusion"])
+            return msio.Spectrum(mz=mz, intensity=intensity, ms_level=2, precursor_mz=s.precursor_mz)
+        query, ref = prepare(query), prepare(ref)
+    show_fig(spectrum_fig(query, "Query · " + processed.lower(), top=8, rel=True, mirror=ref,
+                          mirror_title=f"Reference · {h['Name']}"), key="lib_match_mirror")
+    st.caption("Coverage is the share of intensity matched after cleaning. Check both spectra and the alternatives. Scores are not probabilities, NIST match factors or automatic confidence assignments. Unknown polarity and collision energy require review. Confirm with a measured reference standard for level 1.")
 
 
 def library_search_batch(have):
-    if not runs():
-        st.info("Load a file with MS/MS spectra (DDA, PRM/ToF-MRM) under *Import & convert files*.")
+    available = runs()
+    if not available:
+        st.info("Load a file with precursor-linked MS/MS. For MSᴱ / all-ions data use Fragments of a peak first.")
         return
     libs = st.multiselect("Libraries", list(have), default=list(have), key="lib_b_use")
-    rn = st.selectbox("File", list(runs()), key="lib_b_run")
-    ms2 = [s_ for s_ in runs()[rn].spectra if s_.ms_level >= 2 and np.isfinite(s_.precursor_mz)]
-    st.caption(f"{len(ms2)} MS/MS spectra with a precursor in this file.")
-    if not ms2 or not libs:
+    rn = st.selectbox("File", list(available), key="lib_b_run")
+    spectra = libreview.scans(available[rn])
+    functions = sorted({s.function for _, s in spectra}, key=str)
+    function = st.selectbox("Acquisition function", [None] + functions,
+                            format_func=lambda value: "All MS/MS functions" if value is None else str(value),
+                            key="lib_b_function")
+    spectra = [(i, s) for i, s in spectra if function is None or s.function == function]
+    st.caption(f"{len(spectra)} precursor-linked MS/MS spectra in this selection. The scan outcomes retain unmatched spectra.")
+    if not spectra or not libs:
         return
     settings, pol = _search_settings("libb")
-    max_n = st.number_input("Search at most this many spectra (most intense first)", 1, 100000, min(len(ms2), 500),
-                            key="lib_b_max")
-    if st.button("Search all", key="lib_b_go", type="primary"):
-        loaded = [mslib.Library(n) for n in libs]
-        order = sorted(ms2, key=lambda s_: -s_.tic)[:int(max_n)]
-        bar = st.progress(0.0, text="Searching…")
-        rows = []
-        for k, s_ in enumerate(order):
-            h = mslib.search(loaded, s_.mz, s_.intensity, s_.precursor_mz, polarity=_polarity_code(pol, s_), top=1,
-                             **settings)
-            if not h.empty:
-                r = h.iloc[0].drop("_index").to_dict()
-                rows.append({"RT (min)": s_.rt, "Precursor m/z": s_.precursor_mz, "Scan": s_.scan_id, **r})
-            if k % 10 == 0:
-                bar.progress((k + 1) / len(order), text=f"Searching… {k + 1}/{len(order)}")
-        bar.empty()
-        st.session_state["lib_batch"] = pd.DataFrame(rows)
-    res = st.session_state.get("lib_batch")
-    if res is not None:
-        if res.empty:
-            st.warning("No hits above the thresholds.")
-            return
-        best = res.sort_values("Score", ascending=False).drop_duplicates(["Name"])
-        st.write(f"**{len(res)} spectra matched, {len(best)} different compounds.**")
-        st.dataframe(best.style.format({"RT (min)": "{:.2f}", "Precursor m/z": "{:.4f}", "Score": "{:.3f}",
-                                        "Δ precursor (ppm)": "{:+.1f}", "Library precursor": "{:.4f}"}),
-                     hide_index=True)
-        download_df(res, "library_batch_hits")
+    maximum = min(len(spectra), 100000)
+    if st.session_state.get("lib_b_max", 1) > maximum:
+        st.session_state["lib_b_max"] = maximum
+    max_n = st.number_input("Search at most this many spectra (most intense first)", 1, maximum,
+                            min(maximum, 500), key="lib_b_max")
+    top = st.number_input("Candidate spectra retained per scan", 1, 20, 3, key="lib_b_top")
+    order = sorted(spectra, key=lambda pair: -np.nan_to_num(pair[1].tic, nan=0.))[:int(max_n)]
+    try:
+        identity = libreview.signature(rn, order, libs, settings, pol, int(top))
+        if st.button("Search all", key="lib_b_go", type="primary"):
+            st.session_state.pop("lib_batch_review", None)
+            loaded = [mslib.Library(n) for n in libs]
+            bar = st.progress(0.)
+            try:
+                summary, candidates = libreview.batch(loaded, order, settings, pol, int(top), bar.progress)
+            finally:
+                bar.empty()
+            st.session_state["lib_batch_review"] = (identity, summary, candidates)
+    except (OSError, ValueError) as exc:
+        st.error(f"Search unavailable. {exc}")
+        return
+    saved = st.session_state.get("lib_batch_review")
+    if saved is None:
+        return
+    if saved[0] != identity:
+        st.info("File, spectra, library or search settings changed. Run Search all to refresh the results.")
+        return
+    summary, candidates = saved[1:]
+    st.write(f"**{summary['Search outcome'].eq('Candidate match').sum()} of {len(summary)} searched spectra have candidates.**")
+    st.caption(f"{len(spectra) - len(summary)} eligible spectra were outside the selected search limit. Repeated names can represent different peaks, functions or isomers.")
+    st.dataframe(summary, hide_index=True)
+    download_df(summary, "library_scan_outcomes")
+    if not candidates.empty:
+        st.markdown("**Candidate spectra · retain alternatives for review**")
+        columns = _library_columns(candidates, "lib_batch_columns", ["Spectrum index", "RT (min)", "Function", "Rank", "Name",
+                                    "Score", "Matched peaks", "Query coverage (%)", "Library"])
+        st.dataframe(candidates[columns], hide_index=True)
+        download_df(candidates, "library_batch_candidates")
+    import json
+    from jilfema import __version__
+    record = {"JILFEMA": __version__, "File": rn, "Fingerprint": identity, "Settings": settings,
+              "Polarity": pol, "Libraries": libs, "Eligible scans": len(spectra), "Searched scans": len(summary),
+              "Candidates per scan": int(top)}
+    st.download_button("Download search settings", json.dumps(record, indent=2), "library_search_settings.json",
+                       "application/json", key="lib_b_settings_export")
+    st.caption("Candidate matches need review of fragments, retention time and acquisition conditions. No match does not establish absence. MSᴱ high-energy scans without an isolated precursor need fragment association first.")
 
 
 # ---------------------------------------------------------------- MRM / SIR

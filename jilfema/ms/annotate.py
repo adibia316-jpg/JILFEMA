@@ -16,6 +16,8 @@ RT 1.5, library 3, in-silico 1.5; RT only when the database has retention times,
 MS/MS scans and libraries / RDKit are available); evidence that was looked for but not found counts as 0.
 """
 
+import re
+
 import numpy as np
 import pandas as pd
 
@@ -112,8 +114,10 @@ def level(row):
     """Identification-confidence level (Schymanski et al. 2014) from the evidence of one candidate."""
     lib, ins, rt = row.get("Library score", np.nan), row.get("In-silico score", np.nan), row.get("RT score", np.nan)
     measured_rt = row.get("RT source", "measured") == "measured"
-    if np.isfinite(lib) and lib >= 0.8 and np.isfinite(rt) and rt >= 0.6 and measured_rt and verified(row.get("Reference standard verified", False)):
+    if np.isfinite(lib) and lib >= 0.8 and np.isfinite(rt) and rt >= 0.6 and measured_rt and verified(row.get("Reference standard verified", False)) and row.get("Library matched peaks", 3) >= 3:
         return "1 (confirm: same standard measured on your system)"
+    if np.isfinite(row.get("Library matched peaks", np.nan)) and row["Library matched peaks"] < 3:
+        lib = min(lib, .79)
     if np.isfinite(lib) and lib >= 0.8:
         return "2a (library spectrum match)"
     if (np.isfinite(lib) and lib >= 0.6) or (np.isfinite(ins) and ins >= 0.5):
@@ -145,14 +149,15 @@ def annotate(table, samples, polarity="positive", dbs=None, libraries=None, runs
     pred_tol = max(rt_tol, float(rt_model["rmse_cv"])) if rt_model is not None else rt_tol
     for k, f in enumerate(feats):
         mz, rt = float(table.at[f, "mz"]), float(table.at[f, "rt"])
-        ms2 = best_ms2(runs, idx, mz, rt,ppm=ppm,polarity=polarity) if idx is not None else None
+        ms2 = best_ms2(runs, idx, mz, rt, ppm=ppm, rt_tol=rt_tol, prec_tol_da=0., polarity=polarity) if idx is not None else None
         hits = None
+        library_error = ""
         if ms2 is not None and libraries:
             try:
                 hits = mslib.search(libraries, ms2.mz, ms2.intensity, mz, polarity=1 if polarity == "positive"
                                     else -1, min_score=0.3, top=20)
-            except Exception:  # noqa: BLE001
-                hits = None
+            except (ValueError, OSError) as exc:
+                library_error = str(exc)
         obs_m1 = _m1_ratio(table, f, samples, ppm)
         cands = []
         for ad in ADDUCTS[polarity]:
@@ -192,13 +197,29 @@ def annotate(table, samples, polarity="positive", dbs=None, libraries=None, runs
             else:
                 r["RT score"] = np.nan
             r["Library score"], r["Library match"] = np.nan, ""
+            r["Library search issue"] = library_error
+            r["Library matched peaks"] = np.nan
+            for key in ("Library reference", "Library source URL", "Library licence"):
+                r[key] = ""
             if hits is not None and len(hits):
-                ik = str(c.get("InChIKey", ""))[:14]
-                m = hits[(hits["Name"].str.lower() == str(c.get("Name", "")).lower()) |
-                         ((hits["InChIKey"].astype(str).str[:14] == ik) if ik else False)]
+                ik = str(c.get("InChIKey", "")).strip()[:14]
+                name = str(c.get("Name", "")).strip().casefold()
+                valid_key = bool(re.fullmatch(r"[A-Z]{14}", ik))
+                same = hits["Name"].fillna("").str.strip().str.casefold().eq(name) if name else pd.Series(False, index=hits.index)
+                if valid_key:
+                    keys = hits["InChIKey"].fillna("").str[:14]
+                    known = keys.str.fullmatch(r"[A-Z]{14}", na=False)
+                    same = keys.eq(ik) | (same & ~known)
+                adducts = hits["Adduct"].fillna("").str.strip()
+                m = hits[same & (adducts.eq("") | adducts.eq(ad))]
                 if len(m):
-                    r["Library score"] = float(m["Score"].max())
-                    r["Library match"] = f"{m.iloc[0]['Name']} ({m.iloc[0]['Library']})"
+                    hit = m.sort_values("Score", ascending=False).iloc[0]
+                    r["Library score"] = float(hit["Score"])
+                    r["Library match"] = f"{hit['Name']} ({hit['Library']})"
+                    r["Library matched peaks"] = int(hit["Matched peaks"])
+                    for target, source in (("Library reference", "Reference"), ("Library source URL", "Source URL"),
+                                           ("Library licence", "Licence")):
+                        r[target] = hit.get(source, "")
             r["In-silico score"] = np.nan
             smi = c.get("SMILES", "")
             if can_frag and ms2 is not None and isinstance(smi, str) and smi:

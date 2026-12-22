@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.35 · MS/MS library evidence
+
+- Correct unweighted entropy selection and validate spectral scoring controls.
+- Expose spectrum preparation, matched intensity coverage and source metadata. Show the scored peak lists in mirror plots, with original spectra available.
+- Keep alternative reference candidates, unmatched scans and invalid spectra in batch searches. Preserve scan/function identity and hide stale results after input changes.
+- Enforce the requested precursor/RT window in feature annotation, reject empty-name identity matches and conflicting InChIKeys or adducts, and retain library references.
+- Add regression fixtures, illustrated Help, manuals and tablet source updates. This release adds no commercial libraries or paid packages.
+
 ## 1.0.34 · Batch review and recovery
 
 - Filter credentials and online settings from portable widget data, recover the newest valid save and track additional project edits.
